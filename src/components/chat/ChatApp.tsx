@@ -606,8 +606,8 @@ export default function ChatApp(props: ChatAppStateProps) {
   const [streamerToolsInitialTool, setStreamerToolsInitialTool] = useState<
     "giveaway" | "poll" | "prediction" | "song-queue" | "music-player" | "ads" | null
   >(null);
-  // The minimized Ads Manager pill stays up after the modal closes until
-  // the modal is closed without minimizing.
+  // The minimized Ads Manager pill is shown after minimizing with the Ads
+  // tool active, and cleared when the modal closes without minimizing.
   const [adsIndicatorVisible, setAdsIndicatorVisible] = useState(false);
 
   // Keep the server-side master switch in sync with the streamer's local

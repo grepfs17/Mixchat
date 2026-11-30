@@ -1749,6 +1749,17 @@ export const updateTwitchPrediction = async (
   }
 };
 
+/** Error from a Twitch Helix request, carrying the HTTP status. */
+export class TwitchApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "TwitchApiError";
+    this.status = status;
+  }
+}
+
 /** Ad schedule info from GET /helix/channels/ads (broadcaster token required). */
 export interface TwitchAdSchedule {
   /** Snoozes available in the current cycle; refreshes when the next ad runs. */
@@ -1825,12 +1836,16 @@ export const getTwitchAdSchedule = async (broadcasterId: string) => {
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
-        throw new Error(
+        throw new TwitchApiError(
           "Twitch did not authorize this request. Reconnect Twitch to grant ad permissions.",
+          res.status,
         );
       }
       const text = await res.text().catch(() => "(unreadable)");
-      throw new Error(`Failed to get ad schedule: ${res.status} ${text}`);
+      throw new TwitchApiError(
+        `Failed to get ad schedule: ${res.status} ${text}`,
+        res.status,
+      );
     }
 
     const data = (await res.json()) as TwitchAdScheduleResponse;
@@ -1838,7 +1853,10 @@ export const getTwitchAdSchedule = async (broadcasterId: string) => {
     if (!schedule) throw new Error("Failed to get ad schedule: no schedule returned");
     return mapAdSchedule(schedule);
   } catch (error) {
-    console.error("getTwitchAdSchedule failed:", error);
+    // 429s are expected while polling and are handled by the caller.
+    if (!(error instanceof TwitchApiError && error.status === 429)) {
+      console.error("getTwitchAdSchedule failed:", error);
+    }
     throw error;
   }
 };
@@ -1862,12 +1880,16 @@ export const snoozeTwitchNextAd = async (
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
-        throw new Error(
+        throw new TwitchApiError(
           "Twitch did not authorize this request. Reconnect Twitch to grant ad permissions.",
+          res.status,
         );
       }
       const text = await res.text().catch(() => "(unreadable)");
-      throw new Error(`Failed to snooze ad: ${res.status} ${text}`);
+      throw new TwitchApiError(
+        `Failed to snooze ad: ${res.status} ${text}`,
+        res.status,
+      );
     }
 
     const data = (await res.json()) as TwitchAdScheduleResponse;
@@ -1906,12 +1928,16 @@ export const startTwitchCommercial = async (
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
-        throw new Error(
+        throw new TwitchApiError(
           "Twitch did not authorize this request. Reconnect Twitch to grant commercial permissions.",
+          res.status,
         );
       }
       const text = await res.text().catch(() => "(unreadable)");
-      throw new Error(`Failed to start commercial: ${res.status} ${text}`);
+      throw new TwitchApiError(
+        `Failed to start commercial: ${res.status} ${text}`,
+        res.status,
+      );
     }
 
     const data = (await res.json()) as {

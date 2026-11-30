@@ -1077,6 +1077,12 @@
     border-color: color-mix(in srgb, var(--color-twitch) 50%, transparent);
 }
 
+/* Giveaway and ads can be minimized at the same time. Lift the ads pill above
+   the giveaway pill instead of letting both use the same bottom offset. */
+.giveaway-indicator:not(.ads-indicator) ~ .ads-indicator {
+    bottom: 128px;
+}
+
 .ads-indicator:hover {
     border-color: color-mix(in srgb, var(--color-twitch) 75%, transparent);
 }

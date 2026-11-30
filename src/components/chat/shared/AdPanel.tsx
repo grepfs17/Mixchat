@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { FaAd, FaForward } from "react-icons/fa";
-import {
-  getTwitchAdSchedule,
-  snoozeTwitchNextAd,
-  startTwitchCommercial,
-  type TwitchAdSchedule,
-} from "../../../lib/twitch";
+import type { CommercialLength, TwitchAdSchedule } from "../../../lib/twitch";
+import type { UseAdBreakNoticeResult } from "../../../hooks/chat/useAdBreakNotice";
 import { useCountdownTimer } from "../../../hooks/ui/useCountdownTimer";
 
 interface AdPanelProps {
   /** Broadcaster ID of the channel being watched. Empty when not own channel. */
   broadcasterId: string;
+  /**
+   * Live schedule and actions from useAdBreakNotice. The hook owns polling so
+   * the panel and the minimized pill cannot disagree.
+   */
+  adBreakNotice?: UseAdBreakNoticeResult;
   /**
    * Dev-preview mode: renders with fabricated schedule data and simulates
    * snooze/run actions without calling the API.
@@ -18,8 +19,20 @@ interface AdPanelProps {
   preview?: boolean;
 }
 
+interface AdPanelViewProps {
+  broadcasterId: string;
+  preview: boolean;
+  schedule: TwitchAdSchedule | null;
+  error: string | null;
+  snoozing: boolean;
+  runningLength: CommercialLength | null;
+  onRefresh: () => void;
+  onSnooze: () => Promise<boolean>;
+  onRun: (length: CommercialLength) => Promise<boolean>;
+}
+
 const COMMERCIAL_LENGTHS: Array<{
-  value: 30 | 60 | 90 | 120 | 150 | 180;
+  value: CommercialLength;
   label: string;
 }> = [
   { value: 30, label: "30s" },
@@ -29,8 +42,6 @@ const COMMERCIAL_LENGTHS: Array<{
   { value: 150, label: "150s" },
   { value: 180, label: "180s" },
 ];
-
-const SCHEDULE_POLL_MS = 20_000;
 
 /** Fabricated schedule for the dev preview page (no network calls). */
 function makePreviewSchedule(): TwitchAdSchedule {
@@ -82,104 +93,33 @@ function NextAdCountdown({
   );
 }
 
-/**
- * Broadcaster ad controls, mirroring Twitch's Ads Manager: the next
- * scheduled ad break, snoozes, and running a manual ad break.
- * Only the broadcaster's token can call these endpoints, so this panel
- * is only reachable on own channel.
- */
-export default function AdPanel({ broadcasterId, preview = false }: AdPanelProps) {
-  const [schedule, setSchedule] = useState<TwitchAdSchedule | null>(
-    preview ? makePreviewSchedule() : null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [snoozing, setSnoozing] = useState(false);
-  const [runningLength, setRunningLength] = useState<number | null>(null);
-  const [selectedLength, setSelectedLength] = useState<30 | 60 | 90 | 120 | 150 | 180>(90);
+function AdPanelView({
+  broadcasterId,
+  preview,
+  schedule,
+  error,
+  snoozing,
+  runningLength,
+  onRefresh,
+  onSnooze,
+  onRun,
+}: AdPanelViewProps) {
+  const [selectedLength, setSelectedLength] = useState<CommercialLength>(90);
   const [notice, setNotice] = useState<string | null>(null);
-  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const load = useCallback(async () => {
-    if (preview || !broadcasterId) return;
-    try {
-      const next = await getTwitchAdSchedule(broadcasterId);
-      setSchedule(next);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load ad schedule");
-    }
-  }, [preview, broadcasterId]);
-
-  useEffect(() => {
-    if (preview) return;
-    void load();
-    pollTimer.current = setInterval(() => void load(), SCHEDULE_POLL_MS);
-    return () => {
-      if (pollTimer.current) clearInterval(pollTimer.current);
-    };
-  }, [load, preview, broadcasterId]);
 
   const handleSnooze = async () => {
     if (snoozing) return;
-    setSnoozing(true);
-    setError(null);
-    try {
-      if (preview) {
-        // Simulate: next break pushed back 5 minutes, one snooze consumed.
-        setSchedule((prev) =>
-          prev
-            ? {
-                ...prev,
-                snoozeCount: Math.max(0, prev.snoozeCount - 1),
-                nextAdAt: new Date(
-                  (prev.nextAdAt ? new Date(prev.nextAdAt).getTime() : Date.now()) +
-                    5 * 60_000,
-                ).toISOString(),
-              }
-            : prev,
-        );
-        setNotice("Snoozed. Next ad break pushed back by 5 minutes.");
-      } else {
-        const next = await snoozeTwitchNextAd(broadcasterId, schedule ?? undefined);
-        setSchedule(next);
-        setNotice("Snoozed. Next ad break pushed back by 5 minutes.");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to snooze ad");
-    } finally {
-      setSnoozing(false);
+    setNotice(null);
+    if (await onSnooze()) {
+      setNotice("Snoozed. Next ad break pushed back by 5 minutes.");
     }
   };
 
   const handleRun = async () => {
     if (runningLength !== null) return;
-    setRunningLength(selectedLength);
-    setError(null);
     setNotice(null);
-    try {
-      if (preview) {
-        // Simulate: ad runs now, pre-roll-free time granted, next break reset.
-        setSchedule((prev) =>
-          prev
-            ? {
-                ...prev,
-                lastAdAt: new Date().toISOString(),
-                nextAdAt: null,
-                prerollFreeTimeSeconds: selectedLength * 10,
-              }
-            : prev,
-        );
-        setNotice(`Running a ${selectedLength} second ad break.`);
-      } else {
-        const result = await startTwitchCommercial(broadcasterId, selectedLength);
-        setNotice(result.message || `Running a ${selectedLength} second ad break.`);
-        // Refresh the schedule so the countdown reflects the reset.
-        setTimeout(() => void load(), 2_000);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to run ad break");
-    } finally {
-      setRunningLength(null);
+    if (await onRun(selectedLength)) {
+      setNotice(`Running a ${selectedLength} second ad break.`);
     }
   };
 
@@ -188,7 +128,7 @@ export default function AdPanel({ broadcasterId, preview = false }: AdPanelProps
   return (
     <div className="poll-panel">
       {error && <p className="poll-error">{error}</p>}
-      {!broadcasterId && (
+      {!preview && !broadcasterId && (
         <p className="poll-hint">
           Connect to Twitch as the broadcaster to manage ads.
         </p>
@@ -204,7 +144,7 @@ export default function AdPanel({ broadcasterId, preview = false }: AdPanelProps
             <NextAdCountdown
               key={schedule.nextAdAt ?? "none"}
               nextAdAt={schedule.nextAdAt}
-              onExpire={() => void load()}
+              onExpire={onRefresh}
             />
           </div>
 
@@ -266,5 +206,94 @@ export default function AdPanel({ broadcasterId, preview = false }: AdPanelProps
         </div>
       )}
     </div>
+  );
+}
+
+function LiveAdPanel({
+  broadcasterId,
+  adBreakNotice,
+}: Pick<AdPanelProps, "broadcasterId" | "adBreakNotice">) {
+  return (
+    <AdPanelView
+      broadcasterId={broadcasterId}
+      preview={false}
+      schedule={adBreakNotice?.schedule ?? null}
+      error={adBreakNotice?.error ?? null}
+      snoozing={adBreakNotice?.snoozing ?? false}
+      runningLength={adBreakNotice?.runningLength ?? null}
+      onRefresh={() => adBreakNotice?.refresh()}
+      onSnooze={() => adBreakNotice?.snooze() ?? Promise.resolve(false)}
+      onRun={(length) =>
+        adBreakNotice?.runCommercial(length) ?? Promise.resolve(false)
+      }
+    />
+  );
+}
+
+function PreviewAdPanel() {
+  const [schedule, setSchedule] =
+    useState<TwitchAdSchedule>(makePreviewSchedule);
+  const [snoozing, setSnoozing] = useState(false);
+  const [runningLength, setRunningLength] =
+    useState<CommercialLength | null>(null);
+
+  const handleSnooze = useCallback(async () => {
+    setSnoozing(true);
+    setSchedule((prev) => ({
+      ...prev,
+      snoozeCount: Math.max(0, prev.snoozeCount - 1),
+      nextAdAt: new Date(
+        (prev.nextAdAt ? new Date(prev.nextAdAt).getTime() : Date.now()) +
+          5 * 60_000,
+      ).toISOString(),
+    }));
+    setSnoozing(false);
+    return true;
+  }, []);
+
+  const handleRun = useCallback(async (length: CommercialLength) => {
+    setRunningLength(length);
+    setSchedule((prev) => ({
+      ...prev,
+      lastAdAt: new Date().toISOString(),
+      nextAdAt: null,
+      prerollFreeTimeSeconds: length * 10,
+    }));
+    setRunningLength(null);
+    return true;
+  }, []);
+
+  return (
+    <AdPanelView
+      broadcasterId=""
+      preview
+      schedule={schedule}
+      error={null}
+      snoozing={snoozing}
+      runningLength={runningLength}
+      onRefresh={() => {}}
+      onSnooze={handleSnooze}
+      onRun={handleRun}
+    />
+  );
+}
+
+/**
+ * Broadcaster ad controls, mirroring Twitch's Ads Manager: the next
+ * scheduled ad break, snoozes, and running a manual ad break.
+ * Only the broadcaster's token can call these endpoints, so this panel
+ * is only reachable on own channel.
+ */
+export default function AdPanel({
+  broadcasterId,
+  adBreakNotice,
+  preview = false,
+}: AdPanelProps) {
+  if (preview) return <PreviewAdPanel />;
+  return (
+    <LiveAdPanel
+      broadcasterId={broadcasterId}
+      adBreakNotice={adBreakNotice}
+    />
   );
 }

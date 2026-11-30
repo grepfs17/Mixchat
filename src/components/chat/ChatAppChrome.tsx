@@ -73,13 +73,16 @@ export default function ChatAppChrome(props: ChatAppChromeProps) {
     broadcasterId: props.appProps.isOnOwnChannel
       ? props.appProps.selectedTwitchChannel || ""
       : "",
-    enabled: Boolean(props.appProps.isOnOwnChannel) && !props.state.isVodPlayback,
+    enabled:
+      Boolean(props.appProps.isOnOwnChannel) &&
+      props.state.streamIsLive &&
+      !props.state.isVodPlayback,
   });
 
   return (
     <>
       <NotificationAndRaid state={props.state} appProps={props.appProps} />
-      <StreamerToolsChrome {...props} />
+      <StreamerToolsChrome {...props} adBreakNotice={adBreakNotice} />
       {props.showStreamTools && !props.streamerToolsOpen && props.adsIndicatorVisible && adBreakNotice.schedule && (
         <AdsIndicator
           schedule={adBreakNotice.schedule}
@@ -131,7 +134,9 @@ function NotificationAndRaid({
   );
 }
 
-function StreamerToolsChrome(props: ChatAppChromeProps) {
+function StreamerToolsChrome(
+  props: ChatAppChromeProps & { adBreakNotice: UseAdBreakNoticeResult },
+) {
   const {
     appProps,
     giveaway,
@@ -154,6 +159,7 @@ function StreamerToolsChrome(props: ChatAppChromeProps) {
     youtubeConnected,
     publicOrigin,
     channelKey,
+    adBreakNotice,
   } = props;
 
   return (
@@ -209,6 +215,7 @@ function StreamerToolsChrome(props: ChatAppChromeProps) {
           broadcasterId={
             appProps.isOnOwnChannel ? appProps.selectedTwitchChannel : ""
           }
+          adBreakNotice={adBreakNotice}
           settings={streamToolsSettings}
           onUpdateSettings={onUpdateStreamToolsSettings}
         />

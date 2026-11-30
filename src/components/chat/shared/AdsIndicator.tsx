@@ -52,7 +52,11 @@ export default function AdsIndicator({
   const running = runningLength !== null;
 
   return (
-    <div className="giveaway-indicator ads-indicator" role="group">
+    <div
+      className="giveaway-indicator ads-indicator"
+      role="group"
+      aria-label="Ads Manager"
+    >
       <button
         type="button"
         className="ads-indicator-main"
@@ -104,9 +108,11 @@ export default function AdsIndicator({
         onClick={onSnooze}
         disabled={snoozing || noSnoozes}
         title="Pushes back your next ad break by 5 minutes"
-        aria-label="Snooze next ad break"
+        aria-label={
+          snoozing ? "Snoozing next ad break" : "Snooze next ad break"
+        }
       >
-        {snoozing ? "..." : "Snooze"}
+        {snoozing ? "Snoozing..." : "Snooze"}
       </button>
     </div>
   );

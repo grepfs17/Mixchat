@@ -31,6 +31,7 @@ import type { UsePollCreatorResult } from "../../../hooks/chat/usePollCreator";
 import type { UsePredictionCreatorResult } from "../../../hooks/chat/usePredictionCreator";
 import type { UseSongQueueResult } from "../../../hooks/chat/useSongQueue";
 import type { UseMusicPlayerResult } from "../../../hooks/chat/useMusicPlayer";
+import type { UseAdBreakNoticeResult } from "../../../hooks/chat/useAdBreakNotice";
 import {
   type GiveawayHistoryEntry,
 } from "../../../lib/streamerTools/history";
@@ -82,6 +83,8 @@ interface StreamerToolsModalProps {
   affiliateEligible?: boolean;
   /** Broadcaster ID of the current Twitch channel, for the Ads Manager panel. */
   broadcasterId?: string;
+  /** Shared ad schedule/actions so the panel does not start its own poller. */
+  adBreakNotice?: UseAdBreakNoticeResult;
   /** Server-backed access settings. The owner can edit `allowMods`, `modAccess` and `allowedMods`. */
   settings?: StreamToolsSettings;
   onUpdateSettings?: (
@@ -816,6 +819,7 @@ export default function StreamerToolsModal({
   role = "owner",
   affiliateEligible = true,
   broadcasterId = "",
+  adBreakNotice,
   settings,
   onUpdateSettings,
 }: StreamerToolsModalProps) {
@@ -1058,6 +1062,7 @@ export default function StreamerToolsModal({
               role={role}
               affiliateEligible={affiliateEligible}
               broadcasterId={broadcasterId}
+              adBreakNotice={adBreakNotice}
               musicPlayer={musicPlayer}
               streamGameId={streamGameId}
               streamGameName={streamGameName}
@@ -1088,6 +1093,7 @@ interface ActiveToolPanelProps {
   role: "owner" | "moderator";
   affiliateEligible: boolean;
   broadcasterId: string;
+  adBreakNotice?: UseAdBreakNoticeResult;
   musicPlayer: UseMusicPlayerResult;
   streamGameId: string;
   streamGameName: string;
@@ -1114,6 +1120,7 @@ function ActiveToolPanel({
   role,
   affiliateEligible,
   broadcasterId,
+  adBreakNotice,
   musicPlayer,
   streamGameId,
   streamGameName,
@@ -1184,7 +1191,12 @@ function ActiveToolPanel({
           onSearchCategories={onSearchCategories}
         />
       )}
-      {tool.id === "ads" && <AdPanel broadcasterId={broadcasterId} />}
+      {tool.id === "ads" && (
+        <AdPanel
+          broadcasterId={broadcasterId}
+          adBreakNotice={adBreakNotice}
+        />
+      )}
       {tool.id === "song-queue" && (
         <SongQueuePanel
           publicOrigin={publicOrigin}
