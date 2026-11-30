@@ -234,6 +234,50 @@
     background: rgba(145, 70, 255, 0.28);
 }
 
+.stream-notes-time-group {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.stream-notes-time--link {
+    text-decoration: none;
+}
+
+.stream-notes-time--youtube {
+    color: #ff5c5c;
+    background: rgba(255, 68, 68, 0.12);
+    border-color: rgba(255, 68, 68, 0.38);
+    text-decoration: none;
+}
+
+.stream-notes-time--youtube:hover {
+    background: rgba(255, 68, 68, 0.24);
+}
+
+.stream-notes-copy-time {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    color: #adadb8;
+    background: transparent;
+    border: 1px solid #3a3a40;
+    border-radius: 0;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.stream-notes-copy-time:hover {
+    color: #efeff1;
+    border-color: #9146ff;
+    background: rgba(145, 70, 255, 0.12);
+}
+
 .stream-notes-text {
     flex: 1;
     min-width: 0;
@@ -334,4 +378,67 @@
     margin-left: 0;
     font-size: 11px;
     color: #78787f;
+}
+
+.stream-notes-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.stream-notes-all-link {
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #adadb8;
+    text-decoration: none;
+    border: 1px solid #3a3a40;
+    border-radius: 0;
+    white-space: nowrap;
+    transition:
+        color 0.15s ease,
+        border-color 0.15s ease,
+        background 0.15s ease;
+}
+
+.stream-notes-all-link:hover {
+    color: #efeff1;
+    border-color: #9146ff;
+    background: rgba(145, 70, 255, 0.12);
+}
+
+.stream-notes-all-link--youtube {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #ff5c5c;
+    border-color: rgba(255, 68, 68, 0.4);
+}
+
+.stream-notes-all-link--youtube:hover {
+    color: #ff7b7b;
+    border-color: #ff5c5c;
+    background: rgba(255, 68, 68, 0.16);
+}
+
+.stream-notes-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.stream-notes-meta-row .stream-notes-meta {
+    margin-top: 0;
+}
+
+.stream-notes-vod-link {
+    font-size: 11px;
+    font-weight: 600;
+    color: #9146ff;
+    text-decoration: none;
+}
+
+.stream-notes-vod-link:hover {
+    text-decoration: underline;
 }

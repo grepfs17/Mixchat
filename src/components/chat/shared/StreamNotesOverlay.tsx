@@ -6,40 +6,51 @@ import {
   MdDeleteOutline,
   MdEdit,
   MdEditNote,
+  MdOpenInNew,
   MdSearch,
 } from "react-icons/md";
+import { FaYoutube } from "react-icons/fa";
 import {
   MAX_NOTE_LENGTH,
   createNote,
   elapsedFor,
   formatElapsed,
   noteAnchorMs,
+  noteStreamKey,
+  noteStreamLabel,
   noteStreamStartMs,
+  noteVodTimeUrl,
+  noteVodUrl,
+  noteYoutubeUrl,
+  youtubeElapsedFor,
+  youtubeVideoUrl,
+  streamScopeKey,
   type StreamNote,
 } from "../../../lib/notes/types";
 import { deleteNote, loadChannelNotes, saveNote } from "../../../lib/notes/idb";
+import {
+  findClosestVodId,
+  type TwitchVideoSummary,
+} from "../../../lib/notes/vod";
 import "../../../styles/chat/StreamNotesOverlay.css";
 
 interface StreamNotesOverlayProps {
   channel: string;
   streamStartedAt?: Date | null;
+  vodId?: string | null;
+  youtubeVideoId?: string | null;
+  streamTitle?: string | null;
+  getVodOffsetMs?: () => number | null;
   onClose: () => void;
-}
-
-function streamLabelFor(note: StreamNote): string {
-  if (note.streamStartMs === null) return "Session note";
-  const label = new Date(note.streamStartMs).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `Stream · ${label}`;
 }
 
 export default function StreamNotesOverlay({
   channel,
   streamStartedAt,
+  vodId = null,
+  youtubeVideoId = null,
+  streamTitle = null,
+  getVodOffsetMs,
   onClose,
 }: StreamNotesOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -53,24 +64,81 @@ export default function StreamNotesOverlay({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [vodOffsetMs, setVodOffsetMs] = useState<number | null>(null);
+  const [youtubeStartMs, setYoutubeStartMs] = useState<number | null>(null);
 
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const getVodOffsetRef = useRef(getVodOffsetMs);
+  getVodOffsetRef.current = getVodOffsetMs;
+  const resolvingRef = useRef(false);
+  const loadedChannelRef = useRef<string | null>(null);
 
   const currentStreamStartMs = noteStreamStartMs(streamStartedAt);
+  const currentStreamKey = streamScopeKey({
+    channel,
+    vodId,
+    streamStartMs: currentStreamStartMs,
+    anchorMs: noteAnchorMs(streamStartedAt),
+  });
   const anchorMs = noteAnchorMs(streamStartedAt);
-  const liveElapsed = Math.max(0, nowMs - anchorMs);
+  const liveElapsed = vodId
+    ? (vodOffsetMs ?? 0)
+    : Math.max(0, nowMs - anchorMs);
   const streamSinceLabel = streamStartedAt
     ? streamStartedAt.toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
       })
     : null;
+  const currentVodUrl = noteVodUrl({
+    channel,
+    vodId,
+    streamStartMs: vodId ? null : currentStreamStartMs,
+  });
 
   useEffect(() => {
     const interval = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!vodId) {
+      setVodOffsetMs(null);
+      return;
+    }
+    const tick = () => setVodOffsetMs(getVodOffsetRef.current?.() ?? null);
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [vodId]);
+
+  useEffect(() => {
+    if (!youtubeVideoId) {
+      setYoutubeStartMs(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(
+      `/api/youtube-video-start?videoId=${encodeURIComponent(youtubeVideoId)}`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { startedAt?: unknown } | null) => {
+        if (cancelled) return;
+        setYoutubeStartMs(
+          typeof data?.startedAt === "number" &&
+            Number.isFinite(data.startedAt)
+            ? data.startedAt
+            : null,
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setYoutubeStartMs(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [youtubeVideoId]);
 
   useEffect(() => {
     return () => {
@@ -81,6 +149,8 @@ export default function StreamNotesOverlay({
 
   useEffect(() => {
     let cancelled = false;
+    resolvingRef.current = false;
+    loadedChannelRef.current = null;
     setNotes([]);
     setLoading(true);
     setEditingId(null);
@@ -88,7 +158,9 @@ export default function StreamNotesOverlay({
     setConfirmDeleteId(null);
     loadChannelNotes(channel)
       .then((list) => {
-        if (!cancelled) setNotes(list);
+        if (cancelled) return;
+        loadedChannelRef.current = channel;
+        setNotes(list);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -97,6 +169,63 @@ export default function StreamNotesOverlay({
       cancelled = true;
     };
   }, [channel]);
+
+  // Live notes have no VOD id until the broadcast ends. Resolve the closest
+  // archive once per overlay open so their timestamps can jump into the VOD.
+  useEffect(() => {
+    if (loadedChannelRef.current !== channel) return;
+    if (resolvingRef.current) return;
+
+    const pending = notes.filter(
+      (note) => !note.vodId && note.streamStartMs !== null,
+    );
+    if (pending.length === 0) return;
+
+    resolvingRef.current = true;
+    const controller = new AbortController();
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/twitch-videos?login=${encodeURIComponent(channel)}`,
+          { signal: controller.signal },
+        );
+        // Anonymous viewers have no Twitch token, so this 401s. Their notes
+        // keep the channel VOD list fallback.
+        if (!res.ok) return;
+        const data = (await res.json()) as { videos?: TwitchVideoSummary[] };
+        const videos = Array.isArray(data.videos) ? data.videos : [];
+        const updates = new Map<string, string>();
+        for (const note of pending) {
+          if (note.streamStartMs === null) continue;
+          const vodId = findClosestVodId(videos, note.streamStartMs);
+          if (vodId) updates.set(note.id, vodId);
+        }
+        if (cancelled || updates.size === 0) return;
+
+        const updated = pending
+          .filter((note) => updates.has(note.id))
+          .map((note) => ({
+            ...note,
+            vodId: updates.get(note.id)!,
+            updatedAt: new Date().toISOString(),
+          }));
+        const byId = new Map(updated.map((note) => [note.id, note]));
+        setNotes((prev) => prev.map((note) => byId.get(note.id) ?? note));
+        for (const note of updated) void saveNote(note);
+      } catch {
+        // Keep the channel VOD list fallback.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      // Let the next run (e.g. after a note is added mid-fetch) try again.
+      resolvingRef.current = false;
+    };
+  }, [channel, notes]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -123,12 +252,27 @@ export default function StreamNotesOverlay({
       text: draft,
       streamStartedAt,
       withTimestamp: includeTimestamp,
+      vodId,
+      vodOffsetMs: vodId ? (getVodOffsetRef.current?.() ?? vodOffsetMs) : null,
+      youtubeVideoId,
+      youtubeStartMs,
+      streamTitle,
     });
     if (!note) return;
     setDraft("");
     setNotes((prev) => [note, ...prev]);
     void saveNote(note);
-  }, [channel, draft, includeTimestamp, streamStartedAt]);
+  }, [
+    channel,
+    draft,
+    includeTimestamp,
+    streamStartedAt,
+    vodId,
+    vodOffsetMs,
+    youtubeVideoId,
+    youtubeStartMs,
+    streamTitle,
+  ]);
 
   const startEdit = useCallback((note: StreamNote) => {
     setEditingId(note.id);
@@ -207,20 +351,56 @@ export default function StreamNotesOverlay({
           <div>
             <h2 className="stream-notes-title">Stream notes</h2>
             <span className="stream-notes-subtitle">
-              {streamSinceLabel
-                ? `Stream since ${streamSinceLabel}`
-                : "Session notes · no live stream"}
+              {vodId
+                ? `VOD · ${streamTitle || "playback"}`
+                : streamSinceLabel
+                  ? `Stream since ${streamSinceLabel}`
+                  : "Session notes · no live stream"}
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="overlay-btn-icon"
-          aria-label="Close stream notes"
-        >
-          <MdClose size={24} />
-        </button>
+        <div className="stream-notes-header-actions">
+          {currentVodUrl && (
+            <a
+              className="stream-notes-all-link"
+              href={currentVodUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={vodId ? "Watch this VOD" : "Open this channel's VODs"}
+            >
+              {vodId ? "Watch VOD" : "VODs"}
+            </a>
+          )}
+          {youtubeVideoId && (
+            <a
+              className="stream-notes-all-link stream-notes-all-link--youtube"
+              href={youtubeVideoUrl(youtubeVideoId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Watch the linked YouTube video"
+            >
+              <FaYoutube size={12} />
+              YouTube
+            </a>
+          )}
+          <a
+            className="stream-notes-all-link"
+            href="/notes"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View all stream notes"
+          >
+            All notes
+          </a>
+          <button
+            type="button"
+            onClick={onClose}
+            className="overlay-btn-icon"
+            aria-label="Close stream notes"
+          >
+            <MdClose size={24} />
+          </button>
+        </div>
       </div>
 
       <div className="stream-notes-compose">
@@ -288,24 +468,76 @@ export default function StreamNotesOverlay({
           </div>
         )}
 
-        {filteredNotes.map((note) => (
-          <div key={note.id} className="stream-notes-item">
-            <div className="stream-notes-item-main">
-              {note.hasTimestamp && (
-                <button
-                  type="button"
-                  className="stream-notes-time"
-                  title="Copy timestamp"
-                  onClick={() => handleCopyTimestamp(note)}
-                >
-                  {copiedId === note.id ? (
-                    <MdCheck size={13} />
-                  ) : (
-                    <MdContentCopy size={13} />
-                  )}
-                  <span>{formatElapsed(elapsedFor(note))}</span>
-                </button>
-              )}
+        {filteredNotes.map((note) => {
+          const vodTimeUrl = noteVodTimeUrl(note);
+          const vodUrl = noteVodUrl(note);
+          const youtubeTimeUrl = noteYoutubeUrl(note);
+          return (
+            <div key={note.id} className="stream-notes-item">
+              <div className="stream-notes-item-main">
+                {note.hasTimestamp && (
+                  <div className="stream-notes-time-group">
+                    {vodTimeUrl && (
+                      <a
+                        className="stream-notes-time stream-notes-time--link"
+                        href={vodTimeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={
+                          note.vodId
+                            ? "Open Twitch VOD at this time"
+                            : "Open channel VODs"
+                        }
+                      >
+                        <MdOpenInNew size={13} />
+                        <span>{formatElapsed(elapsedFor(note))}</span>
+                      </a>
+                    )}
+                    {youtubeTimeUrl && (
+                      <a
+                        className="stream-notes-time stream-notes-time--youtube"
+                        href={youtubeTimeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open YouTube stream at this time"
+                      >
+                        <FaYoutube size={13} />
+                        <span>
+                          {formatElapsed(youtubeElapsedFor(note) ?? 0)}
+                        </span>
+                      </a>
+                    )}
+                    {vodTimeUrl || youtubeTimeUrl ? (
+                      <button
+                        type="button"
+                        className="stream-notes-copy-time"
+                        title="Copy timestamp"
+                        aria-label="Copy timestamp"
+                        onClick={() => handleCopyTimestamp(note)}
+                      >
+                        {copiedId === note.id ? (
+                          <MdCheck size={13} />
+                        ) : (
+                          <MdContentCopy size={13} />
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="stream-notes-time"
+                        title="Copy timestamp"
+                        onClick={() => handleCopyTimestamp(note)}
+                      >
+                        {copiedId === note.id ? (
+                          <MdCheck size={13} />
+                        ) : (
+                          <MdContentCopy size={13} />
+                        )}
+                        <span>{formatElapsed(elapsedFor(note))}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
               {editingId === note.id ? (
                 <div className="stream-notes-edit">
@@ -375,11 +607,24 @@ export default function StreamNotesOverlay({
               )}
             </div>
 
-            {note.streamStartMs !== currentStreamStartMs && (
-              <span className="stream-notes-meta">{streamLabelFor(note)}</span>
+            {noteStreamKey(note) !== currentStreamKey && (
+              <div className="stream-notes-meta-row">
+                <span className="stream-notes-meta">{noteStreamLabel(note)}</span>
+                {vodUrl && (
+                  <a
+                    className="stream-notes-vod-link"
+                    href={vodUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {note.vodId ? "Watch VOD" : "VOD list"}
+                  </a>
+                )}
+              </div>
             )}
-          </div>
-        ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

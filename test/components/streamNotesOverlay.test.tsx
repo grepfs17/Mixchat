@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import {
   IDBFactory,
@@ -12,6 +12,7 @@ import StreamNotesOverlay from "../../src/components/chat/shared/StreamNotesOver
 import {
   _resetForTests,
   loadChannelNotes,
+  saveNote,
 } from "../../src/lib/notes/idb";
 
 function addNote(text: string) {
@@ -31,9 +32,14 @@ describe("StreamNotesOverlay", () => {
     (globalThis as any).IDBRequest = IDBRequest;
     (globalThis as any).IDBOpenDBRequest = IDBOpenDBRequest;
     _resetForTests();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("offline in tests")),
+    );
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     delete (globalThis as any).indexedDB;
     delete (globalThis as any).IDBKeyRange;
     delete (globalThis as any).IDBDatabase;
@@ -66,6 +72,170 @@ describe("StreamNotesOverlay", () => {
       expect(stored).toHaveLength(1);
       expect(stored[0].text).toBe("Great play");
     });
+  });
+
+  it("ties notes to the VOD and uses the playhead timestamp", async () => {
+    render(
+      <StreamNotesOverlay
+        channel="streamer"
+        vodId="123"
+        streamTitle="Best moments"
+        getVodOffsetMs={() => 65_000}
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText("No notes yet. Add one to capture this moment.");
+
+    addNote("VOD note");
+    await screen.findByText("VOD note");
+
+    const timeLink = screen.getByRole("link", { name: /1m 5s/ });
+    expect(timeLink).toHaveAttribute(
+      "href",
+      "https://www.twitch.tv/videos/123?t=1m5s",
+    );
+    expect(screen.getByTitle("Copy timestamp")).toBeInTheDocument();
+
+    await waitFor(async () => {
+      const stored = await loadChannelNotes("streamer");
+      expect(stored).toHaveLength(1);
+      expect(stored[0].vodId).toBe("123");
+      expect(stored[0].vodOffsetMs).toBe(65_000);
+      expect(stored[0].streamTitle).toBe("Best moments");
+      expect(stored[0].streamStartMs).toBeNull();
+    });
+  });
+
+  it("resolves a live note to its VOD and links the timestamp", async () => {
+    const streamStart = Date.parse("2026-01-01T12:00:00.000Z");
+    await saveNote({
+      id: "live",
+      channel: "streamer",
+      text: "live moment",
+      hasTimestamp: true,
+      timestampMs: 2_000,
+      anchorMs: 1_000,
+      streamStartMs: streamStart,
+      vodId: null,
+      vodOffsetMs: null,
+      youtubeVideoId: null,
+      youtubeStartMs: null,
+      streamTitle: null,
+      createdAt: "2026-01-01T12:00:01.000Z",
+      updatedAt: "2026-01-01T12:00:01.000Z",
+    });
+
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        videos: [{ id: "777", createdAt: "2026-01-01T12:01:00.000Z" }],
+      }),
+    } as unknown as Response);
+
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
+    await screen.findByText("live moment");
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "1s" })).toHaveAttribute(
+        "href",
+        "https://www.twitch.tv/videos/777?t=1s",
+      );
+    });
+  });
+
+  it("retries VOD resolution when a note is added mid-fetch", async () => {
+    const streamStart = Date.parse("2026-01-01T12:00:00.000Z");
+    await saveNote({
+      id: "live",
+      channel: "streamer",
+      text: "live moment",
+      hasTimestamp: true,
+      timestampMs: 2_000,
+      anchorMs: 1_000,
+      streamStartMs: streamStart,
+      vodId: null,
+      vodOffsetMs: null,
+      youtubeVideoId: null,
+      youtubeStartMs: null,
+      streamTitle: null,
+      createdAt: "2026-01-01T12:00:01.000Z",
+      updatedAt: "2026-01-01T12:00:01.000Z",
+    });
+
+    let resolveFirst!: (value: Response) => void;
+    const firstFetch = new Promise<Response>((resolve) => {
+      resolveFirst = resolve;
+    });
+    vi.mocked(fetch)
+      .mockReturnValueOnce(firstFetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          videos: [{ id: "777", createdAt: "2026-01-01T12:01:00.000Z" }],
+        }),
+      } as unknown as Response);
+
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
+    await screen.findByText("live moment");
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+    addNote("added mid-fetch");
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+    resolveFirst({
+      ok: true,
+      json: async () => ({ videos: [] }),
+    } as unknown as Response);
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "1s" })).toHaveAttribute(
+        "href",
+        "https://www.twitch.tv/videos/777?t=1s",
+      );
+    });
+  });
+
+  it("adds a timed YouTube link for live notes", async () => {
+    await saveNote({
+      id: "yt-live",
+      channel: "streamer",
+      text: "youtube moment",
+      hasTimestamp: true,
+      timestampMs: Date.parse("2026-01-01T12:06:05.000Z"),
+      anchorMs: Date.parse("2026-01-01T12:00:00.000Z"),
+      streamStartMs: Date.parse("2026-01-01T12:00:00.000Z"),
+      vodId: null,
+      vodOffsetMs: null,
+      youtubeVideoId: "abcdefghijk",
+      youtubeStartMs: Date.parse("2026-01-01T12:05:00.000Z"),
+      streamTitle: null,
+      createdAt: "2026-01-01T12:06:05.000Z",
+      updatedAt: "2026-01-01T12:06:05.000Z",
+    });
+
+    render(
+      <StreamNotesOverlay
+        channel="streamer"
+        youtubeVideoId="abcdefghijk"
+        onClose={() => {}}
+      />,
+    );
+    await screen.findByText("youtube moment");
+
+    const youtubeVideoLink = screen.getByRole("link", { name: /^YouTube$/ });
+    expect(youtubeVideoLink).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/watch?v=abcdefghijk",
+    );
+
+    const youtubeLink = screen.getByTitle(
+      "Open YouTube stream at this time",
+    );
+    expect(youtubeLink).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/watch?v=abcdefghijk&t=65s",
+    );
+    expect(youtubeLink).toHaveTextContent("1m 5s");
   });
 
   it("can add a note without a timestamp", async () => {

@@ -565,7 +565,7 @@ function StreamInfoActions({
         onClose={closeMenu}
       />
       <ChatStatsButton vodMode={vodMode} onOpenChatStats={onOpenChatStats} />
-      <StreamNotesButton vodMode={vodMode} onOpenStreamNotes={onOpenStreamNotes} />
+      <StreamNotesButton onOpenStreamNotes={onOpenStreamNotes} />
     </div>
   );
 }
@@ -798,13 +798,11 @@ function ChatStatsButton({
 }
 
 function StreamNotesButton({
-  vodMode,
   onOpenStreamNotes,
 }: {
-  vodMode?: boolean;
   onOpenStreamNotes?: () => void;
 }) {
-  if (vodMode || !onOpenStreamNotes) return null;
+  if (!onOpenStreamNotes) return null;
   return (
     <button
       type="button"

@@ -13,10 +13,19 @@ import {
   createNote,
   elapsedFor,
   formatElapsed,
+  formatVodTimeParam,
+  formatYoutubeTimeParam,
   isValidNote,
   noteAnchorMs,
+  noteStreamKey,
+  noteStreamLabel,
   noteStreamStartMs,
+  noteVodTimeUrl,
+  noteVodUrl,
   normalizeNote,
+  noteYoutubeUrl,
+  streamScopeKey,
+  youtubeElapsedFor,
   type StreamNote,
 } from "../../src/lib/notes/types";
 import {
@@ -27,6 +36,7 @@ import {
   loadChannelNotes,
   saveNote,
 } from "../../src/lib/notes/idb";
+import { findClosestVodId } from "../../src/lib/notes/vod";
 
 function makeNote(
   id: string,
@@ -41,6 +51,11 @@ function makeNote(
     timestampMs: 1000,
     anchorMs: 0,
     streamStartMs: 0,
+    vodId: null,
+    vodOffsetMs: null,
+    youtubeVideoId: null,
+    youtubeStartMs: null,
+    streamTitle: null,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -103,6 +118,222 @@ describe("notes types", () => {
     const legacy = { ...makeNote("a", "hi") } as Record<string, unknown>;
     delete legacy.hasTimestamp;
     expect(normalizeNote(legacy)!.hasTimestamp).toBe(true);
+  });
+
+  it("defaults stream metadata for legacy stored notes", () => {
+    const legacy = { ...makeNote("a", "hi") } as Record<string, unknown>;
+    delete legacy.vodId;
+    delete legacy.vodOffsetMs;
+    delete legacy.youtubeVideoId;
+    delete legacy.youtubeStartMs;
+    delete legacy.streamTitle;
+
+    const normalized = normalizeNote(legacy)!;
+    expect(normalized.vodId).toBeNull();
+    expect(normalized.vodOffsetMs).toBeNull();
+    expect(normalized.youtubeVideoId).toBeNull();
+    expect(normalized.youtubeStartMs).toBeNull();
+    expect(normalized.streamTitle).toBeNull();
+  });
+
+  it("stores VOD identity and measures elapsed time from the playhead", () => {
+    const note = createNote({
+      channel: "streamer",
+      text: "clip this",
+      streamStartedAt: new Date(1_000),
+      vodId: "123",
+      vodOffsetMs: 65_000,
+      streamTitle: "Best moments",
+    });
+
+    expect(note).not.toBeNull();
+    expect(note!.vodId).toBe("123");
+    expect(note!.vodOffsetMs).toBe(65_000);
+    expect(note!.streamTitle).toBe("Best moments");
+    expect(note!.streamStartMs).toBeNull();
+    expect(elapsedFor(note!)).toBe(65_000);
+  });
+
+  it("groups notes by stream and VOD", () => {
+    const liveA = makeNote("a", "a", { streamStartMs: 1_000, anchorMs: 1_000 });
+    const liveB = makeNote("b", "b", { streamStartMs: 1_000, anchorMs: 1_000 });
+    const otherStream = makeNote("c", "c", {
+      streamStartMs: 2_000,
+      anchorMs: 2_000,
+    });
+    const vodA = makeNote("d", "d", { streamStartMs: null, vodId: "123" });
+    const vodB = makeNote("e", "e", { streamStartMs: null, vodId: "123" });
+
+    expect(noteStreamKey(liveA)).toBe(noteStreamKey(liveB));
+    expect(noteStreamKey(liveA)).not.toBe(noteStreamKey(otherStream));
+    expect(noteStreamKey(vodA)).toBe(noteStreamKey(vodB));
+    expect(
+      streamScopeKey({
+        channel: "streamer",
+        vodId: null,
+        streamStartMs: null,
+        anchorMs: 10,
+      }),
+    ).not.toBe(
+      streamScopeKey({
+        channel: "streamer",
+        vodId: null,
+        streamStartMs: null,
+        anchorMs: 11,
+      }),
+    );
+  });
+
+  it("links to the exact VOD or falls back to the channel VOD list", () => {
+    expect(noteVodUrl(makeNote("a", "a", { vodId: "123" }))).toBe(
+      "https://www.twitch.tv/videos/123",
+    );
+    expect(
+      noteVodUrl(
+        makeNote("b", "b", { channel: "SomeChannel", streamStartMs: 1_000 }),
+      ),
+    ).toBe("https://www.twitch.tv/SomeChannel/videos");
+    expect(
+      noteVodUrl(makeNote("c", "c", { streamStartMs: null })),
+    ).toBeNull();
+  });
+
+  it("formats Twitch VOD time parameters", () => {
+    expect(formatVodTimeParam(0)).toBe("0s");
+    expect(formatVodTimeParam(65_000)).toBe("1m5s");
+    expect(formatVodTimeParam(3_725_000)).toBe("1h2m5s");
+    expect(formatVodTimeParam(26 * 3_600_000 + 5 * 60_000)).toBe("26h5m");
+  });
+
+  it("matches a note to the nearest archive start within tolerance", () => {
+    const videos = [
+      { id: "too-old", createdAt: "2026-01-01T10:00:00.000Z" },
+      { id: "near", createdAt: "2026-01-01T12:05:00.000Z" },
+      { id: "closest", createdAt: "2026-01-01T11:59:00.000Z" },
+    ];
+
+    expect(
+      findClosestVodId(videos, Date.parse("2026-01-01T12:00:00.000Z")),
+    ).toBe("closest");
+  });
+
+  it("ignores archives outside the tolerance and malformed rows", () => {
+    const streamStart = Date.parse("2026-01-01T12:00:00.000Z");
+
+    expect(
+      findClosestVodId(
+        [{ id: "too-far", createdAt: "2026-01-01T12:30:00.001Z" }],
+        streamStart,
+      ),
+    ).toBeNull();
+    expect(
+      findClosestVodId(
+        [{ id: "edge", createdAt: "2026-01-01T12:30:00.000Z" }],
+        streamStart,
+      ),
+    ).toBe("edge");
+    expect(
+      findClosestVodId(
+        [{ createdAt: "2026-01-01T12:00:00.000Z" }, { id: "bad", createdAt: "nope" }],
+        streamStart,
+      ),
+    ).toBeNull();
+  });
+
+  it("links note timestamps to the VOD at that moment", () => {
+    expect(
+      noteVodTimeUrl(makeNote("a", "a", { vodId: "123", vodOffsetMs: 65_000 })),
+    ).toBe("https://www.twitch.tv/videos/123?t=1m5s");
+    expect(
+      noteVodTimeUrl(
+        makeNote("b", "b", { vodId: "123", vodOffsetMs: null }),
+      ),
+    ).toBe("https://www.twitch.tv/videos/123?t=1s");
+    expect(
+      noteVodTimeUrl(
+        makeNote("c", "c", {
+          channel: "SomeChannel",
+          streamStartMs: 1_000,
+          vodOffsetMs: null,
+        }),
+      ),
+    ).toBe("https://www.twitch.tv/SomeChannel/videos");
+    expect(
+      noteVodTimeUrl(makeNote("d", "d", { streamStartMs: null })),
+    ).toBeNull();
+  });
+
+  it("stores a linked YouTube video on live notes only", () => {
+    const live = createNote({
+      channel: "streamer",
+      text: "live note",
+      streamStartedAt: new Date(1_000),
+      youtubeVideoId: "abcdefghijk",
+      youtubeStartMs: 2_000,
+    });
+    expect(live!.youtubeVideoId).toBe("abcdefghijk");
+    expect(live!.youtubeStartMs).toBe(2_000);
+
+    const vod = createNote({
+      channel: "streamer",
+      text: "vod note",
+      vodId: "123",
+      youtubeVideoId: "abcdefghijk",
+      youtubeStartMs: 2_000,
+    });
+    expect(vod!.youtubeVideoId).toBeNull();
+    expect(vod!.youtubeStartMs).toBeNull();
+  });
+
+  it("links YouTube timestamps using the YouTube start time", () => {
+    expect(formatYoutubeTimeParam(65_000)).toBe("65s");
+
+    const youtubeStartMs = Date.parse("2026-01-01T12:05:00.000Z");
+    const delayed = makeNote("a", "a", {
+      youtubeVideoId: "abcdefghijk",
+      youtubeStartMs,
+      timestampMs: Date.parse("2026-01-01T12:06:05.000Z"),
+    });
+    expect(youtubeElapsedFor(delayed)).toBe(65_000);
+    expect(noteYoutubeUrl(delayed)).toBe(
+      "https://www.youtube.com/watch?v=abcdefghijk&t=65s",
+    );
+
+    expect(
+      noteYoutubeUrl(
+        makeNote("b", "b", {
+          youtubeVideoId: "abcdefghijk",
+          youtubeStartMs: null,
+        }),
+      ),
+    ).toBeNull();
+    expect(noteYoutubeUrl(makeNote("c", "c"))).toBeNull();
+  });
+
+  it("labels stream, VOD, and session groups", () => {
+    expect(
+      noteStreamLabel(
+        makeNote("a", "a", {
+          streamStartMs: null,
+          vodId: "123",
+          streamTitle: "Best moments",
+        }),
+      ),
+    ).toBe("Best moments");
+    expect(
+      noteStreamLabel(makeNote("b", "b", { streamStartMs: null, vodId: "123" })),
+    ).toBe("VOD 123");
+    expect(noteStreamLabel(makeNote("c", "c", { streamStartMs: 1_000 }))).toMatch(
+      /^Stream · /,
+    );
+    expect(
+      noteStreamLabel(
+        makeNote("e", "e", { streamStartMs: 1_000, streamTitle: "Title" }),
+      ),
+    ).toMatch(/^Title · /);
+    expect(
+      noteStreamLabel(makeNote("d", "d", { streamStartMs: null })),
+    ).toMatch(/^Session · /);
   });
 
   it("validates note shapes", () => {

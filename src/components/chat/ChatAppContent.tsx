@@ -75,6 +75,21 @@ function getViewerDisplayName(
   return session?.displayName;
 }
 
+/** Reads the VOD playhead for stream-note timestamps. */
+function readVodOffsetMs(
+  playerRef: RefObject<{ getCurrentTime(): number } | null> | undefined,
+): number | null {
+  const player = playerRef?.current;
+  if (!player) return null;
+  try {
+    const seconds = player.getCurrentTime();
+    if (!Number.isFinite(seconds) || seconds < 0) return null;
+    return Math.round(seconds * 1000);
+  } catch {
+    return null;
+  }
+}
+
 function getDisplayYoutubeMessages(
   isVodPlayback: boolean,
   ytMessages: YTMessage[],
@@ -279,6 +294,8 @@ function UnifiedChatContent({
     isLoading,
     isTwitchChatConnected,
     isVodPlayback,
+    activeVodId,
+    vodPlayerRef,
     vodChatError,
     downloadVod,
     downloadVodChat,
@@ -316,6 +333,11 @@ function UnifiedChatContent({
   const handleReply = useCallback(
     (message: TwitchMessage) => setReplyingTo(message),
     [setReplyingTo],
+  );
+
+  const getVodOffsetMs = useCallback(
+    () => readVodOffsetMs(vodPlayerRef),
+    [vodPlayerRef],
   );
 
   const markFirstMessagesActive = shouldMarkFirstMessages(
@@ -412,6 +434,9 @@ function UnifiedChatContent({
           isStreamLive={displayStreamIsLive}
           streamUptime={interactions.streamUptime}
           streamStartedAt={streamStartedAt}
+          vodId={activeVodId}
+          getVodOffsetMs={getVodOffsetMs}
+          youtubeVideoId={youtubeVideoId}
           viewerCount={displayViewerCount}
           hideViewerCount={hideViewerCount}
           onRefreshEmotes={handleRefreshEmotes}
@@ -535,6 +560,8 @@ function SplitChatContent({
     isLoading,
     isTwitchChatConnected,
     isVodPlayback,
+    activeVodId,
+    vodPlayerRef,
     vodChatError,
     downloadVod,
     downloadVodChat,
@@ -570,6 +597,11 @@ function SplitChatContent({
     followerModeMinutes,
     isFollowingChannelState,
   } = state;
+
+  const getVodOffsetMs = useCallback(
+    () => readVodOffsetMs(vodPlayerRef),
+    [vodPlayerRef],
+  );
 
   const markFirstMessagesActive =
     markFirstMessages &&
@@ -628,6 +660,8 @@ function SplitChatContent({
               isStreamLive={displayStreamIsLive}
               streamUptime={isVodPlayback ? undefined : streamUptime}
               streamStartedAt={streamStartedAt}
+              vodId={activeVodId}
+              getVodOffsetMs={getVodOffsetMs}
               viewerCount={displayViewerCount}
               hideViewerCount={hideViewerCount}
               onRefreshEmotes={handleRefreshEmotes}

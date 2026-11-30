@@ -780,6 +780,8 @@ export function useChatAppState({
     isLoading,
     isTwitchChatConnected,
     isVodPlayback,
+    activeVodId,
+    vodPlayerRef,
     vodMessages: vodChat.messages,
     vodChatLoading: vodChat.loading,
     vodChatError: vodChat.error,

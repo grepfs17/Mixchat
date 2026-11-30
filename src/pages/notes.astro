@@ -1,0 +1,16 @@
+---
+import ContentLayout from "../layouts/ContentLayout.astro";
+import NotesArchive from "../components/notes/NotesArchive";
+
+const title = "Stream notes | Mixchat";
+const description =
+    "Review the notes you saved while watching streams, grouped by stream with links to the VODs.";
+const mainUrl = Astro.site?.toString() ?? "https://mixchat.grepfs.xyz/";
+---
+
+<ContentLayout {title} {description} ogUrl={`${mainUrl}notes`}>
+    <Fragment slot="head">
+        <meta name="robots" content="noindex" />
+    </Fragment>
+    <NotesArchive client:only="react" />
+</ContentLayout>

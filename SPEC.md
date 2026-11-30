@@ -39,6 +39,7 @@ mixchat/
 │   │   │   ├── SplitLayout.tsx
 │   │   │   └── ThemeMascots.tsx
 │   │   ├── dev/             # Dev-only components (chat styling gallery)
+│   │   ├── notes/           # All stream notes archive page component
 │   │   ├── wheel/           # Wheel Spin tool (canvas wheel, options, history, manager)
 │   │   ├── app/             # AppContainer sub-components (sidebar, home, chat view, modals, loading screen)
 │   │   ├── AppContainer.tsx # Root app component (orchestrates hooks, delegates layout to app/)
@@ -66,7 +67,7 @@ mixchat/
 │   │   ├── emotes/          # Emote system (7TV, BTTV, FFZ, Twitch, search, parser)
 │   │   ├── songQueue/       # Song queue system (server+client: types, IDB, API, extraction)
 │   │   ├── musicPlayer/     # Music player (client-side IndexedDB)
-│   │   ├── notes/           # Viewer stream notes (types, elapsed-time formatting, IndexedDB)
+│   │   ├── notes/           # Viewer stream notes (types, VOD matching/links, IndexedDB)
 │   │   ├── streamerTools/   # Giveaways, polls, predictions, history, chat helpers, past playlists
 │   │   ├── streamTools/     # Shared stream-tools state, relay types + client API
 │   │   ├── wheel/           # Wheel Spin (types, client API, canvas draw, IDB owner tokens)
@@ -99,6 +100,7 @@ mixchat/
 │   │   └── providerTokens.ts   # Refresh provider access tokens from httpOnly refresh cookies
 │   ├── pages/               # Astro pages + API routes
 │   │   ├── index.astro      # Main app page
+│   │   ├── notes.astro      # All stream notes archive (local IndexedDB)
 │   │   ├── channel/[name].astro  # Direct channel link page
 │   │   ├── s/[sessionId].astro   # Embed page (stripped-down chat)
 │   │   ├── wheel/index.astro     # Wheel Spin manager (opens from Stream tools in a new tab)
@@ -107,7 +109,7 @@ mixchat/
 │   │   ├── auth/            # OAuth callback pages (twitch, youtube)
 │   │   ├── desktop/         # Desktop-only pages (twitch-activate redirect)
 │   │   ├── help/twitch-login.astro # Desktop Twitch login guide (auto-opens during device login)
-│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
+│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
 │   │       ├── auth/google/desktop/  # Tauri Google OAuth handoff start + poll
 │   │       └── desktop/open.ts       # Desktop-only system-browser opener
 │   ├── styles/              # CSS stylesheets (theme system, component styles)
@@ -253,11 +255,13 @@ mixchat/
 
 ### 16. Stream notes
 
-- **Entry point**: a notes button (`MdEditNote`, `data-stream-notes-trigger`) in the stream-info actions row of `ChatHeader` (`StreamInfoActions`), next to the Chat stats button. It is available to every viewer, not only the streamer or moderators.
-- **Overlay**: `src/components/chat/shared/StreamNotesOverlay.tsx` (styles in `src/styles/chat/StreamNotesOverlay.css`), modeled on `ChatStatsOverlay`: a slide-in panel over the chat that closes on Escape or an outside click (the trigger is excluded so it does not immediately re-close). Opening notes closes chat stats and vice versa. The panel is self-contained: it takes only `channel`, `streamStartedAt` and `onClose`, then loads and mutates its own notes.
-- **Timestamps**: a note is stamped with the elapsed stream time (`Date.now() - streamStartedAt`) formatted exactly like the header `.uptime-display` (`1h 23m 45s`, `23m 45s`, `3d 2h 15m`). Without a live stream the anchor is the page-load time (`performance.timeOrigin`) and the note is labeled "Session note". The compose button shows the live elapsed time, ticking every second while the panel is open. Each note stores the anchor it was written against, so notes from earlier streams keep their original elapsed time.
-- **Interactions**: compose box (Ctrl/Cmd+Enter submits, capped at `MAX_NOTE_LENGTH`), an **Include timestamp** checkbox (on by default) to save a note without a timestamp, search filter, newest first, click the timestamp chip to copy it, inline edit, and delete behind a second confirming click (3s window). Notes from another stream show a `Stream · <date>` label.
-- **Storage**: IndexedDB `mixchat_notes` v1 (`src/lib/notes/idb.ts`), store `notes` keyed by `id` with a `channel` index, newest-first reads. Each channel keeps its newest `MAX_NOTES_PER_CHANNEL` (500) notes, older ones are pruned on write. Storage failures are swallowed, matching the other IDB wrappers.
+- **Entry point**: a notes button (`MdEditNote`, `data-stream-notes-trigger`) in the stream-info actions row of `ChatHeader` (`StreamInfoActions`), next to the Chat stats button. It is available to every viewer, not only the streamer or moderators, and stays available during Twitch VOD playback.
+- **Overlay**: `src/components/chat/shared/StreamNotesOverlay.tsx` (styles in `src/styles/chat/StreamNotesOverlay.css`), modeled on `ChatStatsOverlay`: a slide-in panel over the chat that closes on Escape or an outside click (the trigger is excluded so it does not immediately re-close). Opening notes closes chat stats and vice versa. The panel is self-contained: it takes `channel`, `streamStartedAt`, optional `vodId` / `streamTitle` / `getVodOffsetMs`, and `onClose`, then loads and mutates its own notes. Its header links to the current VOD (or the channel's VOD list while live) and to the all-notes page.
+- **Stream identity**: each note stores the stream it belongs to. Live notes key on `channel + streamStartMs`, offline notes on `channel + page-session anchor`, and VOD notes on `channel + vodId`. `noteStreamKey`/`streamScopeKey` in `src/lib/notes/types.ts` define the grouping, and `noteVodUrl` builds the exact `https://www.twitch.tv/videos/<id>` link when a VOD id is known, otherwise `https://www.twitch.tv/<channel>/videos`. The notes overlay and all-notes page resolve a live note's VOD id by matching the channel's archive list to `streamStartMs` (30-minute tolerance via `src/lib/notes/vod.ts`, closest match) and persist it, so past live notes get exact links after the broadcast ends.
+- **Timestamps**: a note is stamped with the elapsed stream time (`Date.now() - streamStartedAt`) formatted exactly like the header `.uptime-display` (`1h 23m 45s`, `23m 45s`, `3d 2h 15m`). VOD notes use the player playhead instead (`vodOffsetMs`, read from `vodPlayerRef`), so they keep the moment inside the VOD. The timestamp chip links to the VOD at that moment (`https://www.twitch.tv/videos/<id>?t=1h2m3s`) when the VOD id is known, otherwise to the channel's VOD list. When the channel has a linked YouTube live stream, live notes also store that video id plus the video's actual start time (fetched from `/api/youtube-video-start`, which reads `getInfo(...).basic_info.start_timestamp`), so a YouTube stream that started later than Twitch still gets a correct second timestamp link (`https://www.youtube.com/watch?v=<id>&t=65s`). The all-notes page resolves missing YouTube start times for older notes. VOD notes skip the YouTube link because their playhead is Twitch-specific. A separate copy button keeps the old copy-to-clipboard action. Without a live stream the anchor is the page-load time (`performance.timeOrigin`) and the note is labeled `Session · <date>`. The compose button shows the live elapsed time, ticking every second while the panel is open. Each note stores the anchor it was written against, so notes from earlier streams keep their original elapsed time.
+- **Interactions**: compose box (Ctrl/Cmd+Enter submits, capped at `MAX_NOTE_LENGTH`), an **Include timestamp** checkbox (on by default) to save a note without a timestamp, search filter, newest first, click the timestamp chip to open the VOD at that time, a YouTube chip when the channel has a linked live stream, a copy button for the raw timestamp, inline edit, and delete behind a second confirming click (3s window). The overlay header and every archive group also show a `Watch on YouTube` button linking to the plain video URL, sitting next to the VOD button. Notes from another stream show a `Stream · <date>` / `VOD <title>` label with a VOD link.
+- **All notes page**: `src/pages/notes.astro` mounts `src/components/notes/NotesArchive.tsx` (styles in `src/styles/NotesArchive.css`) as a client-only island. It reads every note from IndexedDB, groups them by stream, sorts groups by their newest note, and renders the channel, note count, timestamp chips, search, and per-group VOD links. The page is `noindex` and local-only, like the notes themselves.
+- **Storage**: IndexedDB `mixchat_notes` v1 (`src/lib/notes/idb.ts`), store `notes` keyed by `id` with a `channel` index, newest-first reads. New optional fields (`vodId`, `vodOffsetMs`, `youtubeVideoId`, `youtubeStartMs`, `streamTitle`) are filled with nulls when reading legacy rows. Each channel keeps its newest `MAX_NOTES_PER_CHANNEL` (500) notes, older ones are pruned on write. Storage failures are swallowed, matching the other IDB wrappers.
 - **Backup**: notes are serialized into the file and Google Drive backups under the synthetic `mixchat_stream_notes` key (`exportSettings`/`importSettings`, `backupSettingsToDrive`/`restoreSettingsFromDrive`), the same special-case pattern as event sounds. Restore writes them back by id and drops malformed rows.
 
 ## Project Conventions

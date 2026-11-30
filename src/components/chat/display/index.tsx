@@ -64,6 +64,12 @@ interface ChatDisplayProps {
   isStreamLive?: boolean;
   streamUptime?: string;
   streamStartedAt?: Date | null;
+  /** VOD being replayed, used to tie stream notes to that VOD. */
+  vodId?: string | null;
+  /** Linked YouTube live video, used for YouTube timestamp links. */
+  youtubeVideoId?: string | null;
+  /** Reads the VOD playhead, in ms, for stream-note timestamps. */
+  getVodOffsetMs?: () => number | null;
   viewerCount?: number | null;
   onRefreshEmotes?: () => void;
   isRefreshingEmotes?: boolean;
@@ -155,6 +161,10 @@ interface ChatDisplayOverlaysProps {
   } | null;
   channelName?: string;
   streamStartedAt?: Date | null;
+  streamTitle?: string;
+  vodId?: string | null;
+  youtubeVideoId?: string | null;
+  getVodOffsetMs?: () => number | null;
   chatStatsOpen: boolean;
   chatStats: ChatStatsResult | null;
   chatStatsLoading: boolean;
@@ -192,6 +202,10 @@ function ChatDisplayOverlays({
   chatterHistory,
   channelName,
   streamStartedAt,
+  streamTitle,
+  vodId,
+  youtubeVideoId,
+  getVodOffsetMs,
   chatStatsOpen,
   chatStats,
   chatStatsLoading,
@@ -278,6 +292,10 @@ function ChatDisplayOverlays({
         <StreamNotesOverlay
           channel={channelName}
           streamStartedAt={streamStartedAt ?? null}
+          vodId={vodId ?? null}
+          youtubeVideoId={youtubeVideoId ?? null}
+          streamTitle={streamTitle ?? null}
+          getVodOffsetMs={getVodOffsetMs}
           onClose={onCloseStreamNotes}
         />
       )}
@@ -304,6 +322,9 @@ const ChatDisplay = ({
   isStreamLive,
   streamUptime,
   streamStartedAt,
+  vodId,
+  youtubeVideoId,
+  getVodOffsetMs,
   viewerCount,
   onRefreshEmotes,
   isRefreshingEmotes = false,
@@ -808,9 +829,7 @@ const ChatDisplay = ({
         redemptionPubSubStatus={redemptionPubSubStatus}
         isOnOwnChannel={isOnOwnChannel}
         onOpenChatStats={vodMode ? undefined : openChatStats}
-        onOpenStreamNotes={
-          vodMode || !channelName ? undefined : openStreamNotes
-        }
+        onOpenStreamNotes={!channelName ? undefined : openStreamNotes}
       />
 
       {unifiedChatSlot ? (
@@ -883,6 +902,10 @@ const ChatDisplay = ({
         chatterHistory={chatterHistory}
         channelName={channelName}
         streamStartedAt={streamStartedAt}
+        streamTitle={streamTitle}
+        vodId={vodId}
+        youtubeVideoId={youtubeVideoId}
+        getVodOffsetMs={getVodOffsetMs}
         chatStatsOpen={chatStatsOpen}
         chatStats={chatStats}
         chatStatsLoading={chatStatsLoading}

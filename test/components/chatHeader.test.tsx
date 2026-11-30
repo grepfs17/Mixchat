@@ -202,7 +202,8 @@ describe("ChatHeader: platform action menus", () => {
 });
 
 describe("ChatHeader: VOD mode", () => {
-  it("shows the VOD badge and hides stats and notes", () => {
+  it("shows the VOD badge, hides stats, and keeps stream notes", () => {
+    const onOpenStreamNotes = vi.fn();
     render(
       <ChatHeader
         subscriptionStatuses={new Map()}
@@ -210,13 +211,16 @@ describe("ChatHeader: VOD mode", () => {
         isOnOwnChannel
         channelName="streamer"
         onOpenChatStats={vi.fn()}
-        onOpenStreamNotes={vi.fn()}
+        onOpenStreamNotes={onOpenStreamNotes}
       />,
     );
 
     expect(screen.getByText("VOD")).toBeInTheDocument();
     expect(screen.queryByTitle("Chat stats")).not.toBeInTheDocument();
-    expect(screen.queryByTitle("Stream notes")).not.toBeInTheDocument();
+
+    const notesButton = screen.getByTitle("Stream notes");
+    fireEvent.click(notesButton);
+    expect(onOpenStreamNotes).toHaveBeenCalledTimes(1);
   });
 
   it("downloads the VOD and offers JSON and HTML chat downloads", () => {
