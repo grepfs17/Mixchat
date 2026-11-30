@@ -44,6 +44,84 @@ interface StreamNotesOverlayProps {
   onClose: () => void;
 }
 
+interface StreamNotesHeaderProps {
+  vodId: string | null;
+  streamTitle: string | null;
+  streamSinceLabel: string | null;
+  currentVodUrl: string | null;
+  youtubeVideoId: string | null;
+  onClose: () => void;
+}
+
+function StreamNotesHeader({
+  vodId,
+  streamTitle,
+  streamSinceLabel,
+  currentVodUrl,
+  youtubeVideoId,
+  onClose,
+}: StreamNotesHeaderProps) {
+  return (
+    <div className="stream-notes-header">
+      <div className="stream-notes-header-info">
+        <MdEditNote size={20} className="stream-notes-header-icon" />
+        <div>
+          <h2 className="stream-notes-title">Stream notes</h2>
+          <span className="stream-notes-subtitle">
+            {vodId
+              ? `VOD · ${streamTitle || "playback"}`
+              : streamSinceLabel
+                ? `Stream since ${streamSinceLabel}`
+                : "Session notes · no live stream"}
+          </span>
+        </div>
+      </div>
+      <div className="stream-notes-header-actions">
+        {currentVodUrl && (
+          <a
+            className="stream-notes-all-link"
+            href={currentVodUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={vodId ? "Watch this VOD" : "Open this channel's VODs"}
+          >
+            {vodId ? "Watch VOD" : "VODs"}
+          </a>
+        )}
+        {youtubeVideoId && (
+          <a
+            className="stream-notes-all-link stream-notes-all-link--youtube"
+            href={youtubeVideoUrl(youtubeVideoId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Watch the linked YouTube video"
+          >
+            <FaYoutube size={12} />
+            YouTube
+          </a>
+        )}
+        <a
+          className="stream-notes-all-link"
+          href="/notes"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="View all stream notes"
+        >
+          All notes
+        </a>
+        <button
+          type="button"
+          onClick={onClose}
+          className="overlay-btn-icon"
+          aria-label="Close stream notes"
+        >
+          <MdClose size={24} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function StreamNotesOverlay({
   channel,
   streamStartedAt,
@@ -65,7 +143,6 @@ export default function StreamNotesOverlay({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [vodOffsetMs, setVodOffsetMs] = useState<number | null>(null);
-  const [youtubeStartMs, setYoutubeStartMs] = useState<number | null>(null);
 
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,6 +150,7 @@ export default function StreamNotesOverlay({
   getVodOffsetRef.current = getVodOffsetMs;
   const resolvingRef = useRef(false);
   const loadedChannelRef = useRef<string | null>(null);
+  const youtubeStartMsRef = useRef<number | null>(null);
 
   const currentStreamStartMs = noteStreamStartMs(streamStartedAt);
   const currentStreamKey = streamScopeKey({
@@ -115,7 +193,7 @@ export default function StreamNotesOverlay({
 
   useEffect(() => {
     if (!youtubeVideoId) {
-      setYoutubeStartMs(null);
+      youtubeStartMsRef.current = null;
       return;
     }
     let cancelled = false;
@@ -125,15 +203,14 @@ export default function StreamNotesOverlay({
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { startedAt?: unknown } | null) => {
         if (cancelled) return;
-        setYoutubeStartMs(
+        youtubeStartMsRef.current =
           typeof data?.startedAt === "number" &&
-            Number.isFinite(data.startedAt)
+          Number.isFinite(data.startedAt)
             ? data.startedAt
-            : null,
-        );
+            : null;
       })
       .catch(() => {
-        if (!cancelled) setYoutubeStartMs(null);
+        if (!cancelled) youtubeStartMsRef.current = null;
       });
     return () => {
       cancelled = true;
@@ -255,7 +332,7 @@ export default function StreamNotesOverlay({
       vodId,
       vodOffsetMs: vodId ? (getVodOffsetRef.current?.() ?? vodOffsetMs) : null,
       youtubeVideoId,
-      youtubeStartMs,
+      youtubeStartMs: youtubeStartMsRef.current,
       streamTitle,
     });
     if (!note) return;
@@ -270,7 +347,6 @@ export default function StreamNotesOverlay({
     vodId,
     vodOffsetMs,
     youtubeVideoId,
-    youtubeStartMs,
     streamTitle,
   ]);
 
@@ -345,63 +421,14 @@ export default function StreamNotesOverlay({
       role="dialog"
       aria-label="Stream notes"
     >
-      <div className="stream-notes-header">
-        <div className="stream-notes-header-info">
-          <MdEditNote size={20} className="stream-notes-header-icon" />
-          <div>
-            <h2 className="stream-notes-title">Stream notes</h2>
-            <span className="stream-notes-subtitle">
-              {vodId
-                ? `VOD · ${streamTitle || "playback"}`
-                : streamSinceLabel
-                  ? `Stream since ${streamSinceLabel}`
-                  : "Session notes · no live stream"}
-            </span>
-          </div>
-        </div>
-        <div className="stream-notes-header-actions">
-          {currentVodUrl && (
-            <a
-              className="stream-notes-all-link"
-              href={currentVodUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={vodId ? "Watch this VOD" : "Open this channel's VODs"}
-            >
-              {vodId ? "Watch VOD" : "VODs"}
-            </a>
-          )}
-          {youtubeVideoId && (
-            <a
-              className="stream-notes-all-link stream-notes-all-link--youtube"
-              href={youtubeVideoUrl(youtubeVideoId)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Watch the linked YouTube video"
-            >
-              <FaYoutube size={12} />
-              YouTube
-            </a>
-          )}
-          <a
-            className="stream-notes-all-link"
-            href="/notes"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="View all stream notes"
-          >
-            All notes
-          </a>
-          <button
-            type="button"
-            onClick={onClose}
-            className="overlay-btn-icon"
-            aria-label="Close stream notes"
-          >
-            <MdClose size={24} />
-          </button>
-        </div>
-      </div>
+      <StreamNotesHeader
+        vodId={vodId}
+        streamTitle={streamTitle}
+        streamSinceLabel={streamSinceLabel}
+        currentVodUrl={currentVodUrl}
+        youtubeVideoId={youtubeVideoId}
+        onClose={onClose}
+      />
 
       <div className="stream-notes-compose">
         <textarea

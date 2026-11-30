@@ -114,17 +114,17 @@ export default function NotesArchive() {
       resolvingChannelsRef.current.add(channel);
     }
 
-    void (async () => {
-      for (const channel of channels) {
+    void Promise.all(
+      channels.map(async (channel) => {
         const channelNotes = pending.get(channel) ?? [];
-        if (channelNotes.length === 0) continue;
+        if (channelNotes.length === 0) return;
         try {
           const res = await fetch(
             `/api/twitch-videos?login=${encodeURIComponent(channel)}`,
           );
           // Anonymous viewers have no Twitch token, so this 401s. Their notes
           // keep the channel VOD list fallback.
-          if (!res.ok) continue;
+          if (!res.ok) return;
           const data = (await res.json()) as {
             videos?: TwitchVideoSummary[];
           };
@@ -135,7 +135,7 @@ export default function NotesArchive() {
             const vodId = findClosestVodId(videos, note.streamStartMs);
             if (vodId) updates.set(note.id, vodId);
           }
-          if (updates.size === 0) continue;
+          if (updates.size === 0) return;
 
           const updated: StreamNote[] = [];
           for (const note of notesRef.current) {
@@ -147,7 +147,7 @@ export default function NotesArchive() {
               updatedAt: new Date().toISOString(),
             });
           }
-          if (updated.length === 0) continue;
+          if (updated.length === 0) return;
 
           const byId = new Map(updated.map((note) => [note.id, note]));
           setNotes((prev) => prev.map((note) => byId.get(note.id) ?? note));
@@ -155,8 +155,8 @@ export default function NotesArchive() {
         } catch {
           // Keep the channel VOD list fallback.
         }
-      }
-    })();
+      }),
+    );
   }, [loading]);
 
   // Old notes may have a YouTube video id without its actual start time. Fetch
@@ -179,21 +179,21 @@ export default function NotesArchive() {
       resolvingYoutubeRef.current.add(videoId);
     }
 
-    void (async () => {
-      for (const videoId of videoIds) {
+    void Promise.all(
+      videoIds.map(async (videoId) => {
         const videoNotes = pending.get(videoId) ?? [];
-        if (videoNotes.length === 0) continue;
+        if (videoNotes.length === 0) return;
         try {
           const res = await fetch(
             `/api/youtube-video-start?videoId=${encodeURIComponent(videoId)}`,
           );
-          if (!res.ok) continue;
+          if (!res.ok) return;
           const data = (await res.json()) as { startedAt?: unknown };
           if (
             typeof data.startedAt !== "number" ||
             !Number.isFinite(data.startedAt)
           ) {
-            continue;
+            return;
           }
           const startedAt = data.startedAt;
 
@@ -211,7 +211,7 @@ export default function NotesArchive() {
               updatedAt: new Date().toISOString(),
             });
           }
-          if (updated.length === 0) continue;
+          if (updated.length === 0) return;
 
           const byId = new Map(updated.map((note) => [note.id, note]));
           setNotes((prev) => prev.map((note) => byId.get(note.id) ?? note));
@@ -219,8 +219,8 @@ export default function NotesArchive() {
         } catch {
           // Leave the note without a YouTube timestamp link.
         }
-      }
-    })();
+      }),
+    );
   }, [loading]);
 
   useEffect(() => {
