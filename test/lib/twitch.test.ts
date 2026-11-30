@@ -9,6 +9,9 @@ import {
   endTwitchPoll,
   createTwitchPrediction,
   updateTwitchPrediction,
+  getTwitchAdSchedule,
+  snoozeTwitchNextAd,
+  type TwitchAdSchedule,
 } from "../../src/lib/twitch";
 
 describe("twitch lib mocked HTTP tests", () => {
@@ -410,5 +413,74 @@ describe("twitch prediction API", () => {
       updateTwitchPrediction("123", "pred-1", "RESOLVED"),
     ).rejects.toThrow(/winning outcome is required/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("getTwitchAdSchedule converts Unix-second timestamps and zero sentinels", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            snooze_count: 1,
+            snooze_refresh_at: 1690932198,
+            next_ad_at: 1690931298,
+            last_ad_at: 0,
+            preroll_free_time: 90,
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const schedule = await getTwitchAdSchedule("123");
+
+    expect(schedule).toEqual({
+      snoozeCount: 1,
+      snoozeRefreshAt: new Date(1690932198 * 1000).toISOString(),
+      nextAdAt: new Date(1690931298 * 1000).toISOString(),
+      lastAdAt: null,
+      prerollFreeTimeSeconds: 90,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/twitch-proxy?path=/helix/channels/ads&broadcaster_id=123",
+      { credentials: "same-origin" },
+    );
+  });
+
+  it("snoozeTwitchNextAd clears zero timestamps and carries omitted fields", async () => {
+    const previous: TwitchAdSchedule = {
+      snoozeCount: 2,
+      snoozeRefreshAt: new Date(1690932198 * 1000).toISOString(),
+      nextAdAt: new Date(1690931298 * 1000).toISOString(),
+      lastAdAt: new Date(1690930398 * 1000).toISOString(),
+      prerollFreeTimeSeconds: 30,
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            snooze_count: 1,
+            snooze_refresh_at: 0,
+            next_ad_at: 1690931598,
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const schedule = await snoozeTwitchNextAd("123", previous);
+
+    expect(schedule).toEqual({
+      snoozeCount: 1,
+      snoozeRefreshAt: null,
+      nextAdAt: new Date(1690931598 * 1000).toISOString(),
+      lastAdAt: previous.lastAdAt,
+      prerollFreeTimeSeconds: 30,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/twitch-proxy?path=/helix/channels/ads/schedule/snooze&broadcaster_id=123",
+      { method: "POST", credentials: "same-origin" },
+    );
   });
 });

@@ -1766,11 +1766,22 @@ export interface TwitchAdSchedule {
 interface TwitchAdScheduleResponse {
   data: Array<{
     snooze_count: number;
-    snooze_refresh_at: string | null;
-    next_ad_at: string | null;
-    last_ad_at?: string | null;
+    snooze_refresh_at?: number | null;
+    next_ad_at?: number | null;
+    last_ad_at?: number | null;
     preroll_free_time?: number;
   }>;
+}
+
+/**
+ * Twitch returns ad timestamps as Unix seconds, with 0 meaning unavailable.
+ */
+function normalizeAdTimestamp(value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+  const date = new Date(value * 1000);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 /**
@@ -1783,9 +1794,18 @@ function mapAdSchedule(
 ): TwitchAdSchedule {
   return {
     snoozeCount: data.snooze_count ?? 0,
-    snoozeRefreshAt: data.snooze_refresh_at ?? previous?.snoozeRefreshAt ?? null,
-    nextAdAt: data.next_ad_at ?? null,
-    lastAdAt: data.last_ad_at ?? previous?.lastAdAt ?? null,
+    snoozeRefreshAt:
+      data.snooze_refresh_at === undefined
+        ? (previous?.snoozeRefreshAt ?? null)
+        : normalizeAdTimestamp(data.snooze_refresh_at),
+    nextAdAt:
+      data.next_ad_at === undefined
+        ? (previous?.nextAdAt ?? null)
+        : normalizeAdTimestamp(data.next_ad_at),
+    lastAdAt:
+      data.last_ad_at === undefined
+        ? (previous?.lastAdAt ?? null)
+        : normalizeAdTimestamp(data.last_ad_at),
     prerollFreeTimeSeconds:
       data.preroll_free_time ?? previous?.prerollFreeTimeSeconds ?? 0,
   };
