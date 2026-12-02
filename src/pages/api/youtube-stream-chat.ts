@@ -8,51 +8,12 @@ import {
 import { checkRateLimit } from "../../lib/rateLimit";
 import { isPlayabilityError } from "./youtube-stream-chat.playability";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
+import type { ChatMessage, MessagePart } from "../../lib/youtubeChatTypes";
 import {
   getYouTubeAuthIdentity,
   getYouTubeSessionKey,
   type YouTubeAuthIdentity,
 } from "../../server/youtubeAuth";
-
-interface MessagePart {
-  type: "text" | "emoji";
-  text?: string;
-  url?: string;
-  alt?: string;
-  emojiText?: string;
-  isCustomEmoji?: boolean;
-}
-
-interface ChatMessage {
-  id: string;
-  author: string;
-  authorChannelId?: string;
-  authorAvatar?: string;
-  badges?: Record<string, string>;
-  parts: MessagePart[];
-  timestamp: Date;
-  messageType?: string;
-  giftCount?: number;
-  recipientName?: string;
-  isDeleted?: boolean;
-  deletedByText?: string;
-  authorIsModerator?: boolean;
-  authorIsOwner?: boolean;
-  authorIsMember?: boolean;
-  /** Username of the target when this message is a synthetic system note
-   *  about a moderator-driven removal (e.g. "X was removed from the chat"). */
-  targetUsername?: string;
-  /** Approve/deny buttons shown for a moderator-only AutoMod hold. */
-  automodButtons?: { text: string; is_disabled: boolean }[];
-  superchat?: {
-    amount: string;
-    color: string;
-    sticker?: {
-      url?: string;
-      alt?: string;
-    };
-  };
-}
 
 /** Maximum number of concurrent YouTube live chat sessions held in memory. */
 const MAX_ACTIVE_SESSIONS = parseInt(process.env.YT_MAX_SESSIONS || "200", 10);
@@ -1919,6 +1880,22 @@ async function ensureChatSession(
 // SSE endpoint
 export const GET: APIRoute = async ({ request, url, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
+
+  // Native chat moved to the official Data API endpoint. Keep this legacy
+  // Innertube path available in development only, and require an explicit
+  // opt-in elsewhere so the shipped app never sends OAuth tokens to it.
+  if (
+    import.meta.env.PROD &&
+    process.env.YT_LEGACY_INNERTUBE_CHAT !== "1"
+  ) {
+    return new Response(
+      JSON.stringify({
+        error:
+          "This chat endpoint is retired. Native chat uses the official YouTube Data API.",
+      }),
+      { status: 410, headers: { "Content-Type": "application/json" } },
+    );
+  }
 
   const clientAddress =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

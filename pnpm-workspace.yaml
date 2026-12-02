@@ -3,6 +3,7 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: true
+  protobufjs: true
 ignoredBuiltDependencies:
   - esbuild
   - sharp
@@ -45,6 +46,7 @@ minimumReleaseAgeExclude:
 onlyBuiltDependencies:
   - '@parcel/watcher'
   - esbuild
+  - protobufjs
 minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 trustPolicyExclude:

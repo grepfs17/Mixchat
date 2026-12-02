@@ -234,7 +234,11 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       // matching author channel + text before deleting. Fall back to the raw
       // id for streams where they happen to coincide.
       let idToDelete = messageId!;
-      if (channelId || (text && text.length)) {
+      // The official chat feed already sends official Data API ids, which
+      // start with "LCC.". Only Innertube-backed messages need the slower
+      // author/text lookup.
+      const alreadyOfficial = /^LCC\./.test(idToDelete);
+      if (!alreadyOfficial && (channelId || (text && text.length))) {
         try {
           const resolved = await resolveLiveChatMessageId(videoId, accessToken, {
             channelId,

@@ -175,6 +175,9 @@ export default function YouTubePanel({
 }: YouTubePanelProps) {
   const messageInputRef = useRef<YouTubeMessageInputHandle>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Guest viewers have no Google session, so the native chat has no official
+  // API credentials to use. Fall back to YouTube's own chat embed.
+  const showEmbed = useYoutubeEmbed || !youtubeSession;
 
   const handleUsernameClick = (
     e: React.MouseEvent,
@@ -226,7 +229,7 @@ export default function YouTubePanel({
       {youtubeVideoId ? (
         <>
           <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-            {useYoutubeEmbed ? (
+            {showEmbed ? (
               <iframe
                 src={`https://www.youtube.com/live_chat?v=${youtubeVideoId}&embed_domain=${window.location.hostname}&dark_theme=1`}
                 style={{ width: "100%", height: "100%", border: "none" }}
@@ -294,7 +297,7 @@ export default function YouTubePanel({
               </button>
             </div>
           </div>
-          {!useYoutubeEmbed &&
+          {!showEmbed &&
             (youtubeSession ? (
               <YouTubeMessageInput
                 ref={messageInputRef}

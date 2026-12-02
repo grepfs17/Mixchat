@@ -409,7 +409,7 @@ export default function YouTubeChat({
         eventSourceRef.current = null;
       }
 
-      const sseUrl = `/api/youtube-stream-chat?videoId=${encodeURIComponent(videoId)}`;
+      const sseUrl = `/api/youtube-official-chat?videoId=${encodeURIComponent(videoId)}`;
 
       try {
         const probeRes = await fetch(sseUrl, { method: "GET", signal: probeAbort.signal });

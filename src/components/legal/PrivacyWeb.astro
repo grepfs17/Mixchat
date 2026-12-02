@@ -40,9 +40,10 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
     <li>
         <strong>UI Session:</strong> A little bit of info (like your username
         and profile picture) is saved in <code>localStorage</code> so the app
-        remembers who you are on refresh. The access token is stripped before
-        saving; a provider refresh token may remain in that stored session.
-        Clearing site data removes it.
+        remembers who you are on refresh. Access tokens and refresh tokens are
+        stripped before saving, so they are never written to
+        <code>localStorage</code>. Clearing site data removes the stored
+        session.
     </li>
 </ul>
 
@@ -64,9 +65,9 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
             By linking a YouTube channel, Mixchat uses YouTube APIs with your
             sign-in to show live status and stream metadata, read and send
             live chat messages, and carry out moderation actions you trigger
-            (delete a message, ban a viewer). Live chat delivery uses
-            YouTube's internal (Innertube) endpoints in addition to the
-            official Data API.
+            (delete a message, ban a viewer). Native live chat uses the
+            official YouTube Data API. Guest live chat uses YouTube's own chat
+            embed.
         </p>
     </>
 )}
@@ -100,6 +101,11 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
     Fonts, Twemoji/Giphy CDNs, and embedded Twitch/YouTube players.
 </p>
 <p>Mixchat does not include analytics or telemetry.</p>
+<p>
+    Mixchat's use of information received from Google APIs will adhere to the
+    Google API Services User Data Policy, including the Limited Use
+    requirements.
+</p>
 
 <h2>3.1 Song Queue Sessions</h2>
 <p>

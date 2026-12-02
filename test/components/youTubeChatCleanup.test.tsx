@@ -25,7 +25,7 @@ describe("YouTubeChat: effect cleanup", () => {
     const probeCall = fetchMock.mock.calls.find(
       (args: unknown[]) =>
         typeof args[0] === "string" &&
-        args[0].includes("/api/youtube-stream-chat") &&
+        args[0].includes("/api/youtube-official-chat") &&
         (args[1] as Record<string, unknown>)?.signal instanceof AbortSignal,
     );
     expect(probeCall).toBeDefined();

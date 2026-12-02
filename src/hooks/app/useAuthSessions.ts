@@ -150,7 +150,13 @@ function stripTokens<T extends Record<string, PlatformSession | undefined>>(
   for (const key of Object.keys(sessions) as Array<keyof T>) {
     const session = sessions[key];
     if (session) {
-      const { accessToken: _dropped, ...rest } = session;
+      // Tokens stay in httpOnly cookies. The server refreshes from the cookie,
+      // so neither token needs to be recoverable from localStorage.
+      const {
+        accessToken: _accessToken,
+        refreshToken: _refreshToken,
+        ...rest
+      } = session;
       stripped[key] = rest as T[typeof key];
     }
   }

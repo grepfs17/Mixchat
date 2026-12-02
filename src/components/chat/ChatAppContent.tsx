@@ -177,12 +177,14 @@ function shouldShowHiddenYoutubeChat(
   linkedYoutubeUrl: string | undefined,
   youtubeVideoId: string | null | undefined,
   showYoutubeSection: boolean,
+  hasYoutubeSession: boolean,
 ): boolean {
   return (
     !isVodPlayback &&
     Boolean(linkedYoutubeUrl) &&
     Boolean(youtubeVideoId) &&
-    showYoutubeSection
+    showYoutubeSection &&
+    hasYoutubeSession
   );
 }
 
@@ -378,6 +380,7 @@ function UnifiedChatContent({
     linkedYoutubeUrl,
     youtubeVideoId,
     showYoutubeSection,
+    Boolean(youtubeSession),
   );
   const youtubeInputAvailable = hasYoutubeInput(
     linkedYoutubeUrl,
