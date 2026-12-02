@@ -1,6 +1,7 @@
 import { DISPLAY_VERSION } from "../lib/version";
 import { FaTwitch, FaYoutube } from "react-icons/fa";
 import FloatingEmotes from "./FloatingEmotes";
+import Logo from "./Logo";
 
 interface LandingPageProps {
   onTwitchLogin: () => void;
@@ -12,9 +13,8 @@ export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPagePr
     <div className="landing-page">
       <FloatingEmotes />
       <main className="landing-hero">
-        <img
-          src={twitchOnly ? "/logo-twitch.webp" : "/logo.webp"}
-          alt="Mixchat"
+        <Logo
+          twitchOnly={twitchOnly}
           className="landing-hero-logo"
         />
         <button type="button" className="landing-cta-button" onClick={onTwitchLogin}>

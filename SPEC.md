@@ -48,6 +48,8 @@ mixchat/
 │   │   ├── TwitchVods.tsx   # Offline channel VOD list + inline VOD player
 │   │   ├── StreamGrid.tsx   # Grid of live channels
 │   │   ├── LandingPage.tsx  # Unauthenticated landing
+│   │   ├── Logo.tsx         # Theme-accent inline-SVG wordmark (React)
+│   │   ├── Logo.astro       # Same wordmark for prerendered pages
 │   │   ├── OnboardingWizard.tsx  # First-run setup wizard
 │   │   ├── FirefoxTrackingProtectionModal.tsx  # Firefox ETP notice popup (home + global)
 │   │   └── ...              # Misc components (WatchlistManager, YouTubeLinker, etc.)
@@ -75,6 +77,7 @@ mixchat/
 │   │   ├── themes.ts        # Chat themes (CSS variable definitions)
 │   │   ├── types.ts         # Core types (TwitchMessage, PlatformSession, ChatTheme, etc.)
 │   │   ├── constants.ts     # App constants (mod commands, YT user agent)
+│   │   ├── logoPaths.ts     # SVG path data traced from the logo webp files
 │   │   ├── version.ts       # Display version + the git branch baked in at build time
 │   │   ├── oauthSession.ts  # OAuth popup + postMessage listener
 │   │   ├── desktopShell.ts  # Runtime shell detection + system-browser opener + Twitch help window bridge
@@ -283,6 +286,7 @@ mixchat/
 
 ### CSS Architecture
 - **Theme variables** in `src/styles/themes.css` and `src/styles/vars.css`.
+- **Theme-aware logo**: `Logo.tsx` / `Logo.astro` render the wordmark as inline SVG from `src/lib/logoPaths.ts` (potrace trace of the former `public/logo.webp` / `public/logo-twitch.webp`, now removed). The X mark (plus Twitch emote in twitch-only builds) fills with `--color-accent`, so it follows the active theme; the wordmark fills `--color-text-white`. Social cards use the static 1200x630 covers `public/og-cover.png` / `public/og-cover-twitch.png`, generated from the same vector data (scrapers cannot run JS or theme a raster).
 - **Global reset** in `src/styles/global.css`.
 - Each component has an associated CSS file in `src/styles/`.
 - Chat-specific CSS lives under `src/styles/chat/`.

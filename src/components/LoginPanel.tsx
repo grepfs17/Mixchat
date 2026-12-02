@@ -12,6 +12,7 @@ import {
   FaTimes,
 } from "react-icons/fa";
 import EmbedConfigModal from "./EmbedConfigModal";
+import Logo from "./Logo";
 import { IS_TWITCH_ONLY } from "../lib/constants";
 
 interface TwitchChannel {
@@ -392,9 +393,7 @@ function LoginPanel({
           }}
           style={{ lineHeight: 0 }}
         >
-          <img
-            src={IS_TWITCH_ONLY ? "/logo-twitch.webp" : "/logo.webp"}
-            alt="Mixchat"
+          <Logo
             style={{ height: 24, width: "auto", opacity: 0.9 }}
           />
         </a>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FaCheck } from "react-icons/fa";
-import { IS_TWITCH_ONLY } from "../../lib/constants";
+import Logo from "../Logo";
 
 export type LoadingStepStatus = "pending" | "active" | "complete";
 
@@ -100,11 +100,7 @@ export default function LoadingScreen({ steps }: LoadingScreenProps) {
       <div className="loading-screen__glow loading-screen__glow--two" />
 
       <div className="loading-screen__card">
-        <img
-          src={IS_TWITCH_ONLY ? "/logo-twitch.webp" : "/logo.webp"}
-          alt="Mixchat"
-          className="loading-screen__logo"
-        />
+        <Logo className="loading-screen__logo" />
 
         <div className="loading-screen__status" role="status" aria-live="polite">
           <span className="loading-screen__status-label">

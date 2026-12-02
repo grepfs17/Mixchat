@@ -1,7 +1,8 @@
 ---
 import ContentLayout from "../../layouts/ContentLayout.astro";
 import LegalStyles from "../../components/legal/LegalStyles.astro";
-import { IS_DESKTOP, IS_TWITCH_ONLY } from "../../lib/constants";
+import Logo from "../../components/Logo.astro";
+import { IS_DESKTOP } from "../../lib/constants";
 
 // The guide documents the desktop device-code flow only. Hosted builds send
 // visitors back to the app.
@@ -18,13 +19,7 @@ const description =
         <LegalStyles />
     </Fragment>
     <div style="text-align: center; margin-bottom: 30px;">
-        <img
-            src={IS_TWITCH_ONLY ? "/logo-twitch.webp" : "/logo.webp"}
-            alt="Mixchat Logo"
-            width="80"
-            height="80"
-            style="width: auto; height: 80px;"
-        />
+        <Logo label="Mixchat Logo" style="width: auto; height: 80px;" />
     </div>
     <h1>How to log in with Twitch</h1>
     <p class="meta">Mixchat desktop app</p>

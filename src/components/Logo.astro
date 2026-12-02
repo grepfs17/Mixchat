@@ -1,0 +1,60 @@
+---
+/**
+ * Astro counterpart of components/Logo.tsx for prerendered pages. The X mark
+ * (and Twitch emote) fill with --color-accent so the logo follows the active
+ * theme; see lib/logoPaths.ts for the trace data.
+ */
+import { IS_TWITCH_ONLY } from "../lib/constants";
+import {
+  LOGO_HEIGHT,
+  LOGO_TEXT_D,
+  LOGO_TWITCH_ACCENT_D,
+  LOGO_TWITCH_TEXT_D,
+  LOGO_VIEWBOX,
+  LOGO_WIDTH,
+  LOGO_X_D,
+} from "../lib/logoPaths";
+
+interface Props {
+  class?: string;
+  style?: string;
+  /** Accessible name, matching the old img alt text. */
+  label?: string;
+  /** Override the PUBLIC_TWITCH_ONLY build flag. */
+  twitchOnly?: boolean;
+  width?: string | number;
+  height?: string | number;
+}
+
+const {
+  label = "Mixchat",
+  twitchOnly = IS_TWITCH_ONLY,
+  style,
+  width = LOGO_WIDTH,
+  height = LOGO_HEIGHT,
+  ...rest
+} = Astro.props;
+
+// aspect-ratio lets `height: Xpx; width: auto` consumers resolve the width
+// from the wordmark ratio (a square width/height would letterbox it).
+const svgStyle = `aspect-ratio: ${LOGO_WIDTH} / ${LOGO_HEIGHT}; ${style ?? ""}`;
+
+const text = twitchOnly ? LOGO_TWITCH_TEXT_D : LOGO_TEXT_D;
+const accent = twitchOnly ? LOGO_TWITCH_ACCENT_D : LOGO_X_D;
+---
+<svg
+  viewBox={LOGO_VIEWBOX}
+  width={width}
+  height={height}
+  style={svgStyle}
+  role="img"
+  aria-label={label}
+  {...rest}
+>
+  <g style="fill: var(--color-text-white, #fff)">
+    {text.map((d) => <path d={d} />)}
+  </g>
+  <g style="fill: var(--color-accent, #9e4073)">
+    {accent.map((d) => <path d={d} />)}
+  </g>
+</svg>

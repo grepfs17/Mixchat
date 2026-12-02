@@ -17,7 +17,8 @@ import {
   FONT_FAMILY_MAP,
   THEME_OPTIONS,
 } from "../lib/types";
-import { IS_DESKTOP, IS_TWITCH_ONLY } from "../lib/constants";
+import { IS_DESKTOP } from "../lib/constants";
+import Logo from "./Logo";
 import { useSettingsContext } from "../contexts/SettingsContext";
 import "../styles/OnboardingWizard.css";
 
@@ -269,11 +270,7 @@ function OnboardingHeader({ step, onComplete }: OnboardingHeaderProps) {
 function WelcomeStep() {
   return (
     <div className="onboarding-welcome">
-      <img
-        src={IS_TWITCH_ONLY ? "/logo-twitch.webp" : "/logo.webp"}
-        alt="Mixchat"
-        className="onboarding-welcome-logo"
-      />
+      <Logo className="onboarding-welcome-logo" />
       <p className="onboarding-welcome-lead">
         You're logged in and ready to go.
       </p>
