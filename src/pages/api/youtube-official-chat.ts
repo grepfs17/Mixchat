@@ -21,6 +21,7 @@ import {
   getYouTubeAuthIdentity,
   type YouTubeAuthIdentity,
 } from "../../server/youtubeAuth";
+import { onProcessShutdown } from "../../server/processShutdown";
 
 /**
  * Official YouTube live chat feed for signed-in viewers.
@@ -40,6 +41,8 @@ const MAX_POLL_MS = 30_000;
 const FALLBACK_POLL_MS = 5_000;
 const GRPC_MAX_FAILURES = 3;
 const GRPC_RECONNECT_MS = 1_000;
+const GRPC_FAST_END_MS = 5_000;
+const MAX_DELETED_IDS = 2_000;
 
 // gRPC status codes used by StreamList. Kept numeric so this module does not
 // need to import the gRPC runtime itself.
@@ -74,6 +77,9 @@ interface OfficialSession {
   stream: LiveChatStreamHandle | null;
   reconnectTimer: ReturnType<typeof setTimeout> | null;
   grpcFailures: number;
+  grpcFastEnds: number;
+  grpcStartedAt: number | null;
+  grpcEmptyLogged: boolean;
 }
 
 const activeSessions = new Map<string, OfficialSession>();
@@ -239,6 +245,7 @@ function startGrpcStream(session: OfficialSession): void {
     session.stream = null;
   }
 
+  session.grpcStartedAt = Date.now();
   try {
     session.stream = openLiveChatStream({
       liveChatId: session.liveChatId,
@@ -257,7 +264,19 @@ function startGrpcStream(session: OfficialSession): void {
           session.pageToken = response.nextPageToken;
         }
 
-        for (const item of response.items ?? []) {
+        const items = response.items ?? [];
+        if (
+          response.nextPageToken &&
+          items.length === 0 &&
+          !session.grpcEmptyLogged
+        ) {
+          session.grpcEmptyLogged = true;
+          console.warn(
+            "[YouTube Chat] gRPC StreamList returned nextPageToken with zero items. If this repeats, verify the stream_list.proto field numbers.",
+          );
+        }
+
+        for (const item of items) {
           processItem(session, item);
           if (session.closed) return;
         }
@@ -271,18 +290,63 @@ function startGrpcStream(session: OfficialSession): void {
         void handleGrpcError(session, err, code);
       },
       onEnd: () => {
-        if (session.closed) return;
-        // StreamList closes periodically. Resume from the last page token.
-        scheduleGrpcReconnect(session, GRPC_RECONNECT_MS);
+        handleGrpcEnd(session);
       },
     });
   } catch (err) {
+    session.grpcStartedAt = null;
     void handleGrpcError(
       session,
       err instanceof Error ? err : new Error(String(err)),
       0,
     );
   }
+}
+
+function fallbackToRest(session: OfficialSession): void {
+  if (session.closed) return;
+  session.mode = "rest";
+  session.grpcFailures = 0;
+  session.grpcFastEnds = 0;
+  session.grpcEmptyLogged = false;
+  session.grpcStartedAt = null;
+  if (session.stream) {
+    try {
+      session.stream.cancel();
+    } catch {}
+    session.stream = null;
+  }
+  session.pollingIntervalMs = MIN_POLL_MS;
+  void pollSession(session);
+}
+
+function handleGrpcEnd(session: OfficialSession): void {
+  if (session.closed) return;
+
+  const lived = session.grpcStartedAt
+    ? Date.now() - session.grpcStartedAt
+    : 0;
+  session.grpcStartedAt = null;
+
+  if (lived < GRPC_FAST_END_MS) {
+    session.grpcFastEnds += 1;
+    console.warn(
+      `[YouTube Chat] gRPC StreamList ended after ${lived}ms (${session.grpcFastEnds}/${GRPC_MAX_FAILURES})`,
+    );
+    if (session.grpcFastEnds >= GRPC_MAX_FAILURES) {
+      fallbackToRest(session);
+      return;
+    }
+    const backoff = Math.min(
+      MAX_POLL_MS,
+      GRPC_RECONNECT_MS * 2 ** (session.grpcFastEnds - 1),
+    );
+    scheduleGrpcReconnect(session, backoff);
+    return;
+  }
+
+  session.grpcFastEnds = 0;
+  scheduleGrpcReconnect(session, GRPC_RECONNECT_MS);
 }
 
 async function handleGrpcError(
@@ -324,18 +388,7 @@ async function handleGrpcError(
 
   session.grpcFailures += 1;
   if (session.grpcFailures >= GRPC_MAX_FAILURES) {
-    // The gRPC stream is not usable here. Keep chat working through the
-    // official REST polling path instead of ending the viewer's session.
-    session.mode = "rest";
-    session.grpcFailures = 0;
-    if (session.stream) {
-      try {
-        session.stream.cancel();
-      } catch {}
-      session.stream = null;
-    }
-    session.pollingIntervalMs = MIN_POLL_MS;
-    void pollSession(session);
+    fallbackToRest(session);
     return;
   }
 
@@ -346,12 +399,27 @@ async function handleGrpcError(
   scheduleGrpcReconnect(session, backoff);
 }
 
-function markDeleted(
+function rememberDeleted(
   session: OfficialSession,
   messageId: string,
   deletedByText: string,
 ): void {
   session.deletedIds.set(messageId, deletedByText);
+  // Bound the sticky tombstone map on long streams. Recent ids are the ones
+  // that can still be replayed from the current page token.
+  while (session.deletedIds.size > MAX_DELETED_IDS) {
+    const oldest = session.deletedIds.keys().next().value;
+    if (!oldest) break;
+    session.deletedIds.delete(oldest);
+  }
+}
+
+function markDeleted(
+  session: OfficialSession,
+  messageId: string,
+  deletedByText: string,
+): void {
+  rememberDeleted(session, messageId, deletedByText);
   const index = session.messages.findIndex((m) => m.id === messageId);
   if (index !== -1) {
     session.messages[index] = {
@@ -368,9 +436,7 @@ function handleBan(session: OfficialSession, ban: ReturnType<typeof parseOfficia
   if (ban.channelId) {
     for (const message of session.messages) {
       if (message.authorChannelId !== ban.channelId) continue;
-      if (!session.deletedIds.has(message.id)) {
-        session.deletedIds.set(message.id, "Message removed");
-      }
+      rememberDeleted(session, message.id, "Message removed");
       message.isDeleted = true;
       message.deletedByText = "Message removed";
       broadcast(session, "delete", {
@@ -595,6 +661,9 @@ async function ensureSession(
     stream: null,
     reconnectTimer: null,
     grpcFailures: 0,
+    grpcFastEnds: 0,
+    grpcStartedAt: null,
+    grpcEmptyLogged: false,
   };
 
   activeSessions.set(videoId, session);
@@ -607,8 +676,7 @@ function shutdownActiveSessions(): void {
   }
   activeSessions.clear();
 }
-process.on("SIGTERM", shutdownActiveSessions);
-process.on("SIGINT", shutdownActiveSessions);
+onProcessShutdown(shutdownActiveSessions);
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();

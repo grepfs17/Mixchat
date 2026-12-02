@@ -25,6 +25,8 @@ export interface ChatMessage {
   authorIsModerator?: boolean;
   authorIsOwner?: boolean;
   authorIsMember?: boolean;
+  /** True when the message id came from the official Data API feed. */
+  official?: boolean;
   /** Username of the target when this message is a synthetic system note
    *  about a moderator-driven removal (e.g. "X was removed from the chat"). */
   targetUsername?: string;

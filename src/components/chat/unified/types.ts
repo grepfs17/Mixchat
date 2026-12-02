@@ -26,6 +26,8 @@ export interface YTMessage {
   authorIsModerator?: boolean;
   authorIsOwner?: boolean;
   authorIsMember?: boolean;
+  /** True when the message id came from the official Data API feed. */
+  official?: boolean;
   /** Username of the target when this message is a system note (e.g. "X was removed from the chat"). */
   targetUsername?: string;
   /** Approve/deny buttons for a moderator-only AutoMod hold. */

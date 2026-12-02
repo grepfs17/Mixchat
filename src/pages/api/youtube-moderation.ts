@@ -24,6 +24,8 @@ interface ModerationBody {
   text?: string;
   /** For delete: render timestamp (ms) used to disambiguate matches. */
   publishedAtMs?: number;
+  /** True when the message id came from the official Data API feed. */
+  official?: boolean;
   /** For automod: "approve" or "deny". */
   decision?: "approve" | "deny";
 }
@@ -113,6 +115,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       durationSeconds,
       text,
       publishedAtMs,
+      official,
       decision,
     } = body;
 
@@ -234,10 +237,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       // matching author channel + text before deleting. Fall back to the raw
       // id for streams where they happen to coincide.
       let idToDelete = messageId!;
-      // The official chat feed already sends official Data API ids, which
-      // start with "LCC.". Only Innertube-backed messages need the slower
-      // author/text lookup.
-      const alreadyOfficial = /^LCC\./.test(idToDelete);
+      // Messages from the official feed carry `official: true`. Keep the
+      // "LCC." prefix as a fallback for older cached messages.
+      const alreadyOfficial =
+        official === true || /^LCC\./.test(idToDelete);
       if (!alreadyOfficial && (channelId || (text && text.length))) {
         try {
           const resolved = await resolveLiveChatMessageId(videoId, accessToken, {

@@ -241,4 +241,60 @@ describe("youtube-official-chat", () => {
     await reader.cancel();
     await settle(31_000);
   });
+
+  it("falls back to REST after repeated fast gRPC stream ends", async () => {
+    mocks.grpcAvailable.value = true;
+    mocks.getYouTubeAuthIdentity.mockReturnValue({
+      authKey: "u:test-fast-end",
+      authenticated: true,
+      accessToken: "token",
+    });
+    mocks.resolveActiveLiveChatId.mockResolvedValue("live-chat-fast-end");
+
+    const streams: any[] = [];
+    mocks.openLiveChatStream.mockImplementation((options: any) => {
+      streams.push(options);
+      return { cancel: vi.fn() };
+    });
+    mocks.googleFetch.mockResolvedValue({
+      items: [
+        {
+          id: "LCC.rest-1",
+          snippet: {
+            type: "textMessageEvent",
+            publishedAt: "2026-12-01T12:00:00.000Z",
+            displayMessage: "hello rest",
+          },
+          authorDetails: { channelId: "UC-alice", displayName: "Alice" },
+        },
+      ],
+      nextPageToken: "rest-next",
+      pollingIntervalMillis: 5000,
+    });
+
+    const res = await openStream(
+      "AAAAAAAAAA9",
+      cookiesFor({ youtube_token: "token" }),
+    );
+    const { chunks, reader } = collectSse(res);
+    await settle();
+
+    expect(streams).toHaveLength(1);
+    streams[0].onEnd();
+    await settle(1_000);
+    expect(streams).toHaveLength(2);
+    streams[1].onEnd();
+    await settle(2_000);
+    expect(streams).toHaveLength(3);
+    streams[2].onEnd();
+    await settle();
+
+    expect(mocks.googleFetch).toHaveBeenCalled();
+    expect(eventsNamed(chunks, "message")).toEqual([
+      expect.objectContaining({ id: "LCC.rest-1", author: "Alice" }),
+    ]);
+
+    await reader.cancel();
+    await settle(31_000);
+  });
 });

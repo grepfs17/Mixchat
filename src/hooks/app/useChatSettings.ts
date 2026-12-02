@@ -163,7 +163,7 @@ export function useChatSettings(): UseChatSettingsResult {
   const [unifyChatEnabled, setUnifyChatEnabledRaw] =
     useLocalStorageState<boolean>("mixchat_unify_chat", true);
   const [useYoutubeEmbed, setUseYoutubeEmbedRaw] =
-    useLocalStorageState<boolean>("mixchat_use_youtube_embed", true);
+    useLocalStorageState<boolean>("mixchat_use_youtube_embed", false);
   // unifyChat and youtubeEmbed are mutually exclusive. Turning one on forces
   // the other off so the user can't end up with conflicting embed modes.
   const setUnifyChatEnabled = useCallback((value: boolean) => {

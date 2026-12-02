@@ -153,6 +153,7 @@ export function useYouTubeModeration({
                 : target.timestamp
                   ? new Date(target.timestamp).getTime()
                   : undefined,
+            official: target.official,
           }
         : undefined;
 

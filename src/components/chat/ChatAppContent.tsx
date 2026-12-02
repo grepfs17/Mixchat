@@ -178,13 +178,15 @@ function shouldShowHiddenYoutubeChat(
   youtubeVideoId: string | null | undefined,
   showYoutubeSection: boolean,
   hasYoutubeSession: boolean,
+  useYoutubeEmbed: boolean,
 ): boolean {
   return (
     !isVodPlayback &&
     Boolean(linkedYoutubeUrl) &&
     Boolean(youtubeVideoId) &&
     showYoutubeSection &&
-    hasYoutubeSession
+    hasYoutubeSession &&
+    !useYoutubeEmbed
   );
 }
 
@@ -381,6 +383,7 @@ function UnifiedChatContent({
     youtubeVideoId,
     showYoutubeSection,
     Boolean(youtubeSession),
+    Boolean(appProps.useYoutubeEmbed),
   );
   const youtubeInputAvailable = hasYoutubeInput(
     linkedYoutubeUrl,
@@ -541,7 +544,7 @@ function SplitChatContent({
     selectedTwitchChannelDisplayName,
     twitchConnected,
     youtubeSession,
-    useYoutubeEmbed = true,
+    useYoutubeEmbed = false,
     fontSize = 14,
     chatFont = "inter" as ChatFont,
     splitChatEnabled = false,

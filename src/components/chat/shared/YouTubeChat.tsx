@@ -469,6 +469,7 @@ export default function YouTubeChat({
           authorIsModerator: msg.authorIsModerator,
           authorIsOwner: msg.authorIsOwner,
           authorIsMember: msg.authorIsMember,
+          official: msg.official,
         }));
 
         if (channel !== undefined) {
@@ -538,6 +539,7 @@ export default function YouTubeChat({
           authorIsModerator: msg.authorIsModerator,
           authorIsOwner: msg.authorIsOwner,
           authorIsMember: msg.authorIsMember,
+          official: msg.official,
         };
 
         if (channel !== undefined && newMsg.messageType !== "automod") {

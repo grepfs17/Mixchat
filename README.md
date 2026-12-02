@@ -60,7 +60,7 @@ The production server uses the Astro Node adapter.
 
 Native chat for signed-in viewers uses `liveChatMessages.streamList` over gRPC when available, with `liveChatMessages.list` polling as a fallback. Both use the official YouTube Data API and fan messages out over SSE. Guests see YouTube's own chat embed, so a Google account is not required to read YouTube chat.
 
-`streamList` costs 5 units per streaming connection, and each reconnect costs another 5. The REST fallback costs 5 units per page. Sends and deletes cost 20 units, and bans cost 200. The default daily quota is 10,000 units. The legacy InnerTube feed remains in the codebase for the old endpoint but is no longer used by the UI.
+`streamList` is documented at approximately 5 units per streaming connection, and each reconnect may cost another 5. The REST fallback costs 5 units per page. Sends and deletes cost 20 units, and bans cost 200. The default daily quota is 10,000 units. Treat these numbers as approximate because the streaming endpoint is newer and its quota accounting can change. The legacy InnerTube feed remains in the codebase for the old endpoint but is no longer used by the UI.
 
 ## YouTube Proxy
 

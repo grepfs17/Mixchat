@@ -42,6 +42,8 @@ export interface DeleteMessageContext {
   text?: string;
   /** Render timestamp (ms) used to disambiguate matches. */
   publishedAtMs?: number;
+  /** True when the message came from the official Data API feed. */
+  official?: boolean;
 }
 
 export async function deleteYouTubeMessage(
@@ -56,6 +58,7 @@ export async function deleteYouTubeMessage(
     channelId: context?.channelId,
     text: context?.text,
     publishedAtMs: context?.publishedAtMs,
+    official: context?.official,
   });
 }
 

@@ -1,5 +1,14 @@
 import type { ChatMessage } from "./youtubeChatTypes";
 
+/**
+ * Parser for the official YouTube Data API live chat feed.
+ *
+ * The official `displayMessage` is plain text, so custom emoji runs and
+ * AutoMod buttons are not available here. Do not re-add InnerTube reads to
+ * recover them: the undocumented API restriction and the Google Limited Use
+ * requirements are why this feed exists.
+ */
+
 /** YouTube's Super Chat tier colors. */
 const SUPER_CHAT_COLORS: Record<number, string> = {
   1: "#1565c0",
@@ -31,6 +40,7 @@ function baseMessage(item: any): ChatMessage {
     authorIsModerator: author.isChatModerator || undefined,
     authorIsOwner: author.isChatOwner || undefined,
     authorIsMember: author.isChatSponsor || undefined,
+    official: true,
   };
 }
 

@@ -14,6 +14,7 @@ import {
   getYouTubeSessionKey,
   type YouTubeAuthIdentity,
 } from "../../server/youtubeAuth";
+import { onProcessShutdown } from "../../server/processShutdown";
 
 /** Maximum number of concurrent YouTube live chat sessions held in memory. */
 const MAX_ACTIVE_SESSIONS = parseInt(process.env.YT_MAX_SESSIONS || "200", 10);
@@ -310,8 +311,7 @@ function shutdownActiveSessions() {
   );
   activeLiveChats.clear();
 }
-process.on("SIGTERM", shutdownActiveSessions);
-process.on("SIGINT", shutdownActiveSessions);
+onProcessShutdown(shutdownActiveSessions);
 
 // SSE helpers
 function sseEvent(data: string, event?: string, id?: string): string {
