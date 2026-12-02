@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildStreamListRequest,
   isGrpcChatAvailable,
   normaliseGrpcResponse,
 } from "../../src/lib/youtubeLiveChatStream";
@@ -7,6 +8,22 @@ import {
 describe("youtubeLiveChatStream", () => {
   it("loads the StreamList gRPC service", () => {
     expect(isGrpcChatAvailable()).toBe(true);
+  });
+
+  it("builds a camelCase StreamList request", () => {
+    expect(buildStreamListRequest({ liveChatId: "chat-1" })).toEqual({
+      liveChatId: "chat-1",
+      part: ["snippet"],
+      maxResults: 20,
+    });
+    expect(
+      buildStreamListRequest({ liveChatId: "chat-1", pageToken: "next" }),
+    ).toEqual({
+      liveChatId: "chat-1",
+      part: ["snippet"],
+      maxResults: 20,
+      pageToken: "next",
+    });
   });
 
   it("normalises protobuf keys and enum values", () => {

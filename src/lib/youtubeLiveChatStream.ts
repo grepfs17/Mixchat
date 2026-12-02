@@ -261,6 +261,24 @@ export interface LiveChatStreamHandle {
   cancel: () => void;
 }
 
+/**
+ * Builds the StreamList request. The gRPC serializer expects camelCase
+ * message keys even when @grpc/proto-loader is created with keepCase: true.
+ * Snake_case keys are silently dropped, so the server sees an empty
+ * liveChatId and returns INVALID_ARGUMENT.
+ */
+export function buildStreamListRequest(options: {
+  liveChatId: string;
+  pageToken?: string;
+}): Record<string, unknown> {
+  return {
+    liveChatId: options.liveChatId,
+    part: ["snippet"],
+    maxResults: 20,
+    ...(options.pageToken ? { pageToken: options.pageToken } : {}),
+  };
+}
+
 export interface LiveChatStreamOptions {
   liveChatId: string;
   accessToken: string;
@@ -285,14 +303,10 @@ export function openLiveChatStream(
   const metadata = new grpc.Metadata();
   metadata.set("authorization", `Bearer ${options.accessToken}`);
 
-  const request: Record<string, unknown> = {
-    live_chat_id: options.liveChatId,
-    // Match the official streaming demo exactly. The streaming RPC rejects
-    // additional parts even though the REST list method accepts them.
-    part: ["snippet"],
-    max_results: 20,
-  };
-  if (options.pageToken) request.page_token = options.pageToken;
+  const request = buildStreamListRequest({
+    liveChatId: options.liveChatId,
+    pageToken: options.pageToken,
+  });
 
   let cancelled = false;
   const call = client.streamList(request, metadata);
