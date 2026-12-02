@@ -13,14 +13,14 @@ describe("youtubeLiveChatStream", () => {
   it("builds a camelCase StreamList request", () => {
     expect(buildStreamListRequest({ liveChatId: "chat-1" })).toEqual({
       liveChatId: "chat-1",
-      part: ["snippet"],
+      part: ["snippet", "authorDetails"],
       maxResults: 20,
     });
     expect(
       buildStreamListRequest({ liveChatId: "chat-1", pageToken: "next" }),
     ).toEqual({
       liveChatId: "chat-1",
-      part: ["snippet"],
+      part: ["snippet", "authorDetails"],
       maxResults: 20,
       pageToken: "next",
     });

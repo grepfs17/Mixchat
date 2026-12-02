@@ -273,7 +273,7 @@ export function buildStreamListRequest(options: {
 }): Record<string, unknown> {
   return {
     liveChatId: options.liveChatId,
-    part: ["snippet"],
+    part: ["snippet", "authorDetails"],
     maxResults: 20,
     ...(options.pageToken ? { pageToken: options.pageToken } : {}),
   };
