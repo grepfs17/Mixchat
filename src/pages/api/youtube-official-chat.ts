@@ -42,8 +42,10 @@ const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
 const SESSION_GRACE_PERIOD_MS = 30_000;
 // The API often returns pollingIntervalMillis around 2s, which costs 5 units
-// per poll. Slow it down to protect the shared daily quota.
-const MIN_POLL_MS = envInt("YT_REST_POLL_MIN_MS", 10_000);
+// per poll. Slow it down to protect the shared daily quota. StreamList also
+// closes after about 10s and costs 5 units per connection, so the REST
+// fallback is the steady state for most sessions.
+const MIN_POLL_MS = envInt("YT_REST_POLL_MIN_MS", 30_000);
 const MAX_POLL_MS = 30_000;
 const FALLBACK_POLL_MS = 5_000;
 const GRPC_MAX_FAILURES = 3;
@@ -363,6 +365,9 @@ function handleGrpcEnd(session: OfficialSession): void {
       `[YouTube Chat] gRPC StreamList ended after ${lived}ms (${session.grpcFastEnds}/${GRPC_MAX_FAILURES})`,
     );
     if (session.grpcFastEnds >= GRPC_MAX_FAILURES) {
+      console.warn(
+        `[YouTube Chat] gRPC StreamList keeps closing quickly for ${session.videoId}; falling back to REST at ${MIN_POLL_MS}ms.`,
+      );
       fallbackToRest(session);
       return;
     }
