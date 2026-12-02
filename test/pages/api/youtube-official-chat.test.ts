@@ -297,4 +297,44 @@ describe("youtube-official-chat", () => {
     await reader.cancel();
     await settle(31_000);
   });
+
+  it("falls back to REST when the gRPC request is invalid", async () => {
+    mocks.grpcAvailable.value = true;
+    mocks.getYouTubeAuthIdentity.mockReturnValue({
+      authKey: "u:test-invalid-grpc",
+      authenticated: true,
+      accessToken: "token",
+    });
+    mocks.resolveActiveLiveChatId.mockResolvedValue("live-chat-invalid");
+
+    const streams: any[] = [];
+    mocks.openLiveChatStream.mockImplementation((options: any) => {
+      streams.push(options);
+      return { cancel: vi.fn() };
+    });
+    mocks.googleFetch.mockResolvedValue({
+      items: [],
+      nextPageToken: "rest-next",
+      pollingIntervalMillis: 5000,
+    });
+
+    const res = await openStream(
+      "AAAAAAAAA10",
+      cookiesFor({ youtube_token: "token" }),
+    );
+    const { reader } = collectSse(res);
+    await settle();
+
+    expect(streams).toHaveLength(1);
+    streams[0].onError(
+      Object.assign(new Error("INVALID_ARGUMENT"), { code: 3 }),
+    );
+    await settle();
+
+    expect(mocks.googleFetch).toHaveBeenCalled();
+    expect(mocks.openLiveChatStream).toHaveBeenCalledTimes(1);
+
+    await reader.cancel();
+    await settle(31_000);
+  });
 });

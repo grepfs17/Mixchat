@@ -32,21 +32,32 @@ import { onProcessShutdown } from "../../server/processShutdown";
  * Innertube feed here.
  */
 
-const MAX_ACTIVE_SESSIONS = parseInt(process.env.YT_MAX_SESSIONS || "200", 10);
+function envInt(name: string, fallback: number): number {
+  const value = Number.parseInt(process.env[name] || "", 10);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+const MAX_ACTIVE_SESSIONS = envInt("YT_MAX_SESSIONS", 200);
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
 const SESSION_GRACE_PERIOD_MS = 30_000;
-const MIN_POLL_MS = 2_000;
+// The API often returns pollingIntervalMillis around 2s, which costs 5 units
+// per poll. Slow it down to protect the shared daily quota.
+const MIN_POLL_MS = envInt("YT_REST_POLL_MIN_MS", 10_000);
 const MAX_POLL_MS = 30_000;
 const FALLBACK_POLL_MS = 5_000;
 const GRPC_MAX_FAILURES = 3;
 const GRPC_RECONNECT_MS = 1_000;
-const GRPC_FAST_END_MS = 5_000;
+const GRPC_FAST_END_MS = envInt("YT_GRPC_FAST_END_MS", 30_000);
+// A gRPC connection costs 5 units. Cap the number of connections per session
+// so a broken or flapping stream cannot burn the daily quota.
+const GRPC_MAX_CONNECTIONS = envInt("YT_GRPC_MAX_CONNECTIONS", 60);
 const MAX_DELETED_IDS = 2_000;
 
 // gRPC status codes used by StreamList. Kept numeric so this module does not
 // need to import the gRPC runtime itself.
 const GRPC_CANCELLED = 1;
+const GRPC_INVALID_ARGUMENT = 3;
 const GRPC_NOT_FOUND = 5;
 const GRPC_PERMISSION_DENIED = 7;
 const GRPC_FAILED_PRECONDITION = 9;
@@ -80,6 +91,8 @@ interface OfficialSession {
   grpcFastEnds: number;
   grpcStartedAt: number | null;
   grpcEmptyLogged: boolean;
+  grpcConnections: number;
+  restSlowLogged: boolean;
 }
 
 const activeSessions = new Map<string, OfficialSession>();
@@ -238,6 +251,17 @@ function scheduleGrpcReconnect(
 
 function startGrpcStream(session: OfficialSession): void {
   if (session.closed) return;
+  if (session.mode !== "grpc") return;
+
+  if (session.grpcConnections >= GRPC_MAX_CONNECTIONS) {
+    console.warn(
+      `[YouTube Chat] gRPC connection budget exhausted for ${session.videoId}; falling back to REST.`,
+    );
+    fallbackToRest(session);
+    return;
+  }
+  session.grpcConnections += 1;
+
   if (session.stream) {
     try {
       session.stream.cancel();
@@ -253,7 +277,6 @@ function startGrpcStream(session: OfficialSession): void {
       pageToken: session.pageToken ?? undefined,
       onResponse: (response) => {
         if (session.closed) return;
-        session.grpcFailures = 0;
 
         if (response.offlineAt) {
           endSession(session, "ended");
@@ -265,6 +288,9 @@ function startGrpcStream(session: OfficialSession): void {
         }
 
         const items = response.items ?? [];
+        if (items.length > 0) {
+          session.grpcFailures = 0;
+        }
         if (
           response.nextPageToken &&
           items.length === 0 &&
@@ -370,6 +396,14 @@ async function handleGrpcError(
       "error",
       "YouTube sign-in expired. Sign in with Google again.",
     );
+    return;
+  }
+
+  if (code === GRPC_INVALID_ARGUMENT) {
+    console.warn(
+      `[YouTube Chat] gRPC StreamList rejected the request for ${session.videoId}; falling back to REST.`,
+    );
+    fallbackToRest(session);
     return;
   }
 
@@ -539,8 +573,15 @@ async function pollSession(session: OfficialSession): Promise<void> {
     }
 
     session.pageToken = data?.nextPageToken || session.pageToken;
-    session.pollingIntervalMs =
+    const apiInterval =
       Number(data?.pollingIntervalMillis) || FALLBACK_POLL_MS;
+    if (apiInterval < MIN_POLL_MS && !session.restSlowLogged) {
+      session.restSlowLogged = true;
+      console.warn(
+        `[YouTube Chat] REST chat polling for ${session.videoId} is ${apiInterval}ms; using ${MIN_POLL_MS}ms to protect quota.`,
+      );
+    }
+    session.pollingIntervalMs = Math.max(MIN_POLL_MS, apiInterval);
 
     for (const item of data?.items ?? []) {
       processItem(session, item);
@@ -641,6 +682,9 @@ async function ensureSession(
     );
   }
 
+  const mode = isGrpcChatAvailable() ? "grpc" : "rest";
+  console.log(`[YouTube Chat] Using ${mode} feed for ${videoId}`);
+
   const session: OfficialSession = {
     videoId,
     liveChatId,
@@ -664,6 +708,8 @@ async function ensureSession(
     grpcFastEnds: 0,
     grpcStartedAt: null,
     grpcEmptyLogged: false,
+    grpcConnections: 0,
+    restSlowLogged: false,
   };
 
   activeSessions.set(videoId, session);

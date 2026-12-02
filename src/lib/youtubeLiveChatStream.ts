@@ -287,7 +287,10 @@ export function openLiveChatStream(
 
   const request: Record<string, unknown> = {
     live_chat_id: options.liveChatId,
-    part: ["id", "snippet", "authorDetails"],
+    // Match the official streaming demo. The `id` part is rejected by the
+    // streaming RPC even though the REST list method accepts it.
+    part: ["snippet", "authorDetails"],
+    max_results: 200,
   };
   if (options.pageToken) request.page_token = options.pageToken;
 
