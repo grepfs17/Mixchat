@@ -270,6 +270,9 @@ function startGrpcStream(session: OfficialSession): void {
   }
 
   session.grpcStartedAt = Date.now();
+  console.log(
+    `[YouTube Chat] gRPC StreamList request for ${session.videoId} (liveChatId=${session.liveChatId}, pageToken=${session.pageToken ? "present" : "none"})`,
+  );
   try {
     session.stream = openLiveChatStream({
       liveChatId: session.liveChatId,
@@ -385,6 +388,18 @@ async function handleGrpcError(
     `[YouTube Chat] gRPC StreamList error (${code || "unknown"}):`,
     err.message,
   );
+  const details = (err as { details?: unknown }).details;
+  if (details) {
+    console.warn("[YouTube Chat] gRPC error details:", details);
+  }
+  const metadata = (
+    err as { metadata?: { getMap?: () => Record<string, unknown> } }
+  ).metadata;
+  if (metadata?.getMap) {
+    try {
+      console.warn("[YouTube Chat] gRPC error metadata:", metadata.getMap());
+    } catch {}
+  }
 
   if (code === GRPC_UNAUTHENTICATED) {
     if (await refreshSessionToken(session)) {
