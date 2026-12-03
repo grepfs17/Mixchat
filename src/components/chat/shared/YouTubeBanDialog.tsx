@@ -7,6 +7,8 @@ interface YouTubeBanDialogProps {
   onConfirm: (channelId: string, username: string) => void;
   /** Runs the channel-wide "Hide user from channel" InnerTube action. */
   onHideFromChannel?: (channelId: string, username: string) => void;
+  /** Opens the desktop YouTube bridge that runs the channel-wide action. */
+  onOpenBridge?: () => void;
   onClose: () => void;
 }
 
@@ -21,6 +23,7 @@ export default function YouTubeBanDialog({
   videoId,
   onConfirm,
   onHideFromChannel,
+  onOpenBridge,
   onClose,
 }: YouTubeBanDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -63,26 +66,38 @@ export default function YouTubeBanDialog({
       </div>
       <p className="yt-ban-dialog-note">
         {onHideFromChannel
-          ? "YouTube's Data API can only ban this user from the current live stream. Hide user from channel removes them from your channel and this chat, using your signed-in YouTube session."
+          ? "YouTube's Data API can only ban this user from the current live stream. Hide user from channel removes them from your channel and this chat. Open the YouTube bridge first and keep it signed in so it can run the action."
           : "YouTube's Data API can only ban this user from the current live stream. It cannot hide the user from your channel. To hide them across your channel, open the YouTube chat popout and choose Hide user on this channel."}
       </p>
-      {onHideFromChannel && (
-        <button
-          type="button"
-          className="yt-ban-dialog-popout"
-          onClick={() => onHideFromChannel(channelId, username)}
-        >
-          Hide user from channel
-        </button>
-      )}
-      {!onHideFromChannel && videoId && (
-        <button
-          type="button"
-          className="yt-ban-dialog-popout"
-          onClick={openChatPopout}
-        >
-          Open YouTube chat popout
-        </button>
+      {onHideFromChannel ? (
+        <>
+          {videoId && onOpenBridge && (
+            <button
+              type="button"
+              className="yt-ban-dialog-popout"
+              onClick={onOpenBridge}
+            >
+              Open YouTube bridge
+            </button>
+          )}
+          <button
+            type="button"
+            className="yt-ban-dialog-popout"
+            onClick={() => onHideFromChannel(channelId, username)}
+          >
+            Hide user from channel
+          </button>
+        </>
+      ) : (
+        videoId && (
+          <button
+            type="button"
+            className="yt-ban-dialog-popout"
+            onClick={openChatPopout}
+          >
+            Open YouTube chat popout
+          </button>
+        )
       )}
       <div className="yt-timeout-actions">
         <button

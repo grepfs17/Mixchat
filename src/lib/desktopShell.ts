@@ -121,7 +121,9 @@ export function openYouTubeBridge(videoId: string): void {
     window as unknown as { __TAURI_INTERNALS__?: TauriInternals }
   ).__TAURI_INTERNALS__;
   if (internals?.invoke) {
-    void internals.invoke("open_youtube_bridge", { videoId });
+    internals.invoke("open_youtube_bridge", { videoId }).catch((error) => {
+      console.error("[youtube-bridge] failed to open:", error);
+    });
   }
 }
 

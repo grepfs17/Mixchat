@@ -44,6 +44,27 @@ describe("YouTubeBanDialog", () => {
     expect(onHideFromChannel).toHaveBeenCalledWith("UC-123", "BadUser");
   });
 
+  it("explains the bridge requirement and opens it from the ban dialog", () => {
+    const onOpenBridge = vi.fn();
+    render(
+      <YouTubeBanDialog
+        channelId="UC-123"
+        username="BadUser"
+        videoId="vid-1"
+        onConfirm={vi.fn()}
+        onHideFromChannel={vi.fn()}
+        onOpenBridge={onOpenBridge}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Open the YouTube bridge first/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Open YouTube bridge"));
+    expect(onOpenBridge).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms the ban with the channel id and username", () => {
     const onConfirm = vi.fn();
     render(

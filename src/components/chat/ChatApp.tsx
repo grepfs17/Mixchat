@@ -12,7 +12,7 @@ import {
 } from "../../hooks/chat/useChatAppState";
 import { ModerationContext } from "../../contexts/ModerationContext";
 import type { ModModeTarget } from "../../contexts/ModerationContext";
-import { isTauriShell } from "../../lib/desktopShell";
+import { isTauriShell, openYouTubeBridge } from "../../lib/desktopShell";
 import type { ChatTheme, Platform, TwitchMessage } from "../../lib/types";
 import type { YTMessage } from "./unified/types";
 import type { GiveawayEntry } from "../../lib/streamerTools/giveaway";
@@ -896,6 +896,11 @@ export default function ChatApp(props: ChatAppStateProps) {
             onConfirm={confirmYtBan}
             onHideFromChannel={
               isTauriShell() ? confirmYtHideUser : undefined
+            }
+            onOpenBridge={
+              isTauriShell() && youtubeVideoId
+                ? () => openYouTubeBridge(youtubeVideoId)
+                : undefined
             }
             onClose={closeYtBanDialog}
           />
