@@ -8,7 +8,7 @@ import { useFirstMessageIds } from "../../../hooks/chat/useFirstMessageIds";
 import { saveMessage } from "../../../lib/chatHistoryStorage";
 import { pickDeletedByText } from "../../../lib/youtubeModeration";
 import { YouTubeMessageContent } from "./YouTubeMessageContent";
-import YouTubeTimeoutMenu from "./YouTubeTimeoutMenu";
+import YouTubeTimeoutDialog from "./YouTubeTimeoutDialog";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import type { MessagePart, YTMessage as UnifiedYTMessage } from "../unified/types";
 
@@ -214,29 +214,10 @@ function YouTubeChatMessageList({
   firstMessageKeys: ReadonlySet<string>;
 }) {
   const { onTimeoutYouTubeUser } = useModerationContext();
-  const [ytTimeoutMenu, setYtTimeoutMenu] = useState<{
-    x: number;
-    y: number;
+  const [ytTimeoutDialog, setYtTimeoutDialog] = useState<{
     channelId: string;
     username: string;
   } | null>(null);
-
-  useEffect(() => {
-    if (!ytTimeoutMenu) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest?.(".mod-context-menu")) return;
-      setYtTimeoutMenu(null);
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setYtTimeoutMenu(null);
-    };
-    document.addEventListener("mousedown", handleOutsideClick);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [ytTimeoutMenu]);
 
   return (
     <div
@@ -268,9 +249,7 @@ function YouTubeChatMessageList({
             if (!msg.authorChannelId) return;
             e.preventDefault();
             e.stopPropagation();
-            setYtTimeoutMenu({
-              x: e.clientX,
-              y: e.clientY,
+            setYtTimeoutDialog({
               channelId: msg.authorChannelId,
               username: msg.author,
             });
@@ -280,17 +259,15 @@ function YouTubeChatMessageList({
           showFirstMessage={firstMessageKeys.has(`youtube:${msg.id}`)}
         />
       ))}
-      {ytTimeoutMenu && (
-        <YouTubeTimeoutMenu
-          channelId={ytTimeoutMenu.channelId}
-          username={ytTimeoutMenu.username}
-          x={ytTimeoutMenu.x}
-          y={ytTimeoutMenu.y}
-          onTimeout={(channelId, seconds, username) => {
+      {ytTimeoutDialog && (
+        <YouTubeTimeoutDialog
+          channelId={ytTimeoutDialog.channelId}
+          username={ytTimeoutDialog.username}
+          onConfirm={(channelId, seconds, username) => {
             onTimeoutYouTubeUser?.(channelId, seconds, username);
-            setYtTimeoutMenu(null);
+            setYtTimeoutDialog(null);
           }}
-          onClose={() => setYtTimeoutMenu(null)}
+          onClose={() => setYtTimeoutDialog(null)}
         />
       )}
     </div>

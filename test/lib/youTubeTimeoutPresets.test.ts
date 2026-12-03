@@ -9,7 +9,7 @@ import {
 describe("youTubeTimeoutPresets", () => {
   it("matches the YouTube Studio live-chat dialog set", () => {
     expect(YOUTUBE_TIMEOUT_PRESETS.map((p) => p.seconds)).toEqual([
-      60, 300, 600, 3600, 86400,
+      10, 60, 300, 600, 1800, 86400,
     ]);
   });
 

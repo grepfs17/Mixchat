@@ -19,7 +19,7 @@ import { UnifiedTwitchMessageItem } from "./UnifiedTwitchMessageItem";
 import { YouTubeMessageItem } from "./YouTubeMessageItem";
 import MessageMenu from "../shared/MessageMenu";
 import TwitchTimeoutDialog from "../shared/TwitchTimeoutDialog";
-import YouTubeTimeoutMenu from "../shared/YouTubeTimeoutMenu";
+import YouTubeTimeoutDialog from "../shared/YouTubeTimeoutDialog";
 import EmoteTooltip from "../shared/EmoteTooltip";
 import ChatterHistoryOverlay from "../shared/ChatterHistoryOverlay";
 import ScrollToBottomButton from "../shared/ScrollToBottomButton";
@@ -177,9 +177,7 @@ const UnifiedChat = ({
     userId: string;
     username: string;
   } | null>(null);
-  const [ytTimeoutMenu, setYtTimeoutMenu] = useState<{
-    x: number;
-    y: number;
+  const [ytTimeoutDialog, setYtTimeoutDialog] = useState<{
     channelId: string;
     username: string;
   } | null>(null);
@@ -221,10 +219,9 @@ const UnifiedChat = ({
         return;
       }
       setTwitchTimeoutDialog(null);
-      setYtTimeoutMenu(null);
       setMessageMenu(null);
     };
-    if (messageMenu || ytTimeoutMenu || twitchTimeoutDialog) {
+    if (messageMenu || twitchTimeoutDialog) {
       window.addEventListener("click", handleClick);
       window.addEventListener("contextmenu", handleClick);
     }
@@ -232,7 +229,7 @@ const UnifiedChat = ({
       window.removeEventListener("click", handleClick);
       window.removeEventListener("contextmenu", handleClick);
     };
-  }, [messageMenu, ytTimeoutMenu, twitchTimeoutDialog]);
+  }, [messageMenu, twitchTimeoutDialog]);
 
   const ignoredSet = useMemo(
     () => new Set(ignoredUsers.map((u) => u.toLowerCase())),
@@ -533,7 +530,7 @@ const UnifiedChat = ({
               onTouchMove={handleTouchMove}
               onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
               onTimeoutMenu={(x, y, channelId, username) =>
-                setYtTimeoutMenu({ x, y, channelId, username })
+                setYtTimeoutDialog({ channelId, username })
               }
               onUsernameClick={(e, author) =>
                 handleUsernameClick(e, author)
@@ -565,7 +562,7 @@ const UnifiedChat = ({
             handleViewHistory(author, messageMenu.entry.source, avatar)
           }
           onOpenYouTubeTimeoutMenu={(x, y, channelId, username) =>
-            setYtTimeoutMenu({ x, y, channelId, username })
+            setYtTimeoutDialog({ channelId, username })
           }
           onOpenTwitchTimeoutMenu={(userId, username) =>
             setTwitchTimeoutDialog({ userId, username })
@@ -596,16 +593,14 @@ const UnifiedChat = ({
         />
       )}
 
-      {ytTimeoutMenu && (
-        <YouTubeTimeoutMenu
-          channelId={ytTimeoutMenu.channelId}
-          username={ytTimeoutMenu.username}
-          x={ytTimeoutMenu.x}
-          y={ytTimeoutMenu.y}
-          onTimeout={(channelId, seconds, username) =>
+      {ytTimeoutDialog && (
+        <YouTubeTimeoutDialog
+          channelId={ytTimeoutDialog.channelId}
+          username={ytTimeoutDialog.username}
+          onConfirm={(channelId, seconds, username) =>
             onTimeoutYouTubeUser?.(channelId, seconds, username)
           }
-          onClose={() => setYtTimeoutMenu(null)}
+          onClose={() => setYtTimeoutDialog(null)}
         />
       )}
 

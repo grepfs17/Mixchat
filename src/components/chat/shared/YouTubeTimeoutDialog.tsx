@@ -21,7 +21,7 @@ const YOUTUBE_CONFIG: TimeoutDialogConfig = {
   maxSeconds: YOUTUBE_MAX_TIMEOUT_SECONDS,
   formatDuration: formatTimeoutDuration,
   subtitle: "This chat only. Applies to the current live broadcast.",
-  defaultPresetIndex: 1, // 5 minutes
+  defaultPresetIndex: 2, // 5 minutes
 };
 
 /**

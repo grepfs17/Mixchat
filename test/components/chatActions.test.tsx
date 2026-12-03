@@ -128,6 +128,7 @@ import { UnifiedTwitchMessageItem } from "../../src/components/chat/unified/Unif
 import { YouTubeMessageItem } from "../../src/components/chat/unified/YouTubeMessageItem";
 import MessageMenu from "../../src/components/chat/shared/MessageMenu";
 import TwitchTimeoutDialog from "../../src/components/chat/shared/TwitchTimeoutDialog";
+import YouTubeTimeoutDialog from "../../src/components/chat/shared/YouTubeTimeoutDialog";
 import UnifiedChat from "../../src/components/chat/unified";
 
 //  DisplayTwitchMessageItem (used in Split / display chat)
@@ -700,6 +701,63 @@ describe("TwitchTimeoutDialog", () => {
     );
     fireEvent.click(screen.getByText("Cancel"));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+//  YouTubeTimeoutDialog
+describe("YouTubeTimeoutDialog", () => {
+  it("renders the modal with YouTube presets", () => {
+    render(
+      <YouTubeTimeoutDialog
+        channelId="UC-123"
+        username="BadUser"
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Timeout BadUser?")).toBeInTheDocument();
+    expect(
+      screen.getByText("This chat only. Applies to the current live broadcast."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("10 seconds")).toBeInTheDocument();
+    expect(screen.getByText("1 minute")).toBeInTheDocument();
+    expect(screen.getByText("5 minutes")).toBeInTheDocument();
+    expect(screen.getByText("30 minutes")).toBeInTheDocument();
+    expect(screen.getByText("24 hours")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Timeout 5m/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("confirms the selected timeout and channel id", () => {
+    const onConfirm = vi.fn();
+    render(
+      <YouTubeTimeoutDialog
+        channelId="UC-123"
+        username="BadUser"
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByText("10 minutes"));
+    fireEvent.click(screen.getByRole("button", { name: /Timeout 10m/ }));
+    expect(onConfirm).toHaveBeenCalledWith("UC-123", 600, "BadUser");
+  });
+
+  it("closes without timing out when Cancel is clicked", () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    render(
+      <YouTubeTimeoutDialog
+        channelId="UC-123"
+        username="BadUser"
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />,
+    );
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(onClose).toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });
 
