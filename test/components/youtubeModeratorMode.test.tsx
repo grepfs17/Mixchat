@@ -70,6 +70,24 @@ describe("YouTube Moderator Mode", () => {
       expect(screen.getByTitle(/Ban \(this chat\)/)).toBeInTheDocument();
     });
 
+    it("keeps ban and timeout on a deleted message but hides delete", () => {
+      render(
+        withModeration(
+          <YouTubeMessageContent msg={makeYTMsg({ isDeleted: true })} />,
+          {
+            isYouTubeModerator: true,
+            youtubeModModeActive: true,
+            onDeleteYouTubeMessage: vi.fn(),
+            onTimeoutYouTubeUser: vi.fn(),
+            onBanYouTubeUser: vi.fn(),
+          },
+        ),
+      );
+      expect(screen.queryByTitle("Delete message")).not.toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
+      expect(screen.getByTitle(/Ban \(this chat\)/)).toBeInTheDocument();
+    });
+
     it("does not render mod action buttons when youtubeModModeActive is false", () => {
       render(
         withModeration(<YouTubeMessageContent msg={makeYTMsg()} />, {

@@ -20,6 +20,28 @@ describe("YouTubeBanDialog", () => {
     expect(
       screen.getByText(/cannot hide the user from your channel/),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Hide user from channel" }),
+    ).toBeNull();
+  });
+
+  it("runs the channel-wide hide action", () => {
+    const onHideFromChannel = vi.fn();
+    render(
+      <YouTubeBanDialog
+        channelId="UC-123"
+        username="BadUser"
+        onConfirm={vi.fn()}
+        onHideFromChannel={onHideFromChannel}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(/Hide user from channel removes them from your channel/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Hide user from channel"));
+    expect(onHideFromChannel).toHaveBeenCalledWith("UC-123", "BadUser");
   });
 
   it("confirms the ban with the channel id and username", () => {

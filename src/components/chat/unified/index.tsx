@@ -20,7 +20,6 @@ import { YouTubeMessageItem } from "./YouTubeMessageItem";
 import MessageMenu from "../shared/MessageMenu";
 import TwitchTimeoutDialog from "../shared/TwitchTimeoutDialog";
 import YouTubeTimeoutMenu from "../shared/YouTubeTimeoutMenu";
-import YouTubeTimeoutDialog from "../shared/YouTubeTimeoutDialog";
 import EmoteTooltip from "../shared/EmoteTooltip";
 import ChatterHistoryOverlay from "../shared/ChatterHistoryOverlay";
 import ScrollToBottomButton from "../shared/ScrollToBottomButton";
@@ -181,10 +180,6 @@ const UnifiedChat = ({
   const [ytTimeoutMenu, setYtTimeoutMenu] = useState<{
     x: number;
     y: number;
-    channelId: string;
-    username: string;
-  } | null>(null);
-  const [ytTimeoutDialog, setYtTimeoutDialog] = useState<{
     channelId: string;
     username: string;
   } | null>(null);
@@ -538,7 +533,7 @@ const UnifiedChat = ({
               onTouchMove={handleTouchMove}
               onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
               onTimeoutMenu={(x, y, channelId, username) =>
-                setYtTimeoutDialog({ channelId, username })
+                setYtTimeoutMenu({ x, y, channelId, username })
               }
               onUsernameClick={(e, author) =>
                 handleUsernameClick(e, author)
@@ -570,7 +565,7 @@ const UnifiedChat = ({
             handleViewHistory(author, messageMenu.entry.source, avatar)
           }
           onOpenYouTubeTimeoutMenu={(x, y, channelId, username) =>
-            setYtTimeoutDialog({ channelId, username })
+            setYtTimeoutMenu({ x, y, channelId, username })
           }
           onOpenTwitchTimeoutMenu={(userId, username) =>
             setTwitchTimeoutDialog({ userId, username })
@@ -614,17 +609,6 @@ const UnifiedChat = ({
         />
       )}
 
-      {ytTimeoutDialog && (
-        <YouTubeTimeoutDialog
-          channelId={ytTimeoutDialog.channelId}
-          username={ytTimeoutDialog.username}
-          onConfirm={(channelId, seconds, username) => {
-            onTimeoutYouTubeUser?.(channelId, seconds, username);
-            setYtTimeoutDialog(null);
-          }}
-          onClose={() => setYtTimeoutDialog(null)}
-        />
-      )}
     </div>
   );
 };

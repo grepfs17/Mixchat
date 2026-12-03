@@ -7,7 +7,22 @@ import {
   invalidateLiveChatId,
 } from "../../lib/youtubeLiveChat";
 import { runAsModerationAction } from "../../lib/youtube";
-import { getAutomodTarget } from "./youtube-stream-chat";
+import {
+  clearBridgeHide,
+  clearBridgeTimeout,
+  emitBridgeHiddenNote,
+  emitBridgeTimeoutNote,
+  getAutomodTarget,
+  markBridgeHide,
+  markBridgeTimeout,
+} from "./youtube-stream-chat";
+import {
+  connectedBridgeVideos,
+  enqueueBridgeCommand,
+  isBridgeConnected,
+  waitForBridgeConnection,
+  waitForBridgeResult,
+} from "../../server/youtubeBridge";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 import {
   getYouTubeAuthIdentity,
@@ -15,7 +30,7 @@ import {
 } from "../../server/youtubeAuth";
 
 interface ModerationBody {
-  action?: "delete" | "ban" | "timeout" | "automod";
+  action?: "delete" | "ban" | "timeout" | "automod" | "hideUser";
   videoId?: string;
   messageId?: string;
   channelId?: string;
@@ -24,6 +39,8 @@ interface ModerationBody {
   text?: string;
   /** For delete: render timestamp (ms) used to disambiguate matches. */
   publishedAtMs?: number;
+  /** Display name used by the YouTube bridge DOM action. */
+  displayName?: string;
   /** For automod: "approve" or "deny". */
   decision?: "approve" | "deny";
 }
@@ -113,12 +130,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       durationSeconds,
       text,
       publishedAtMs,
+      displayName,
       decision,
     } = body;
 
-    if (!action || !["delete", "ban", "timeout", "automod"].includes(action)) {
+    if (
+      !action ||
+      !["delete", "ban", "timeout", "automod", "hideUser"].includes(action)
+    ) {
       return jsonResponse(
-        { error: "action must be 'delete', 'ban', 'timeout' or 'automod'" },
+        { error: "action must be 'delete', 'ban', 'timeout', 'automod' or 'hideUser'" },
         400,
       );
     }
@@ -192,6 +213,79 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
     }
 
+    if (action === "hideUser") {
+      console.log(
+        "[youtube-moderation] hideUser request:",
+        JSON.stringify({
+          videoId,
+          channelId,
+          displayName,
+          connected: isBridgeConnected(videoId),
+          connectedVideos: connectedBridgeVideos(),
+        }),
+      );
+      if (!channelId || typeof channelId !== "string") {
+        return jsonResponse(
+          { error: "channelId is required for hideUser" },
+          400,
+        );
+      }
+      if (!isBridgeConnected(videoId)) {
+        const connected = await waitForBridgeConnection(videoId);
+        if (!connected) {
+          return jsonResponse(
+            {
+              error:
+                "The YouTube bridge window is not connected. Open it from the YouTube actions menu first.",
+            },
+            400,
+          );
+        }
+      }
+      const author = displayName || channelId;
+      const auth = getYouTubeAuthIdentity(cookies);
+      const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
+      markBridgeHide(sessionKey, channelId);
+      const command = enqueueBridgeCommand(videoId, "hideUser", { author });
+      console.log(
+        `[youtube-moderation] queued hideUser for ${author} on ${videoId} (${command.id})`,
+      );
+      const result = (await waitForBridgeResult(command.id)) as
+        | {
+            ok?: boolean;
+            error?: string;
+            menu?: unknown;
+            authors?: unknown;
+          }
+        | undefined;
+      if (!result) {
+        clearBridgeHide(sessionKey, channelId);
+        return jsonResponse(
+          {
+            error:
+              "The YouTube bridge did not answer. Keep the YouTube window open and try again.",
+          },
+          504,
+        );
+      }
+      if (result.ok === false) {
+        clearBridgeHide(sessionKey, channelId);
+        const detail = Array.isArray(result.menu)
+          ? ` Menu: ${result.menu.join(", ")}`
+          : Array.isArray(result.authors)
+            ? ` Recent authors: ${result.authors.join(", ")}`
+            : "";
+        return jsonResponse(
+          {
+            error: `${result.error || "The bridge could not run the action"}.${detail}`,
+          },
+          500,
+        );
+      }
+      emitBridgeHiddenNote(sessionKey, channelId, author);
+      return jsonResponse({ success: true, via: "bridge", id: command.id });
+    }
+
     if (action === "delete") {
       if (!messageId || typeof messageId !== "string") {
         return jsonResponse(
@@ -221,6 +315,49 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           );
         }
       }
+    }
+
+    if (action === "timeout" && isBridgeConnected(videoId)) {
+      const author = displayName || channelId!;
+      const auth = getYouTubeAuthIdentity(cookies);
+      const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
+      markBridgeTimeout(sessionKey, channelId!);
+      const command = enqueueBridgeCommand(videoId, "timeoutUser", {
+        author,
+        seconds: durationSeconds as number,
+      });
+      const result = (await waitForBridgeResult(command.id)) as
+        | { ok?: boolean; error?: string; menu?: unknown }
+        | undefined;
+      if (!result) {
+        clearBridgeTimeout(sessionKey, channelId!);
+        return jsonResponse(
+          {
+            error:
+              "The YouTube bridge did not answer. Keep the YouTube window open and try again.",
+          },
+          504,
+        );
+      }
+      if (result.ok === false) {
+        clearBridgeTimeout(sessionKey, channelId!);
+        const detail = Array.isArray(result.menu)
+          ? ` Menu: ${result.menu.join(", ")}`
+          : "";
+        return jsonResponse(
+          {
+            error: `${result.error || "The bridge could not run the action"}.${detail}`,
+          },
+          500,
+        );
+      }
+      emitBridgeTimeoutNote(
+        sessionKey,
+        channelId!,
+        author,
+        durationSeconds as number,
+      );
+      return jsonResponse({ success: true, via: "bridge", id: command.id });
     }
 
     const accessToken = cookies.get("youtube_token")?.value;

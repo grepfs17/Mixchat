@@ -10,6 +10,22 @@ interface YouTubeModError extends Error {
   status?: number;
 }
 
+export const GENERIC_DELETE_LABEL = "Message deleted by a moderator";
+
+const GENERIC_LABELS = new Set([GENERIC_DELETE_LABEL, "Message removed"]);
+
+/**
+ * Prefers a specific deletion label (for example "Message deleted by @mod")
+ * over the generic labels YouTube sends for API deletions.
+ */
+export function pickDeletedByText(
+  incoming?: string,
+  existing?: string,
+): string {
+  if (incoming && !GENERIC_LABELS.has(incoming)) return incoming;
+  return existing || incoming || GENERIC_DELETE_LABEL;
+}
+
 async function callModeration(body: Record<string, unknown>): Promise<void> {
   const res = await fetch("/api/youtube-moderation", {
     method: "POST",
@@ -67,6 +83,20 @@ export async function banYouTubeUser(
   await callModeration({ action: "ban", videoId, channelId });
 }
 
+/** Hides the user from the whole channel, not just this broadcast. */
+export async function hideYouTubeUser(
+  videoId: string,
+  channelId: string,
+  displayName?: string,
+): Promise<void> {
+  await callModeration({
+    action: "hideUser",
+    videoId,
+    channelId,
+    displayName,
+  });
+}
+
 export async function approveYouTubeMessage(
   videoId: string,
   messageId: string,
@@ -95,12 +125,13 @@ export async function timeoutYouTubeUser(
   videoId: string,
   channelId: string,
   durationSeconds: number,
-  _displayName?: string,
+  displayName?: string,
 ): Promise<void> {
   await callModeration({
     action: "timeout",
     videoId,
     channelId,
     durationSeconds,
+    displayName,
   });
 }

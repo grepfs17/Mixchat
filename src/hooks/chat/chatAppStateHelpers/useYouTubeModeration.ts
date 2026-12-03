@@ -5,6 +5,7 @@ import type { ModModeTarget } from "../../../contexts/ModerationContext";
 import {
   deleteYouTubeMessage,
   banYouTubeUser,
+  hideYouTubeUser,
   timeoutYouTubeUser,
 } from "../../../lib/youtubeModeration";
 
@@ -46,6 +47,10 @@ export interface UseYouTubeModerationReturn {
   setIsYouTubeModerator: (v: boolean) => void;
   handleYtDelete: (messageId: string) => Promise<void>;
   handleYtBan: (channelId: string, displayName?: string) => Promise<void>;
+  handleYtHideUser: (
+    channelId: string,
+    displayName?: string,
+  ) => Promise<void>;
   handleYtTimeout: (
     channelId: string,
     seconds: number,
@@ -67,6 +72,9 @@ export function useYouTubeModeration({
 }: UseYouTubeModerationOptions): UseYouTubeModerationReturn {
   const [isYouTubeModerator, setIsYouTubeModerator] = useState(false);
   const lastNotifiedIdRef = useRef<number | null>(null);
+  const actorName =
+    youtubeSession?.displayName || youtubeSession?.username || "a moderator";
+  const deletedByLabel = `Message deleted by ${actorName}`;
 
   const youtubeModModeActive = !!youtubeVideoId &&
     isYouTubeModerator &&
@@ -138,7 +146,7 @@ export function useYouTubeModeration({
       // the UI shows the correct text even if the SSE stream later broadcasts
       // a generic "Message removed" for this deletion (Data API deletions
       // arrive as RemoveChatItemAction which has no moderator attribution).
-      onLocalDeleteWithLabel?.(messageId, "Message deleted by a moderator");
+      onLocalDeleteWithLabel?.(messageId, deletedByLabel);
 
       // Attach author channel + text + timestamp so the server can resolve the
       // official Data API message id (the rendered InnerTube id won't match).
@@ -166,7 +174,7 @@ export function useYouTubeModeration({
         notify(message, "error");
       }
     },
-    [youtubeVideoId, notify, onLocalDeleteWithLabel, getMessageText],
+    [youtubeVideoId, notify, onLocalDeleteWithLabel, getMessageText, deletedByLabel],
   );
 
   const handleYtBan = useCallback(
@@ -177,7 +185,7 @@ export function useYouTubeModeration({
       // MarkChatItemsByAuthorAsDeletedAction (if it ever does).
       for (const m of messagesRef.current) {
         if (m.authorChannelId === channelId) {
-          onLocalDeleteWithLabel?.(m.id, "Message deleted by a moderator");
+          onLocalDeleteWithLabel?.(m.id, deletedByLabel);
         }
       }
       try {
@@ -190,7 +198,32 @@ export function useYouTubeModeration({
         notify(message, "error");
       }
     },
-    [youtubeVideoId, notify, onLocalDeleteWithLabel],
+    [youtubeVideoId, notify, onLocalDeleteWithLabel, deletedByLabel],
+  );
+
+  const handleYtHideUser = useCallback(
+    async (channelId: string, displayName?: string) => {
+      if (!youtubeVideoId) return;
+      // Hide is channel-wide, so mirror the local tombstone immediately.
+      for (const m of messagesRef.current) {
+        if (m.authorChannelId === channelId) {
+          onLocalDeleteWithLabel?.(m.id, deletedByLabel);
+        }
+      }
+      try {
+        await hideYouTubeUser(youtubeVideoId, channelId, displayName);
+        notify(
+          `${displayName || channelId} hidden from the channel`,
+          "success",
+        );
+      } catch (err) {
+        console.error("Failed to hide YouTube user:", err);
+        const message =
+          err instanceof Error ? err.message : "Failed to hide user";
+        notify(message, "error");
+      }
+    },
+    [youtubeVideoId, notify, onLocalDeleteWithLabel, deletedByLabel],
   );
 
   const handleYtTimeout = useCallback(
@@ -198,7 +231,7 @@ export function useYouTubeModeration({
       if (!youtubeVideoId) return;
       for (const m of messagesRef.current) {
         if (m.authorChannelId === channelId) {
-          onLocalDeleteWithLabel?.(m.id, "Message deleted by a moderator");
+          onLocalDeleteWithLabel?.(m.id, deletedByLabel);
         }
       }
       try {
@@ -219,7 +252,7 @@ export function useYouTubeModeration({
         notify(message, "error");
       }
     },
-    [youtubeVideoId, notify, onLocalDeleteWithLabel],
+    [youtubeVideoId, notify, onLocalDeleteWithLabel, deletedByLabel],
   );
 
   return {
@@ -228,6 +261,7 @@ export function useYouTubeModeration({
     setIsYouTubeModerator,
     handleYtDelete,
     handleYtBan,
+    handleYtHideUser,
     handleYtTimeout,
   };
 }

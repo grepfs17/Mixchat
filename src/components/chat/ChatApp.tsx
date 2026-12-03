@@ -12,6 +12,7 @@ import {
 } from "../../hooks/chat/useChatAppState";
 import { ModerationContext } from "../../contexts/ModerationContext";
 import type { ModModeTarget } from "../../contexts/ModerationContext";
+import { isTauriShell } from "../../lib/desktopShell";
 import type { ChatTheme, Platform, TwitchMessage } from "../../lib/types";
 import type { YTMessage } from "./unified/types";
 import type { GiveawayEntry } from "../../lib/streamerTools/giveaway";
@@ -475,6 +476,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     handleYtOptimisticFailed,
     handleYtDelete,
     handleYtBan,
+    handleYtHideUser,
     handleYtTimeout,
     getYtMessageText,
     markYtMessageDeleted,
@@ -599,6 +601,13 @@ export default function ChatApp(props: ChatAppStateProps) {
       void handleYtBan(channelId, username);
     },
     [handleYtBan],
+  );
+  const confirmYtHideUser = useCallback(
+    (channelId: string, username: string) => {
+      setYtBanDialog(null);
+      void handleYtHideUser(channelId, username);
+    },
+    [handleYtHideUser],
   );
   const closeYtBanDialog = useCallback(() => setYtBanDialog(null), []);
 
@@ -885,6 +894,9 @@ export default function ChatApp(props: ChatAppStateProps) {
             username={ytBanDialog.username}
             videoId={youtubeVideoId}
             onConfirm={confirmYtBan}
+            onHideFromChannel={
+              isTauriShell() ? confirmYtHideUser : undefined
+            }
             onClose={closeYtBanDialog}
           />
         )}

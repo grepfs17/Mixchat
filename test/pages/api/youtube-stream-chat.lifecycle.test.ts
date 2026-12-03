@@ -1,12 +1,40 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "node:events";
 
-const mocks = vi.hoisted(() => ({
-  getInnertube: vi.fn(),
-  createAuthenticatedInnertube: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const authChatInstances: any[] = [];
+  class FakeAuthChat {
+    handlers: Record<string, ((...args: any[]) => void)[]> = {};
+    stopped = false;
+    constructor() {
+      authChatInstances.push(this);
+    }
+    on(event: string, fn: (...args: any[]) => void) {
+      (this.handlers[event] ||= []).push(fn);
+      return this;
+    }
+    emit(event: string, ...args: any[]) {
+      for (const fn of this.handlers[event] || []) fn(...args);
+    }
+    start() {
+      queueMicrotask(() => this.emit("start", { viewer_name: "tester" }));
+    }
+    stop() {
+      this.stopped = true;
+    }
+  }
+  return {
+    getInnertube: vi.fn(),
+    createAuthenticatedInnertube: vi.fn(),
+    FakeAuthChat,
+    authChatInstances,
+  };
+});
 
-vi.mock("youtubei.js", () => ({ YTNodes: {} }));
+vi.mock("youtubei.js", () => ({
+  YTNodes: {},
+  YT: { LiveChat: mocks.FakeAuthChat },
+}));
 vi.mock("../../../src/lib/youtube", () => ({
   getInnertube: mocks.getInnertube,
   createAuthenticatedInnertube: mocks.createAuthenticatedInnertube,
@@ -36,6 +64,8 @@ class FakeChat extends EventEmitter {
 function fakeClient(created: FakeChat[]) {
   return {
     getInfo: vi.fn(async () => ({
+      basic_info: { id: "AAAAAAAAAA1", channel_id: "UCfake" },
+      livechat: { continuation: "fake-continuation", is_replay: false },
       getLiveChat: () => {
         const chat = new FakeChat();
         created.push(chat);
@@ -94,6 +124,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   mocks.getInnertube.mockReset();
   mocks.createAuthenticatedInnertube.mockReset();
+  mocks.authChatInstances.length = 0;
 });
 
 afterEach(() => {
@@ -102,11 +133,13 @@ afterEach(() => {
 
 describe("authenticated chat that fails with a non-transient error", () => {
   it("rebuilds the chat as a guest instead of ending the stream", async () => {
-    const authChats: FakeChat[] = [];
+    const authChats = mocks.authChatInstances;
     const guestChats: FakeChat[] = [];
-    const authYt = fakeClient(authChats);
     const guestYt = fakeClient(guestChats);
-    mocks.createAuthenticatedInnertube.mockResolvedValue({ yt: authYt, auth: {} });
+    mocks.createAuthenticatedInnertube.mockResolvedValue({
+      yt: { actions: {} },
+      auth: {},
+    });
     mocks.getInnertube.mockResolvedValue(guestYt);
 
     const videoId = "AAAAAAAAAA1";
@@ -129,12 +162,14 @@ describe("authenticated chat that fails with a non-transient error", () => {
   });
 
   it("tears down with a sanitized status if the guest rebuild cannot start", async () => {
-    const authChats: FakeChat[] = [];
+    const authChats = mocks.authChatInstances;
     mocks.createAuthenticatedInnertube.mockResolvedValue({
-      yt: fakeClient(authChats),
+      yt: { actions: {} },
       auth: {},
     });
-    mocks.getInnertube.mockRejectedValue(new Error("guest cooling down"));
+    mocks.getInnertube
+      .mockResolvedValueOnce(fakeClient([]))
+      .mockRejectedValue(new Error("guest cooling down"));
 
     const res = await openStream(
       "AAAAAAAAAA2",

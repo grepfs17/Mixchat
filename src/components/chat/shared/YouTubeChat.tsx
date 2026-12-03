@@ -6,7 +6,10 @@ import { useScrollToBottomOnKeyboard } from "../../../hooks/chat/useScrollToBott
 import { useLazyChatHistory } from "../../../hooks/chat/useLazyChatHistory";
 import { useFirstMessageIds } from "../../../hooks/chat/useFirstMessageIds";
 import { saveMessage } from "../../../lib/chatHistoryStorage";
+import { pickDeletedByText } from "../../../lib/youtubeModeration";
 import { YouTubeMessageContent } from "./YouTubeMessageContent";
+import YouTubeTimeoutMenu from "./YouTubeTimeoutMenu";
+import { useModerationContext } from "../../../contexts/ModerationContext";
 import type { MessagePart, YTMessage as UnifiedYTMessage } from "../unified/types";
 
 /**
@@ -210,6 +213,13 @@ function YouTubeChatMessageList({
   renderThirdPartyEmotes: boolean;
   firstMessageKeys: ReadonlySet<string>;
 }) {
+  const { onTimeoutYouTubeUser } = useModerationContext();
+  const [ytTimeoutMenu, setYtTimeoutMenu] = useState<{
+    x: number;
+    y: number;
+    channelId: string;
+    username: string;
+  } | null>(null);
   return (
     <div
       ref={containerRef}
@@ -236,11 +246,35 @@ function YouTubeChatMessageList({
           index={index}
           variant="standalone"
           onUsernameClick={onUsernameClick}
+          onTimeoutMenu={(e) => {
+            if (!msg.authorChannelId) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setYtTimeoutMenu({
+              x: e.clientX,
+              y: e.clientY,
+              channelId: msg.authorChannelId,
+              username: msg.author,
+            });
+          }}
           showDeletedMessages={showDeletedMessages}
           renderThirdPartyEmotes={renderThirdPartyEmotes}
           showFirstMessage={firstMessageKeys.has(`youtube:${msg.id}`)}
         />
       ))}
+      {ytTimeoutMenu && (
+        <YouTubeTimeoutMenu
+          channelId={ytTimeoutMenu.channelId}
+          username={ytTimeoutMenu.username}
+          x={ytTimeoutMenu.x}
+          y={ytTimeoutMenu.y}
+          onTimeout={(channelId, seconds, username) => {
+            onTimeoutYouTubeUser?.(channelId, seconds, username);
+            setYtTimeoutMenu(null);
+          }}
+          onClose={() => setYtTimeoutMenu(null)}
+        />
+      )}
     </div>
   );
 }
@@ -617,7 +651,10 @@ export default function YouTubeChat({
                   ? {
                       ...m,
                       isDeleted: true,
-                      deletedByText: data.deletedByText ?? m.deletedByText,
+                      deletedByText: pickDeletedByText(
+                        data.deletedByText,
+                        m.deletedByText,
+                      ),
                     }
                   : m,
               );

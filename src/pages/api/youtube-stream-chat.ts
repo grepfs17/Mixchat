@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { YTNodes } from "youtubei.js";
+import { YT, YTNodes } from "youtubei.js";
 import {
   createAuthenticatedInnertube,
   getInnertube,
@@ -8,6 +8,7 @@ import {
 import { checkRateLimit } from "../../lib/rateLimit";
 import { isPlayabilityError } from "./youtube-stream-chat.playability";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
+import { formatTimeoutDuration } from "../../lib/youTubeTimeoutPresets";
 import {
   getYouTubeAuthIdentity,
   getYouTubeSessionKey,
@@ -301,6 +302,10 @@ interface ChatSession {
   seenIds: Set<string>;
   /** Server-only raw AutoMod items, never sent to clients. */
   automodItems: Map<string, any>;
+  /** channelId -> expiry for a bridge hide whose note comes from the bridge. */
+  bridgeHidden: Map<string, number>;
+  /** channelId -> expiry for a bridge timeout whose note comes from the bridge. */
+  bridgeTimeout: Map<string, number>;
   /**
    * channelId -> most recent display name, so removal actions (which only
    * carry the channel id) can be rendered with a human-readable author.
@@ -415,16 +420,18 @@ export function createSystemRemovalMessage(
   authorName: string | undefined,
   channelId: string | undefined,
   channelIdToAuthor: Map<string, string>,
-  actionKind: "removed" | "deleted",
+  actionKind: "removed" | "deleted" | "hidden",
 ): ChatMessage {
   const resolvedName =
     authorName ||
     (channelId ? channelIdToAuthor.get(channelId) : undefined) ||
     "A user";
   const label =
-    actionKind === "deleted"
-      ? `${resolvedName}'s messages were removed by a moderator`
-      : `${resolvedName} was removed from the chat`;
+    actionKind === "hidden"
+      ? `${resolvedName} was hidden from the channel`
+      : actionKind === "deleted"
+        ? `${resolvedName}'s messages were removed by a moderator`
+        : `${resolvedName} was removed from the chat`;
   return {
     id: `system-${actionKind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     author: "System",
@@ -433,7 +440,46 @@ export function createSystemRemovalMessage(
     badges: {},
     parts: [{ type: "text", text: label }],
     timestamp: new Date(),
-    messageType: actionKind === "deleted" ? "mod-hidden" : "removed",
+    messageType:
+      actionKind === "hidden"
+        ? "hidden"
+        : actionKind === "deleted"
+          ? "mod-hidden"
+          : "removed",
+    targetUsername: resolvedName,
+    authorIsModerator: false,
+    authorIsOwner: false,
+    authorIsMember: false,
+  };
+}
+
+/**
+ * System note for a bridge-initiated timeout, including the duration.
+ */
+export function createSystemTimeoutMessage(
+  authorName: string | undefined,
+  channelId: string | undefined,
+  channelIdToAuthor: Map<string, string>,
+  seconds: number,
+): ChatMessage {
+  const resolvedName =
+    authorName ||
+    (channelId ? channelIdToAuthor.get(channelId) : undefined) ||
+    "A user";
+  return {
+    id: `system-timeout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    author: "System",
+    authorChannelId: undefined,
+    authorAvatar: undefined,
+    badges: {},
+    parts: [
+      {
+        type: "text",
+        text: `${resolvedName} was timed out for ${formatTimeoutDuration(seconds)}`,
+      },
+    ],
+    timestamp: new Date(),
+    messageType: "mod-timeout",
     targetUsername: resolvedName,
     authorIsModerator: false,
     authorIsOwner: false,
@@ -1001,6 +1047,88 @@ export function getAutomodTarget(
   return { item, yt: session.yt };
 }
 
+/** Marks a bridge timeout so the sidecar's generic removal note is skipped. */
+export function markBridgeTimeout(
+  sessionKey: string,
+  channelId: string,
+  ttlMs = 60_000,
+): void {
+  activeLiveChats
+    .get(sessionKey)
+    ?.bridgeTimeout.set(channelId, Date.now() + ttlMs);
+}
+
+export function clearBridgeTimeout(sessionKey: string, channelId: string): void {
+  activeLiveChats.get(sessionKey)?.bridgeTimeout.delete(channelId);
+}
+
+/** Emits the "timed out for X" note when the bridge timeout succeeds. */
+export function emitBridgeTimeoutNote(
+  sessionKey: string,
+  channelId: string,
+  authorName: string | undefined,
+  seconds: number,
+): void {
+  const session = activeLiveChats.get(sessionKey);
+  if (!session) return;
+  const systemMsg = createSystemTimeoutMessage(
+    authorName,
+    channelId,
+    session.authorByChannel,
+    seconds,
+  );
+  if (session.seenIds.has(systemMsg.id)) return;
+  session.seenIds.add(systemMsg.id);
+  session.messages.push(systemMsg);
+  if (session.messages.length > MAX_SESSION_MESSAGES) {
+    const removed = session.messages.shift()!;
+    session.seenIds.delete(removed.id);
+  }
+  broadcast(session, "message", systemMsg, systemMsg.id);
+}
+
+/** Marks a bridge hide so the sidecar's generic removal note is skipped. */
+export function markBridgeHide(
+  sessionKey: string,
+  channelId: string,
+  ttlMs = 60_000,
+): void {
+  activeLiveChats
+    .get(sessionKey)
+    ?.bridgeHidden.set(channelId, Date.now() + ttlMs);
+}
+
+export function clearBridgeHide(sessionKey: string, channelId: string): void {
+  activeLiveChats.get(sessionKey)?.bridgeHidden.delete(channelId);
+}
+
+/**
+ * Emits the accurate "hidden from the channel" note when the bridge hide
+ * succeeds. The sidecar's generic removal note is skipped via markBridgeHide.
+ */
+export function emitBridgeHiddenNote(
+  sessionKey: string,
+  channelId: string,
+  authorName?: string,
+): void {
+  const session = activeLiveChats.get(sessionKey);
+  if (!session) return;
+  const systemMsg = createSystemRemovalMessage(
+    authorName,
+    channelId,
+    session.authorByChannel,
+    "hidden",
+  );
+  if (session.seenIds.has(systemMsg.id)) return;
+  session.seenIds.add(systemMsg.id);
+  session.messages.push(systemMsg);
+  if (session.messages.length > MAX_SESSION_MESSAGES) {
+    const removed = session.messages.shift()!;
+    session.seenIds.delete(removed.id);
+  }
+  broadcast(session, "message", systemMsg, systemMsg.id);
+}
+
 function reapIdleSessions() {
   const nowMs = Date.now();
   for (const [key, session] of activeLiveChats) {
@@ -1083,8 +1211,9 @@ async function ensureChatSession(
    */
   const deletedIds = new Map<string, string>();
 
-  // Authenticated viewers get their own OAuth client. Guests share the
-  // anonymous one.
+  // Chat actions for authenticated viewers use the TV client: YouTube rejects
+  // OAuth on the WEB client now. Metadata and the initial continuation stay on
+  // the anonymous WEB client, whose continuation the TV client can poll.
   let innertubeClient: any;
   if (auth.authenticated) {
     const tokens: YouTubeAuthTokens = {
@@ -1094,6 +1223,7 @@ async function ensureChatSession(
     };
     const { yt } = await createAuthenticatedInnertube(tokens, {
       throttleNamespace: auth.authKey,
+      clientType: "TVHTML5",
     });
     innertubeClient = yt;
   } else {
@@ -1114,6 +1244,8 @@ async function ensureChatSession(
     recentHostHandoffs,
     deletedIds,
     automodItems: new Map<string, any>(),
+    bridgeHidden: new Map<string, number>(),
+    bridgeTimeout: new Map<string, number>(),
     clients: new Map<string, SSEClient>(),
     lastUpdate: Date.now(),
     destroyTimer: null,
@@ -1207,6 +1339,16 @@ async function ensureChatSession(
     actionKind: "removed" | "deleted",
   ) => {
     if (!channelId) return;
+    const bridgeHideUntil = sessionRef.bridgeHidden.get(channelId);
+    if (bridgeHideUntil !== undefined && Date.now() < bridgeHideUntil) {
+      // The bridge already emitted the accurate "hidden from the channel" note.
+      return;
+    }
+    const bridgeTimeoutUntil = sessionRef.bridgeTimeout.get(channelId);
+    if (bridgeTimeoutUntil !== undefined && Date.now() < bridgeTimeoutUntil) {
+      // The bridge already emitted the timeout note.
+      return;
+    }
     const dedupeKey = `${actionKind}:${channelId}`;
     if (!shouldEmitSystemNote(recentRemovals, dedupeKey)) return;
 
@@ -1259,10 +1401,16 @@ async function ensureChatSession(
   // place. The message buffer, dedupe sets, and SSE clients all survive by
   // reusing the same session state.
   const startChat = async (): Promise<{ chat: any; ready: Promise<void> }> => {
-    const yt = sessionRef.yt;
+    console.log(
+      `[YouTube Chat] Starting chat for ${videoId}, authenticated=${sessionRef.authenticated}, client=${sessionRef.authenticated ? "TVHTML5" : "WEB"}`,
+    );
+    // The initial continuation is minted by the anonymous WEB client. Only the
+    // TV client accepts OAuth for live chat, so authenticated sessions poll the
+    // WEB continuation with the TV client's actions.
+    const infoYt = sessionRef.authenticated ? await getInnertube() : sessionRef.yt;
     let info;
     try {
-      info = await yt.getInfo(videoId);
+      info = await infoYt.getInfo(videoId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (isPlayabilityError(msg)) {
@@ -1273,12 +1421,84 @@ async function ensureChatSession(
       }
       throw err;
     }
-    const chat = info.getLiveChat();
+    if (!info.livechat) {
+      throw new Error("Live Chat is not available");
+    }
+    // The TV client returns no header, so the usual "viewer:" log never runs.
+    // Probe once so a rejected OAuth token is visible.
+    if (
+      sessionRef.authenticated &&
+      typeof sessionRef.yt.actions?.execute === "function"
+    ) {
+      try {
+        const probe = await sessionRef.yt.actions.execute(
+          "live_chat/get_live_chat",
+          { continuation: info.livechat.continuation, parse: true },
+        );
+        console.log(
+          "[YouTube Chat] TV auth probe, viewer:",
+          JSON.stringify(probe.continuation_contents?.viewer_name),
+        );
+      } catch (err) {
+        console.warn(
+          "[YouTube Chat] TV auth probe failed:",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    }
+    // The TV client's feed selector is missing from its response. Mint the
+    // "Live chat" (all messages) continuation on the WEB client first, so
+    // AutoMod holds are not hidden by the default Top chat filter.
+    let startContinuation = info.livechat.continuation;
+    if (
+      sessionRef.authenticated &&
+      typeof infoYt.actions?.execute === "function"
+    ) {
+      try {
+        const header = await infoYt.actions.execute(
+          "live_chat/get_live_chat",
+          { continuation: info.livechat.continuation, parse: true },
+        );
+        const items =
+          header.continuation_contents?.header?.view_selector?.sub_menu_items;
+        if (Array.isArray(items)) {
+          const liveItem =
+            items.find(
+              (item: any) =>
+                !item.selected && /live chat/i.test(String(item.title ?? "")),
+            ) ?? items[1];
+          if (liveItem?.continuation) {
+            startContinuation = liveItem.continuation;
+            console.log(
+              "[YouTube Chat] Using the all-messages feed for AutoMod holds",
+            );
+          }
+        }
+      } catch (err) {
+        console.warn(
+          "[YouTube Chat] Could not resolve the all-messages feed:",
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+    }
+    const chat = sessionRef.authenticated
+      ? new (YT as any).LiveChat({
+          basic_info: info.basic_info,
+          livechat: { ...info.livechat, continuation: startContinuation },
+          actions: sessionRef.yt.actions,
+        })
+      : info.getLiveChat();
 
     let resolveReady: () => void;
     const ready = new Promise<void>((resolve) => {
       resolveReady = resolve;
     });
+    let readyResolved = false;
+    const markReady = () => {
+      if (readyResolved) return;
+      readyResolved = true;
+      resolveReady();
+    };
     sessionRef.chat = chat;
     sessionRef.ready = ready;
 
@@ -1438,10 +1658,14 @@ async function ensureChatSession(
         count: session.messages.length,
       });
     }
-    resolveReady();
+    markReady();
   });
 
   chat.on("chat-update", (action: any) => {
+    // The TV client's first response has no header, so `start` never fires.
+    // Resolve readiness on the first update so SSE clients are not stuck
+    // waiting for the start timeout.
+    markReady();
     if (!action?.is) return;
     try {
       if (action.is(YTNodes.AddChatItemAction)) {
@@ -1611,7 +1835,6 @@ async function ensureChatSession(
   });
 
   chat.on("end", () => {
-    console.log(`[YouTube Chat] Live stream ended for video ${videoId}`);
     try {
       chat.stop();
     } catch {}
@@ -1624,6 +1847,7 @@ async function ensureChatSession(
     // the error handler is reconnecting this session in place, so the
     // teardown below must not run.
     if (transientChatFailures.has(sessionKey)) return;
+    console.log(`[YouTube Chat] Live stream ended for video ${videoId}`);
     clearChatRestart(s, sessionKey);
     if (s) {
       for (const c of s.clients.values()) {

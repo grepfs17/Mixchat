@@ -36,6 +36,10 @@ import type { CategoryResult } from "./types";
 import type { YoutubeLiveCandidate } from "../../../lib/youtubeStreamSelection";
 import type { SubscriptionStatus } from "../../../hooks/chat/useEventSub";
 import type { ModModeTarget } from "../../../contexts/ModerationContext";
+import {
+  isTauriShell,
+  openYouTubeBridge,
+} from "../../../lib/desktopShell";
 import YoutubeStreamSelect from "../shared/YoutubeStreamSelect";
 
 function useClickOutside(
@@ -743,22 +747,38 @@ function YoutubeActions({
           role="menu"
           aria-label="YouTube actions"
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="stream-info-action-item"
-            onClick={() => {
-              window.open(
-                `https://www.youtube.com/live_chat?is_popout=1&dark_theme=1&v=${encodedVideoId}`,
-                "yt-chat-popout",
-                "width=400,height=600,noopener,noreferrer",
-              );
-              onClose();
-            }}
-          >
-            <FaYoutube size={14} />
-            <span>Open YouTube chat popout</span>
-          </button>
+          {!isTauriShell() && (
+            <button
+              type="button"
+              role="menuitem"
+              className="stream-info-action-item"
+              onClick={() => {
+                window.open(
+                  `https://www.youtube.com/live_chat?is_popout=1&dark_theme=1&v=${encodedVideoId}`,
+                  "yt-chat-popout",
+                  "width=400,height=600,noopener,noreferrer",
+                );
+                onClose();
+              }}
+            >
+              <FaYoutube size={14} />
+              <span>Open YouTube chat popout</span>
+            </button>
+          )}
+          {isTauriShell() && (
+            <button
+              type="button"
+              role="menuitem"
+              className="stream-info-action-item"
+              onClick={() => {
+                openYouTubeBridge(youtubeVideoId);
+                onClose();
+              }}
+            >
+              <FaYoutube size={14} />
+              <span>Open YouTube bridge</span>
+            </button>
+          )}
           <a
             role="menuitem"
             className="stream-info-action-item"

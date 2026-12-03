@@ -141,6 +141,7 @@ describe("youtubeModeration client helpers", () => {
             videoId: "vid-1",
             channelId: "UC-xyz",
             durationSeconds: 600,
+            displayName: "Troll",
           }),
         }),
       );

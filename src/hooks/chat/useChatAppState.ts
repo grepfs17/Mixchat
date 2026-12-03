@@ -288,6 +288,7 @@ export function useChatAppState({
     youtubeModModeActive,
     handleYtDelete,
     handleYtBan,
+    handleYtHideUser,
     handleYtTimeout,
   } = useYouTubeModeration({
     youtubeSession,
@@ -861,6 +862,7 @@ export function useChatAppState({
     handleYtOptimisticFailed,
     handleYtDelete,
     handleYtBan,
+    handleYtHideUser,
     handleYtTimeout,
     getYtMessageText,
     markYtMessageDeleted,

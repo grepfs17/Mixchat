@@ -5,18 +5,22 @@ interface YouTubeBanDialogProps {
   username: string;
   videoId?: string | null;
   onConfirm: (channelId: string, username: string) => void;
+  /** Runs the channel-wide "Hide user from channel" InnerTube action. */
+  onHideFromChannel?: (channelId: string, username: string) => void;
   onClose: () => void;
 }
 
 /**
  * YouTube bans through the Data API are scoped to the current live chat.
- * This confirmation makes that limitation explicit before the request runs.
+ * This confirmation makes that limitation explicit before the request runs,
+ * and offers the channel-wide hide action that InnerTube supports.
  */
 export default function YouTubeBanDialog({
   channelId,
   username,
   videoId,
   onConfirm,
+  onHideFromChannel,
   onClose,
 }: YouTubeBanDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -58,12 +62,20 @@ export default function YouTubeBanDialog({
         Ban {username}?
       </div>
       <p className="yt-ban-dialog-note">
-        YouTube's Data API can only ban this user from the current live
-        stream. It cannot hide the user from your channel. To hide them
-        across your channel, open the YouTube chat popout and choose Hide
-        user from their message menu.
+        {onHideFromChannel
+          ? "YouTube's Data API can only ban this user from the current live stream. Hide user from channel removes them from your channel and this chat, using your signed-in YouTube session."
+          : "YouTube's Data API can only ban this user from the current live stream. It cannot hide the user from your channel. To hide them across your channel, open the YouTube chat popout and choose Hide user on this channel."}
       </p>
-      {videoId && (
+      {onHideFromChannel && (
+        <button
+          type="button"
+          className="yt-ban-dialog-popout"
+          onClick={() => onHideFromChannel(channelId, username)}
+        >
+          Hide user from channel
+        </button>
+      )}
+      {!onHideFromChannel && videoId && (
         <button
           type="button"
           className="yt-ban-dialog-popout"

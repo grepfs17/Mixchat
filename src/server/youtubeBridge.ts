@@ -1,0 +1,199 @@
+import { Parser, YTNodes } from "youtubei.js";
+
+/**
+ * In-memory bridge between the YouTube popup webview and the chat UI.
+ *
+ * The webview is the signed-in browser. It posts the chat responses it already
+ * receives and polls for commands. Nothing here stores YouTube credentials.
+ */
+
+const IDLE_MS = 15_000;
+const MAX_SEEN = 2_000;
+
+export interface BridgeCommand {
+  id: string;
+  type: string;
+  [key: string]: unknown;
+}
+
+interface BridgeSession {
+  lastSeen: number;
+  href?: string;
+  title?: string;
+  seen: Set<string>;
+}
+
+const sessions = new Map<string, BridgeSession>();
+const queues = new Map<string, BridgeCommand[]>();
+const results = new Map<string, unknown>();
+const waiters = new Map<string, (result: unknown) => void>();
+let nextId = 1;
+
+export function bridgeToken(): string {
+  return process.env.MIXCHAT_BRIDGE_TOKEN || "mixchat-dev-bridge";
+}
+
+export function bridgeAuthorized(token: unknown): boolean {
+  return typeof token === "string" && token === bridgeToken();
+}
+
+export function registerBridge(
+  videoId: string,
+  info: { href?: string; title?: string } = {},
+): void {
+  const existing = sessions.get(videoId);
+  if (existing) {
+    existing.lastSeen = Date.now();
+    if (info.href) existing.href = info.href;
+    if (info.title) existing.title = info.title;
+    return;
+  }
+  sessions.set(videoId, {
+    lastSeen: Date.now(),
+    href: info.href,
+    title: info.title,
+    seen: new Set(),
+  });
+}
+
+export function isBridgeConnected(videoId: string): boolean {
+  const session = sessions.get(videoId);
+  return !!session && Date.now() - session.lastSeen < IDLE_MS;
+}
+
+/** Video ids with a bridge heartbeat inside the idle window. */
+export function connectedBridgeVideos(): string[] {
+  const now = Date.now();
+  return [...sessions.entries()]
+    .filter(([, session]) => now - session.lastSeen < IDLE_MS)
+    .map(([videoId]) => videoId);
+}
+
+/**
+ * Waits a moment for the bridge heartbeat. A dev restart or a poll gap would
+ * otherwise reject a valid action for no reason.
+ */
+export function waitForBridgeConnection(
+  videoId: string,
+  timeoutMs = 4000,
+): Promise<boolean> {
+  if (isBridgeConnected(videoId)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (isBridgeConnected(videoId)) {
+        clearInterval(timer);
+        resolve(true);
+      } else if (Date.now() - started >= timeoutMs) {
+        clearInterval(timer);
+        resolve(false);
+      }
+    }, 250);
+  });
+}
+
+export function enqueueBridgeCommand(
+  videoId: string,
+  type: string,
+  payload: Record<string, unknown> = {},
+): BridgeCommand {
+  const command: BridgeCommand = { id: `br-${nextId++}`, type, ...payload };
+  const queue = queues.get(videoId) || [];
+  queue.push(command);
+  queues.set(videoId, queue);
+  return command;
+}
+
+export function takeBridgeCommands(
+  videoId: string,
+): BridgeCommand[] {
+  const session = sessions.get(videoId);
+  if (session) session.lastSeen = Date.now();
+  const queue = queues.get(videoId) || [];
+  queues.set(videoId, []);
+  return queue;
+}
+
+export function recordBridgeResult(
+  commandId: string,
+  result: unknown,
+): void {
+  results.set(commandId, result);
+  const waiter = waiters.get(commandId);
+  if (waiter) waiter(result);
+  console.log(
+    "[YouTube Bridge] command result:",
+    commandId,
+    JSON.stringify(result).slice(0, 800),
+  );
+}
+
+/** Resolves with the bridge's result, or undefined when it does not answer. */
+export function waitForBridgeResult(
+  commandId: string,
+  timeoutMs = 8000,
+): Promise<unknown> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      waiters.delete(commandId);
+      resolve(undefined);
+    }, timeoutMs);
+    waiters.set(commandId, (result) => {
+      clearTimeout(timer);
+      waiters.delete(commandId);
+      resolve(result);
+    });
+  });
+}
+
+/**
+ * Parses one raw `get_live_chat` response and logs only messages not seen
+ * before. The webview sends the full response on every poll, so dedupe is
+ * required.
+ */
+export function logBridgeChat(videoId: string, raw: unknown): number {
+  const session = sessions.get(videoId);
+  if (!session) return 0;
+  let parsed: any;
+  try {
+    parsed = Parser.parseResponse(raw as any);
+  } catch (error) {
+    console.warn(
+      "[YouTube Bridge] could not parse chat response:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return 0;
+  }
+  const contents = parsed?.continuation_contents;
+  if (!contents) return 0;
+  if (contents.viewer_name) {
+    session.title = `${session.title || ""}`;
+  }
+  let added = 0;
+  for (const action of contents.actions || []) {
+    if (!action?.is?.(YTNodes.AddChatItemAction)) continue;
+    const item = action.as(YTNodes.AddChatItemAction)?.item;
+    if (!item) continue;
+    const id = item.id || `${item.type}:${item.timestamp}:${item.author?.name}`;
+    if (!id || session.seen.has(id)) continue;
+    session.seen.add(id);
+    if (session.seen.size > MAX_SEEN) {
+      const oldest = session.seen.values().next().value;
+      if (oldest) session.seen.delete(oldest);
+    }
+    const author =
+      item.author?.name?.toString?.() ||
+      item.auto_moderated_item?.author?.name?.toString?.() ||
+      "?";
+    const body =
+      item.message?.toString?.() ||
+      item.auto_moderated_item?.message?.toString?.() ||
+      item.header_text?.toString?.() ||
+      "";
+    console.log(
+      `[YouTube Bridge] ${item.type || "chat"} ${author}: ${String(body).slice(0, 160)}`,
+    );
+    added++;
+  }
+  return added;
+}

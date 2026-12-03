@@ -632,7 +632,14 @@ export async function getInnertube() {
  */
 export async function createAuthenticatedInnertube(
   tokens: YouTubeAuthTokens,
-  options: { throttleNamespace?: string } = {},
+  options: {
+    throttleNamespace?: string;
+    /**
+     * InnerTube client used for the authenticated requests. OAuth only works
+     * with the TV client now, so authenticated chat must not use WEB.
+     */
+    clientType?: string;
+  } = {},
 ): Promise<{ yt: Innertube; auth: YouTubeAuthTokens }> {
   const auth: YouTubeAuthTokens = { ...tokens };
 
@@ -647,6 +654,7 @@ export async function createAuthenticatedInnertube(
   }
 
   const innertubeOptions = await buildInnertubeOptions();
+  if (options.clientType) innertubeOptions.client_type = options.clientType;
   innertubeOptions.fetch = createInnertubeFetch({
     auth,
     throttleNamespace: options.throttleNamespace,

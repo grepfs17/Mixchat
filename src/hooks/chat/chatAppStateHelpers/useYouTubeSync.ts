@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import type { YTMessage } from "../../../components/chat/unified/types";
+import { pickDeletedByText } from "../../../lib/youtubeModeration";
 
 export interface UseYouTubeSyncOptions {
   /** Broadcast selected by `useYoutubeStreams`, shared with the embed. */
@@ -161,34 +162,19 @@ export function useYouTubeSync({
 
   const markYtMessageDeleted = useCallback(
     (id: string, deletedByText?: string) => {
-      // Persist the deleted state so it survives full `ytMessages`
-      // replacements from the periodic SSE `onMessages` callback.
-      const text = deletedByText ?? "Message deleted by a moderator";
-      // First-writer-wins: if a label is already stored (e.g. from the
-      // mod-delete flow which sets it before the API call), keep it.
-      // The SSE stream may arrive later with a less specific label.
+      // Keep a specific "deleted by @mod" label even if the SSE stream later
+      // reports the generic API-deletion text.
       const existing = deletedRef.current.get(id);
-      if (existing) {
-        setYtMessages((prev) => {
-          const msg = prev.find((m) => m.id === id);
-          if (!msg || (msg.isDeleted && msg.deletedByText)) return prev;
-          return prev.map((m) =>
-            m.id === id
-              ? { ...m, isDeleted: true, deletedByText: existing }
-              : m,
-          );
-        });
-        return;
-      }
+      const text = pickDeletedByText(deletedByText, existing);
       deletedRef.current.set(id, text);
       setYtMessages((prev) => {
         const exists = prev.some((m) => m.id === id);
         if (!exists) return prev;
-        return prev.map((m) =>
-          m.id === id
-            ? { ...m, isDeleted: true, deletedByText: text }
-            : m,
-        );
+        return prev.map((m) => {
+          if (m.id !== id) return m;
+          if (m.isDeleted && m.deletedByText === text) return m;
+          return { ...m, isDeleted: true, deletedByText: text };
+        });
       });
     },
     [],

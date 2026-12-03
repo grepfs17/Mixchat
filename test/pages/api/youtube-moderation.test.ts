@@ -17,12 +17,36 @@ vi.mock("../../../src/lib/rateLimit", () => ({
   checkRateLimit: vi.fn(() => true),
 }));
 
-const { mockedAutomodTarget } = vi.hoisted(() => ({
-  mockedAutomodTarget: vi.fn(),
-}));
+const { mockedAutomodTarget, mockedChatItemTarget, mockedBridge } =
+  vi.hoisted(() => ({
+    mockedAutomodTarget: vi.fn(),
+    mockedChatItemTarget: vi.fn(),
+    mockedBridge: {
+      isBridgeConnected: vi.fn(),
+      enqueueBridgeCommand: vi.fn(),
+      waitForBridgeResult: vi.fn(),
+      waitForBridgeConnection: vi.fn(),
+      connectedBridgeVideos: vi.fn(() => []),
+    },
+  }));
 
 vi.mock("../../../src/pages/api/youtube-stream-chat", () => ({
   getAutomodTarget: mockedAutomodTarget,
+  getChatItemTargetForAuthor: mockedChatItemTarget,
+  emitBridgeHiddenNote: vi.fn(),
+  markBridgeHide: vi.fn(),
+  clearBridgeHide: vi.fn(),
+  emitBridgeTimeoutNote: vi.fn(),
+  markBridgeTimeout: vi.fn(),
+  clearBridgeTimeout: vi.fn(),
+}));
+
+vi.mock("../../../src/server/youtubeBridge", () => ({
+  isBridgeConnected: mockedBridge.isBridgeConnected,
+  enqueueBridgeCommand: mockedBridge.enqueueBridgeCommand,
+  waitForBridgeResult: mockedBridge.waitForBridgeResult,
+  waitForBridgeConnection: mockedBridge.waitForBridgeConnection,
+  connectedBridgeVideos: mockedBridge.connectedBridgeVideos,
 }));
 
 import { googleFetch } from "../../../src/lib/google";
@@ -65,6 +89,10 @@ describe("POST /api/youtube-moderation", () => {
     mockedResolve.mockReset();
     mockedInvalidate.mockReset();
     mockedAutomodTarget.mockReset();
+    mockedChatItemTarget.mockReset();
+    mockedBridge.isBridgeConnected.mockReset();
+    mockedBridge.enqueueBridgeCommand.mockReset();
+    mockedBridge.waitForBridgeResult.mockReset();
     (process.env as any).NODE_ENV = "test";
   });
 
@@ -284,5 +312,63 @@ describe("POST /api/youtube-moderation", () => {
 
     expect(res.status).toBe(200);
     expect(call).toHaveBeenCalledWith(actions, { parse: true });
+  });
+
+  it("queues a channel-wide hide on the bridge when connected", async () => {
+    mockedBridge.isBridgeConnected.mockReturnValue(true);
+    mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-1" });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({ ok: true });
+
+    const res = await POST(
+      makeRequest({
+        action: "hideUser",
+        videoId: "v1",
+        channelId: "c1",
+        displayName: "BadUser",
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedBridge.enqueueBridgeCommand).toHaveBeenCalledWith(
+      "v1",
+      "hideUser",
+      { author: "BadUser" },
+    );
+  });
+
+  it("queues a timeout on the bridge when connected", async () => {
+    mockedBridge.isBridgeConnected.mockReturnValue(true);
+    mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-2" });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({ ok: true });
+
+    const res = await POST(
+      makeRequest({
+        action: "timeout",
+        videoId: "v1",
+        channelId: "c1",
+        durationSeconds: 300,
+        displayName: "BadUser",
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedBridge.enqueueBridgeCommand).toHaveBeenCalledWith(
+      "v1",
+      "timeoutUser",
+      { author: "BadUser", seconds: 300 },
+    );
+  });
+
+  it("rejects hideUser when the bridge is not connected", async () => {
+    mockedBridge.isBridgeConnected.mockReturnValue(false);
+    mockedBridge.waitForBridgeConnection.mockResolvedValue(false);
+
+    const res = await POST(
+      makeRequest({ action: "hideUser", videoId: "v1", channelId: "c1" }),
+    );
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toContain("bridge window is not connected");
   });
 });

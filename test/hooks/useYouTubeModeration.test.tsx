@@ -252,15 +252,15 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
     expect(onLocalDeleteWithLabel).toHaveBeenCalledTimes(3);
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m1",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m2",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m4",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
     // Innocent user's message should NOT be marked.
     expect(onLocalDeleteWithLabel).not.toHaveBeenCalledWith(
@@ -339,11 +339,11 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
     expect(onLocalDeleteWithLabel).toHaveBeenCalledTimes(2);
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m1",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m3",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
 
     expect(youtubeModeration.timeoutYouTubeUser).toHaveBeenCalledWith(
@@ -417,7 +417,7 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
     expect(onLocalDeleteWithLabel).toHaveBeenCalledTimes(1);
     expect(onLocalDeleteWithLabel).toHaveBeenCalledWith(
       "m2",
-      "Message deleted by a moderator",
+      "Message deleted by Me",
     );
   });
 });

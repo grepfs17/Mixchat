@@ -104,6 +104,27 @@ export function openTwitchHelp(): void {
   window.open("/desktop/twitch-help", "_blank", "noopener,noreferrer");
 }
 
+interface TauriInternals {
+  invoke?: (
+    command: string,
+    args?: Record<string, unknown>,
+  ) => Promise<unknown>;
+}
+
+/**
+ * Opens the shell's signed-in YouTube popup with the bridge script. The page
+ * stays in the app webview so it shares the user's YouTube session.
+ */
+export function openYouTubeBridge(videoId: string): void {
+  if (!isTauriShell()) return;
+  const internals = (
+    window as unknown as { __TAURI_INTERNALS__?: TauriInternals }
+  ).__TAURI_INTERNALS__;
+  if (internals?.invoke) {
+    void internals.invoke("open_youtube_bridge", { videoId });
+  }
+}
+
 /**
  * Closes the Twitch login child windows (guide and activation page) when the
  * device login succeeds or is cancelled. Uses the same window.open

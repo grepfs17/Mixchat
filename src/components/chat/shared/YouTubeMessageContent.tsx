@@ -125,6 +125,16 @@ const YT_EVENT_CONFIG: Record<
     color: "#f87171",
     bg: "rgba(248, 113, 113, 0.15)",
   },
+  hidden: {
+    label: "USER HIDDEN",
+    color: "#f97316",
+    bg: "rgba(249, 115, 22, 0.15)",
+  },
+  "mod-timeout": {
+    label: "USER TIMED OUT",
+    color: "#f59e0b",
+    bg: "rgba(245, 158, 11, 0.15)",
+  },
   raidHost: {
     label: "RAID HOST",
     color: "#4ade80",
@@ -260,7 +270,11 @@ function YouTubeModActions({
   if (!showModActions) return null;
   return (
     <MessageModActions
-      onDelete={() => onDeleteYouTubeMessage?.(msg.id)}
+      onDelete={
+        msg.isDeleted
+          ? undefined
+          : () => onDeleteYouTubeMessage?.(msg.id)
+      }
       onTimeout={(e) => {
         e?.preventDefault?.();
         e?.stopPropagation?.();
@@ -324,6 +338,8 @@ function YouTubeEventBody({
     msg.messageType === "automod" ||
     msg.messageType === "removed" ||
     msg.messageType === "mod-hidden" ||
+    msg.messageType === "hidden" ||
+    msg.messageType === "mod-timeout" ||
     msg.messageType === "raidHost"
   ) {
     return (
@@ -646,10 +662,9 @@ export function YouTubeMessageContent({
   const isUnmoderatable = isMod || isOwner || isCurrentUser;
   const isMobile = isMobileDevice();
   const showModActions = Boolean(
-    !msg.isDeleted &&
-      // Receiving an AutoMod hold proves this viewer is a moderator.
-      (msg.messageType === "automod" ||
-        (isYouTubeModerator && youtubeModModeActive && msg.authorChannelId)),
+    // Receiving an AutoMod hold proves this viewer is a moderator.
+    msg.messageType === "automod" ||
+      (isYouTubeModerator && youtubeModModeActive && msg.authorChannelId),
   );
 
   if (config) {
