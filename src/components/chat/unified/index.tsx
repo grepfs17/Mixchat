@@ -597,9 +597,10 @@ const UnifiedChat = ({
         <YouTubeTimeoutDialog
           channelId={ytTimeoutDialog.channelId}
           username={ytTimeoutDialog.username}
-          onConfirm={(channelId, seconds, username) =>
-            onTimeoutYouTubeUser?.(channelId, seconds, username)
-          }
+          onConfirm={(channelId, seconds, username) => {
+            onTimeoutYouTubeUser?.(channelId, seconds, username);
+            setYtTimeoutDialog(null);
+          }}
           onClose={() => setYtTimeoutDialog(null)}
         />
       )}
