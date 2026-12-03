@@ -220,6 +220,24 @@ function YouTubeChatMessageList({
     channelId: string;
     username: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (!ytTimeoutMenu) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.(".mod-context-menu")) return;
+      setYtTimeoutMenu(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setYtTimeoutMenu(null);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [ytTimeoutMenu]);
+
   return (
     <div
       ref={containerRef}
