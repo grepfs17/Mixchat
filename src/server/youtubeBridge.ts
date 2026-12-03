@@ -30,11 +30,22 @@ const waiters = new Map<string, (result: unknown) => void>();
 let nextId = 1;
 
 export function bridgeToken(): string {
-  return process.env.MIXCHAT_BRIDGE_TOKEN || "mixchat-dev-bridge";
+  if (process.env.MIXCHAT_BRIDGE_TOKEN) {
+    return process.env.MIXCHAT_BRIDGE_TOKEN;
+  }
+  // Packaged builds always receive a generated token. Refuse the public dev
+  // fallback in production so a sidecar started without the shell stays locked.
+  if (process.env.NODE_ENV === "production") return "";
+  return "mixchat-dev-bridge";
 }
 
 export function bridgeAuthorized(token: unknown): boolean {
-  return typeof token === "string" && token === bridgeToken();
+  const expected = bridgeToken();
+  return (
+    expected.length > 0 &&
+    typeof token === "string" &&
+    token === expected
+  );
 }
 
 export function registerBridge(
@@ -204,19 +215,10 @@ export function logBridgeChat(videoId: string, raw: unknown): number {
       const oldest = session.seen.values().next().value;
       if (oldest) session.seen.delete(oldest);
     }
-    const author =
-      item.author?.name?.toString?.() ||
-      item.auto_moderated_item?.author?.name?.toString?.() ||
-      "?";
-    const body =
-      item.message?.toString?.() ||
-      item.auto_moderated_item?.message?.toString?.() ||
-      item.header_text?.toString?.() ||
-      "";
-    console.log(
-      `[YouTube Bridge] ${item.type || "chat"} ${author}: ${String(body).slice(0, 160)}`,
-    );
     added++;
+  }
+  if (added > 0) {
+    console.log(`[YouTube Bridge] ${added} new chat message(s) for ${videoId}`);
   }
   return added;
 }

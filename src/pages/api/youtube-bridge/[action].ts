@@ -21,7 +21,7 @@ function cors(origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, x-mixchat-bridge-token",
     "Access-Control-Max-Age": "86400",
   };
 }
@@ -42,9 +42,10 @@ export const OPTIONS: APIRoute = async ({ request }) =>
 
 export const GET: APIRoute = async ({ params, url, request }) => {
   const origin = request.headers.get("origin");
+  const token = request.headers.get("x-mixchat-bridge-token");
   if (params.action === "commands") {
     const videoId = url.searchParams.get("videoId");
-    if (!bridgeAuthorized(url.searchParams.get("token")) || !videoId) {
+    if (!bridgeAuthorized(token) || !videoId) {
       return json({ error: "Unauthorized" }, 401, origin);
     }
     // The poll is also a heartbeat. Without this, a server restart or a
@@ -57,7 +58,7 @@ export const GET: APIRoute = async ({ params, url, request }) => {
     return json({ commands: takeBridgeCommands(videoId) }, 200, origin);
   }
   if (params.action === "status") {
-    if (!bridgeAuthorized(url.searchParams.get("token"))) {
+    if (!bridgeAuthorized(token)) {
       return json({ error: "Unauthorized" }, 401, origin);
     }
     const videoId = url.searchParams.get("videoId");
@@ -84,6 +85,9 @@ export const POST: APIRoute = async ({ params, request, url }) => {
     const requestOrigin = origin || url.origin;
     if (requestOrigin !== url.origin && requestOrigin !== `http://${url.host}`) {
       return json({ error: "Forbidden" }, 403, origin);
+    }
+    if (!bridgeAuthorized(request.headers.get("x-mixchat-bridge-token"))) {
+      return json({ error: "Unauthorized" }, 401, origin);
     }
     const videoId = body?.videoId;
     const author = body?.author;
