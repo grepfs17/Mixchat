@@ -15,3 +15,4 @@ astro/
 ecosystem.config.cjs
 
 data/
+.env.local
