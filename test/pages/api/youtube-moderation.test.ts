@@ -317,7 +317,10 @@ describe("POST /api/youtube-moderation", () => {
   it("queues a channel-wide hide on the bridge when connected", async () => {
     mockedBridge.isBridgeConnected.mockReturnValue(true);
     mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-1" });
-    mockedBridge.waitForBridgeResult.mockResolvedValue({ ok: true });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({
+      status: "result",
+      result: { ok: true },
+    });
 
     const res = await POST(
       makeRequest({
@@ -339,7 +342,10 @@ describe("POST /api/youtube-moderation", () => {
   it("queues a timeout on the bridge when connected", async () => {
     mockedBridge.isBridgeConnected.mockReturnValue(true);
     mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-2" });
-    mockedBridge.waitForBridgeResult.mockResolvedValue({ ok: true });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({
+      status: "result",
+      result: { ok: true },
+    });
 
     const res = await POST(
       makeRequest({
@@ -357,6 +363,53 @@ describe("POST /api/youtube-moderation", () => {
       "timeoutUser",
       { author: "BadUser", seconds: 300 },
     );
+  });
+
+  it("returns a retryable timeout when a bridge hide was never delivered", async () => {
+    mockedBridge.isBridgeConnected.mockReturnValue(true);
+    mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-3" });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({
+      status: "timeout",
+      delivered: false,
+    });
+
+    const res = await POST(
+      makeRequest({
+        action: "hideUser",
+        videoId: "v1",
+        channelId: "c1",
+        displayName: "BadUser",
+      }),
+    );
+
+    expect(res.status).toBe(504);
+    const body = await res.json();
+    expect(body.error).toContain("did not answer");
+    expect(body.indeterminate).toBeUndefined();
+  });
+
+  it("reports an indeterminate outcome when a delivered bridge timeout is not confirmed", async () => {
+    mockedBridge.isBridgeConnected.mockReturnValue(true);
+    mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-4" });
+    mockedBridge.waitForBridgeResult.mockResolvedValue({
+      status: "timeout",
+      delivered: true,
+    });
+
+    const res = await POST(
+      makeRequest({
+        action: "timeout",
+        videoId: "v1",
+        channelId: "c1",
+        durationSeconds: 300,
+        displayName: "BadUser",
+      }),
+    );
+
+    expect(res.status).toBe(504);
+    const body = await res.json();
+    expect(body.error).toContain("may already have been applied");
+    expect(body.indeterminate).toBe(true);
   });
 
   it("rejects hideUser when the bridge is not connected", async () => {

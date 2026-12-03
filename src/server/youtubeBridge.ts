@@ -128,20 +128,43 @@ export function recordBridgeResult(
   );
 }
 
-/** Resolves with the bridge's result, or undefined when it does not answer. */
+/**
+ * Drops a timed-out command that the bridge has not polled yet, so it cannot
+ * be delivered later. Command ids are globally unique. Returns true when a
+ * poll already took the command, which leaves the outcome unknown.
+ */
+function expireQueuedCommand(commandId: string): boolean {
+  for (const [videoId, queue] of queues) {
+    const index = queue.findIndex((command) => command.id === commandId);
+    if (index === -1) continue;
+    queue.splice(index, 1);
+    if (queue.length === 0) queues.delete(videoId);
+    return false;
+  }
+  return true;
+}
+
+export type BridgeResultOutcome =
+  | { status: "result"; result: unknown }
+  | { status: "timeout"; delivered: boolean };
+
+/** Resolves with the bridge's result, or a timeout with delivery state. */
 export function waitForBridgeResult(
   commandId: string,
   timeoutMs = 8000,
-): Promise<unknown> {
+): Promise<BridgeResultOutcome> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       waiters.delete(commandId);
-      resolve(undefined);
+      resolve({
+        status: "timeout",
+        delivered: expireQueuedCommand(commandId),
+      });
     }, timeoutMs);
     waiters.set(commandId, (result) => {
       clearTimeout(timer);
       waiters.delete(commandId);
-      resolve(result);
+      resolve({ status: "result", result });
     });
   });
 }

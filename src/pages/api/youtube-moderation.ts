@@ -59,6 +59,30 @@ function jsonResponse(
   });
 }
 
+/**
+ * A bridge command that timed out after a poll was delivered, so it may still
+ * run. Do not tell the caller to retry blindly in that case.
+ */
+function bridgeTimeoutResponse(delivered: boolean) {
+  if (delivered) {
+    return jsonResponse(
+      {
+        error:
+          "The YouTube bridge received the action but did not report a result. Check the chat before retrying. The action may already have been applied.",
+        indeterminate: true,
+      },
+      504,
+    );
+  }
+  return jsonResponse(
+    {
+      error:
+        "The YouTube bridge did not answer. Keep the YouTube window open and try again.",
+    },
+    504,
+  );
+}
+
 function mapGoogleError(err: unknown): {
   status: number;
   message: string;
@@ -250,7 +274,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       console.log(
         `[youtube-moderation] queued hideUser for ${author} on ${videoId} (${command.id})`,
       );
-      const result = (await waitForBridgeResult(command.id)) as
+      const outcome = await waitForBridgeResult(command.id);
+      if (outcome.status === "timeout") {
+        if (!outcome.delivered) clearBridgeHide(sessionKey, channelId);
+        return bridgeTimeoutResponse(outcome.delivered);
+      }
+      const result = outcome.result as
         | {
             ok?: boolean;
             error?: string;
@@ -259,14 +288,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           }
         | undefined;
       if (!result) {
-        clearBridgeHide(sessionKey, channelId);
-        return jsonResponse(
-          {
-            error:
-              "The YouTube bridge did not answer. Keep the YouTube window open and try again.",
-          },
-          504,
-        );
+        return bridgeTimeoutResponse(true);
       }
       if (result.ok === false) {
         clearBridgeHide(sessionKey, channelId);
@@ -326,18 +348,16 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         author,
         seconds: durationSeconds as number,
       });
-      const result = (await waitForBridgeResult(command.id)) as
+      const outcome = await waitForBridgeResult(command.id);
+      if (outcome.status === "timeout") {
+        if (!outcome.delivered) clearBridgeTimeout(sessionKey, channelId!);
+        return bridgeTimeoutResponse(outcome.delivered);
+      }
+      const result = outcome.result as
         | { ok?: boolean; error?: string; menu?: unknown }
         | undefined;
       if (!result) {
-        clearBridgeTimeout(sessionKey, channelId!);
-        return jsonResponse(
-          {
-            error:
-              "The YouTube bridge did not answer. Keep the YouTube window open and try again.",
-          },
-          504,
-        );
+        return bridgeTimeoutResponse(true);
       }
       if (result.ok === false) {
         clearBridgeTimeout(sessionKey, channelId!);
