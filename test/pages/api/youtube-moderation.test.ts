@@ -22,6 +22,7 @@ const { mockedAutomodTarget, mockedChatItemTarget, mockedBridge } =
     mockedAutomodTarget: vi.fn(),
     mockedChatItemTarget: vi.fn(),
     mockedBridge: {
+      bridgeAuthorized: vi.fn(),
       isBridgeConnected: vi.fn(),
       enqueueBridgeCommand: vi.fn(),
       waitForBridgeResult: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock("../../../src/pages/api/youtube-stream-chat", () => ({
 }));
 
 vi.mock("../../../src/server/youtubeBridge", () => ({
+  bridgeAuthorized: mockedBridge.bridgeAuthorized,
   isBridgeConnected: mockedBridge.isBridgeConnected,
   enqueueBridgeCommand: mockedBridge.enqueueBridgeCommand,
   waitForBridgeResult: mockedBridge.waitForBridgeResult,
@@ -90,6 +92,8 @@ describe("POST /api/youtube-moderation", () => {
     mockedInvalidate.mockReset();
     mockedAutomodTarget.mockReset();
     mockedChatItemTarget.mockReset();
+    mockedBridge.bridgeAuthorized.mockReset();
+    mockedBridge.bridgeAuthorized.mockReturnValue(true);
     mockedBridge.isBridgeConnected.mockReset();
     mockedBridge.enqueueBridgeCommand.mockReset();
     mockedBridge.waitForBridgeResult.mockReset();
@@ -410,6 +414,42 @@ describe("POST /api/youtube-moderation", () => {
     const body = await res.json();
     expect(body.error).toContain("may already have been applied");
     expect(body.indeterminate).toBe(true);
+  });
+
+  it("sends a non-owner timeout through the Data API instead of the bridge", async () => {
+    mockedBridge.bridgeAuthorized.mockReturnValue(false);
+    mockedBridge.isBridgeConnected.mockReturnValue(true);
+    mockedResolve.mockResolvedValueOnce("lc-1");
+    mockedFetch.mockResolvedValueOnce({});
+
+    const res = await POST(
+      makeRequest({
+        action: "timeout",
+        videoId: "v1",
+        channelId: "UC1",
+        durationSeconds: 600,
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedBridge.enqueueBridgeCommand).not.toHaveBeenCalled();
+    expect(mockedFetch).toHaveBeenCalled();
+  });
+
+  it("rejects hideUser when the caller is not the bridge owner", async () => {
+    mockedBridge.bridgeAuthorized.mockReturnValue(false);
+
+    const res = await POST(
+      makeRequest({
+        action: "hideUser",
+        videoId: "v1",
+        channelId: "c1",
+        displayName: "BadUser",
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    expect(mockedBridge.enqueueBridgeCommand).not.toHaveBeenCalled();
   });
 
   it("rejects hideUser when the bridge is not connected", async () => {

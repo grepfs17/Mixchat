@@ -17,6 +17,7 @@ import {
   markBridgeTimeout,
 } from "./youtube-stream-chat";
 import {
+  bridgeAuthorized,
   connectedBridgeVideos,
   enqueueBridgeCommand,
   isBridgeConnected,
@@ -157,6 +158,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       displayName,
       decision,
     } = body;
+    const auth = getYouTubeAuthIdentity(cookies);
 
     if (
       !action ||
@@ -186,7 +188,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
 
       // Resolve the same viewer-scoped session that received the hold.
-      const auth = getYouTubeAuthIdentity(cookies);
       const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
       const target = getAutomodTarget(sessionKey, messageId);
       if (!target) {
@@ -254,6 +255,21 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           400,
         );
       }
+      // The bridge executes as the signed-in YouTube window, which can hold
+      // more permissions than the caller. Only the verified bridge owner may
+      // use it, other callers have no Data API equivalent for this action.
+      if (
+        !auth.authenticated ||
+        !bridgeAuthorized(request.headers.get("x-mixchat-bridge-token"))
+      ) {
+        return jsonResponse(
+          {
+            error:
+              "Hiding a user from the channel requires the YouTube bridge owner.",
+          },
+          403,
+        );
+      }
       if (!isBridgeConnected(videoId)) {
         const connected = await waitForBridgeConnection(videoId);
         if (!connected) {
@@ -267,7 +283,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         }
       }
       const author = displayName || channelId;
-      const auth = getYouTubeAuthIdentity(cookies);
       const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
       markBridgeHide(sessionKey, channelId);
       const command = enqueueBridgeCommand(videoId, "hideUser", { author });
@@ -339,9 +354,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
     }
 
-    if (action === "timeout" && isBridgeConnected(videoId)) {
+    if (
+      action === "timeout" &&
+      auth.authenticated &&
+      bridgeAuthorized(request.headers.get("x-mixchat-bridge-token")) &&
+      isBridgeConnected(videoId)
+    ) {
       const author = displayName || channelId!;
-      const auth = getYouTubeAuthIdentity(cookies);
       const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
       markBridgeTimeout(sessionKey, channelId!);
       const command = enqueueBridgeCommand(videoId, "timeoutUser", {
