@@ -932,8 +932,8 @@ const enrichChannelsWithStatus = async (
               ch.profileImageUrl = userProfiles.get(ch.id);
             });
           })
-          // Enrichment is cosmetic. Never let it hide a channel list that
-          // already arrived.
+          // Profile images are cosmetic. Never let them hide a channel list
+          // that already arrived.
           .catch((error) => {
             console.warn("Failed to load channel profiles:", error);
           });
@@ -946,17 +946,18 @@ const enrichChannelsWithStatus = async (
               "Client-ID": clientId,
             },
           },
-        )
-          .then(async (res) => {
-            if (!res.ok) return;
-            const streamsData = await res.json();
-            (streamsData.data || []).forEach((s: any) => {
-              streamDataMap.set(s.user_id, s);
-            });
-          })
-          .catch((error) => {
-            console.warn("Failed to load channel live status:", error);
+        ).then(async (res) => {
+          // Live status is not cosmetic. Reject instead of returning an empty
+          // map, which would mark every channel offline and drop them from the
+          // live lists.
+          if (!res.ok) {
+            throw new Error(`Twitch API error: ${res.status}`);
+          }
+          const streamsData = await res.json();
+          (streamsData.data || []).forEach((s: any) => {
+            streamDataMap.set(s.user_id, s);
           });
+        });
 
         return Promise.all([profilePromise, streamPromise]);
       },
