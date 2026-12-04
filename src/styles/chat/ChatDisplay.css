@@ -1848,6 +1848,9 @@ button.deleted-clickable {
     align-items: center;
     gap: 4px;
     line-height: 1.4;
+    /* Buttons shrink to fit their content, which pushes the quote ellipsis
+       outside the chat column where overflow-x: hidden clips it. */
+    max-width: 100%;
 }
 
 .reply-author {
@@ -1860,6 +1863,8 @@ button.deleted-clickable {
     min-width: 0;
     flex: 1 1 auto;
     overflow: hidden;
+    /* Keep "response to @author:" on one line, the quote shrinks first. */
+    white-space: nowrap;
     /* Room for the italic glyph overhang so the clip edge does not shear it */
     padding-right: 0.2em;
     margin-right: -0.2em;
