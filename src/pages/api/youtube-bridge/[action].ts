@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import {
   bridgeAuthorized,
+  bridgeViewer,
   enqueueBridgeCommand,
   isBridgeConnected,
   logBridgeChat,
@@ -8,6 +9,7 @@ import {
   registerBridge,
   takeBridgeCommands,
 } from "../../../server/youtubeBridge";
+import { ingestBridgeChat } from "../youtube-stream-chat";
 
 const BRIDGE_ORIGINS = new Set([
   "https://www.youtube.com",
@@ -123,7 +125,17 @@ export const POST: APIRoute = async ({ params, request, url }) => {
   if (params.action === "messages") {
     registerBridge(videoId, { href: body?.href });
     const added = logBridgeChat(videoId, body?.response);
-    return json({ ok: true, added }, 200, origin);
+    const displayed = ingestBridgeChat(
+      videoId,
+      body?.response,
+      bridgeViewer(videoId),
+    );
+    if (displayed > 0) {
+      console.log(
+        `[YouTube Bridge] applied ${displayed} AutoMod update(s) for ${videoId}`,
+      );
+    }
+    return json({ ok: true, added, displayed }, 200, origin);
   }
 
   if (params.action === "result") {

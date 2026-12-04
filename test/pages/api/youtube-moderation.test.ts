@@ -318,6 +318,32 @@ describe("POST /api/youtube-moderation", () => {
     expect(call).toHaveBeenCalledWith(actions, { parse: true });
   });
 
+  it("matches the bridge popout's Show/Hide AutoMod buttons", async () => {
+    const actions = { execute: vi.fn() };
+    const call = vi.fn().mockResolvedValue(undefined);
+    mockedAutomodTarget.mockReturnValueOnce({
+      item: {
+        moderation_buttons: [
+          { text: "Show", endpoint: { call: vi.fn() } },
+          { text: "Hide", endpoint: { call } },
+        ],
+      },
+      yt: { actions },
+    });
+
+    const res = await POST(
+      makeRequest({
+        action: "automod",
+        videoId: "v1",
+        messageId: "held-1",
+        decision: "deny",
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(call).toHaveBeenCalledWith(actions, { parse: true });
+  });
+
   it("queues a channel-wide hide on the bridge when connected", async () => {
     mockedBridge.isBridgeConnected.mockReturnValue(true);
     mockedBridge.enqueueBridgeCommand.mockReturnValue({ id: "br-1" });

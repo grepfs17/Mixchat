@@ -205,14 +205,19 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       const buttons: any[] = Array.isArray(automodItem.moderation_buttons)
         ? automodItem.moderation_buttons
         : [];
-      const targetText = decision === "approve" ? "Approve" : "Deny";
-      const button = buttons.find(
-        (b: any) =>
-          (typeof b.text === "string" &&
-            b.text.toLowerCase().includes(targetText.toLowerCase())) ||
-          (typeof b.label === "string" &&
-            b.label.toLowerCase().includes(targetText.toLowerCase())),
-      );
+      // YouTube labels the same actions "Approve"/"Deny" in some surfaces and
+      // "Show"/"Hide" in the live chat popout.
+      const labels =
+        decision === "approve" ? ["approve", "show"] : ["deny", "hide"];
+      const button = buttons.find((b: any) => {
+        const text = [
+          typeof b.text === "string" ? b.text : "",
+          typeof b.label === "string" ? b.label : "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        return labels.some((label) => text.includes(label));
+      });
       if (!button || !button.endpoint) {
         return jsonResponse(
           { error: "Could not find moderation button on this message" },

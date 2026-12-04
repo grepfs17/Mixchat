@@ -402,9 +402,7 @@ function YouTubeAutomodButtons({
             className="action-button mod-action"
             onClick={async () => {
               if (!youtubeVideoId || !b.text) return;
-              const decision = b.text.toLowerCase().includes("deny")
-                ? "deny"
-                : "approve";
+              const decision = /deny|hide/i.test(b.text) ? "deny" : "approve";
               try {
                 if (decision === "approve") {
                   await approveYouTubeMessage(youtubeVideoId, msg.id);

@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { YT, YTNodes } from "youtubei.js";
+import { Parser, YT, YTNodes } from "youtubei.js";
 import {
   createAuthenticatedInnertube,
   getInnertube,
@@ -295,6 +295,11 @@ interface ChatSession {
   authKey: string;
   /** Whether this session uses the viewer's own OAuth credentials. */
   authenticated: boolean;
+  /**
+   * Signed-in YouTube display name. The desktop bridge matches its own viewer
+   * against this so AutoMod holds never leak to another account.
+   */
+  viewerName?: string;
   /** InnerTube client owned by this session (shared singleton for guests). */
   yt: any;
   chat: any;
@@ -336,6 +341,36 @@ interface ChatSession {
 }
 
 const activeLiveChats = new Map<string, ChatSession>();
+
+/** Avoid repeating a viewer-mismatch warning on every bridge poll. */
+const bridgeViewerWarnings = new Set<string>();
+
+/**
+ * Cross-session dedupe for moderator-removal notes. The per-session set dies
+ * with the chat session, so a reconnect would otherwise replay the same
+ * removal and add another system note to the client. Keyed by the stable
+ * session key so other viewers still receive their own note.
+ */
+const REMOVAL_NOTE_TTL_MS = 10 * 60_000;
+const recentRemovalNotes = new Map<string, number>();
+
+export function shouldEmitRemovalNote(
+  sessionKey: string,
+  actionKind: string,
+  channelId: string,
+  now = Date.now(),
+): boolean {
+  const key = `${sessionKey}:${actionKind}:${channelId}`;
+  const expires = recentRemovalNotes.get(key);
+  if (expires !== undefined && expires > now) return false;
+  recentRemovalNotes.set(key, now + REMOVAL_NOTE_TTL_MS);
+  if (recentRemovalNotes.size > 1000) {
+    for (const [entry, until] of recentRemovalNotes) {
+      if (until <= now) recentRemovalNotes.delete(entry);
+    }
+  }
+  return true;
+}
 
 function shutdownActiveSessions() {
   for (const [key, session] of activeLiveChats) {
@@ -390,6 +425,200 @@ function broadcast(
   for (const id of deadClients) {
     session.clients.delete(id);
   }
+}
+
+function normalizeBridgeViewer(name: unknown): string {
+  return String(name ?? "").trim().replace(/^@/, "").toLowerCase();
+}
+
+/**
+ * Whether an active chat session belongs to the viewer the bridge is signed
+ * in as. AutoMod holds are moderator-only, so a session must be authenticated
+ * and match the bridge viewer exactly (after normalization).
+ */
+export function bridgeSessionMatches(
+  session: {
+    key: string;
+    authenticated: boolean;
+    viewerName?: string;
+  },
+  videoId: string,
+  viewerName: string,
+): boolean {
+  const viewer = normalizeBridgeViewer(viewerName);
+  return (
+    viewer.length > 0 &&
+    session.key.startsWith(`${videoId}:`) &&
+    session.authenticated &&
+    normalizeBridgeViewer(session.viewerName) === viewer
+  );
+}
+
+function addBridgeAutoMod(session: ChatSession, item: any): boolean {
+  const id = item?.id;
+  if (typeof id !== "string" || session.seenIds.has(id)) return false;
+  // The TV client used by the server often misses AutoMod holds. The desktop
+  // bridge forwards them from the signed-in YouTube page.
+  const msg = parseAutoModMessage(item, session.automodItems);
+  if (!msg || session.deletedIds.has(id)) return false;
+  session.seenIds.add(id);
+  session.messages.push(msg);
+  if (session.messages.length > MAX_SESSION_MESSAGES) {
+    const removed = session.messages.shift()!;
+    session.seenIds.delete(removed.id);
+    session.automodItems.delete(removed.id);
+  }
+  broadcast(session, "message", msg, msg.id);
+  return true;
+}
+
+function replaceBridgeAutoMod(
+  session: ChatSession,
+  targetId: string | undefined,
+  item: any,
+): boolean {
+  const msg = parseAutoModMessage(item, session.automodItems);
+  if (!msg || session.deletedIds.has(msg.id)) return false;
+  if (targetId && targetId !== msg.id) {
+    const oldIdx = session.messages.findIndex((m) => m.id === targetId);
+    if (oldIdx !== -1) {
+      session.messages.splice(oldIdx, 1);
+      session.seenIds.delete(targetId);
+      session.automodItems.delete(targetId);
+    }
+  }
+  const idx = session.messages.findIndex((m) => m.id === msg.id);
+  if (idx !== -1) {
+    session.messages[idx] = msg;
+  } else {
+    session.seenIds.add(msg.id);
+    session.messages.push(msg);
+    if (session.messages.length > MAX_SESSION_MESSAGES) {
+      const removed = session.messages.shift()!;
+      session.seenIds.delete(removed.id);
+      session.automodItems.delete(removed.id);
+    }
+  }
+  broadcast(session, "update", { message: msg, previousId: targetId }, msg.id);
+  return true;
+}
+
+function removeBridgeAutoMod(
+  session: ChatSession,
+  messageId: string,
+  reason = "Message removed",
+): boolean {
+  const idx = session.messages.findIndex(
+    (m) => m.id === messageId && m.messageType === "automod",
+  );
+  if (idx === -1) return false;
+  session.messages.splice(idx, 1);
+  session.seenIds.delete(messageId);
+  session.automodItems.delete(messageId);
+  session.deletedIds.set(messageId, reason);
+  broadcast(session, "delete", { messageId });
+  return true;
+}
+
+export function applyBridgeActions(session: ChatSession, actions: any[]): number {
+  let changed = 0;
+  for (const action of actions) {
+    try {
+      if (action?.is?.(YTNodes.AddChatItemAction)) {
+        const item = action.as(YTNodes.AddChatItemAction)?.item;
+        if (
+          item?.is?.(YTNodes.LiveChatAutoModMessage) &&
+          addBridgeAutoMod(session, item)
+        ) {
+          changed++;
+        }
+        continue;
+      }
+      if (action?.is?.(YTNodes.ReplaceChatItemAction)) {
+        const targetId = action.target_item_id;
+        const replacement = action.replacement_item;
+        if (replacement?.is?.(YTNodes.LiveChatAutoModMessage)) {
+          if (replaceBridgeAutoMod(session, targetId, replacement)) changed++;
+        } else if (targetId && removeBridgeAutoMod(session, targetId)) {
+          changed++;
+        }
+        continue;
+      }
+      if (
+        action?.is?.(YTNodes.RemoveChatItemAction) ||
+        action?.is?.(YTNodes.MarkChatItemAsDeletedAction)
+      ) {
+        const targetId = action.target_item_id;
+        if (targetId && removeBridgeAutoMod(session, targetId)) changed++;
+        continue;
+      }
+      if (action?.is?.(YTNodes.MarkChatItemsByAuthorAsDeletedAction)) {
+        const channelId = action.external_channel_id;
+        if (!channelId) continue;
+        for (const message of [...session.messages]) {
+          if (
+            message.messageType === "automod" &&
+            message.authorChannelId === channelId &&
+            removeBridgeAutoMod(session, message.id)
+          ) {
+            changed++;
+          }
+        }
+      }
+    } catch {
+      // A malformed bridge payload must not take down the chat stream.
+    }
+  }
+  return changed;
+}
+
+/**
+ * Applies AutoMod rows the desktop bridge forwarded from the signed-in
+ * YouTube page. Only the matching viewer's authenticated session receives
+ * them.
+ */
+export function ingestBridgeChat(
+  videoId: string,
+  raw: unknown,
+  fallbackViewerName?: unknown,
+): number {
+  if (IS_TWITCH_ONLY) return 0;
+  let contents: any;
+  try {
+    contents = Parser.parseResponse(raw as any)?.continuation_contents;
+  } catch {
+    return 0;
+  }
+  const bridgeViewer = normalizeBridgeViewer(
+    contents?.viewer_name || fallbackViewerName,
+  );
+  const actions = contents?.actions;
+  if (!bridgeViewer || !Array.isArray(actions) || actions.length === 0) {
+    return 0;
+  }
+  let changed = 0;
+  let matched = false;
+  for (const session of activeLiveChats.values()) {
+    if (!bridgeSessionMatches(session, videoId, bridgeViewer)) continue;
+    matched = true;
+    changed += applyBridgeActions(session, actions);
+  }
+  if (!matched) {
+    const hasAutoMod = actions.some((action) => {
+      if (!action?.is?.(YTNodes.AddChatItemAction)) return false;
+      return action
+        .as(YTNodes.AddChatItemAction)
+        ?.item?.is?.(YTNodes.LiveChatAutoModMessage);
+    });
+    const warningKey = `${videoId}:${bridgeViewer}`;
+    if (hasAutoMod && !bridgeViewerWarnings.has(warningKey)) {
+      bridgeViewerWarnings.add(warningKey);
+      console.warn(
+        `[YouTube Bridge] AutoMod hold seen for ${bridgeViewer}, but no authenticated ${videoId} chat session matches. Sign in to Mixchat with the same YouTube account.`,
+      );
+    }
+  }
+  return changed;
 }
 // Parsers
 function ARGBtoHex(argb: number): string {
@@ -1350,6 +1579,7 @@ async function ensureChatSession(
       return;
     }
     const dedupeKey = `${actionKind}:${channelId}`;
+    if (!shouldEmitRemovalNote(sessionKey, actionKind, channelId)) return;
     if (!shouldEmitSystemNote(recentRemovals, dedupeKey)) return;
 
     const systemMsg = createSystemRemovalMessage(
@@ -1435,6 +1665,8 @@ async function ensureChatSession(
           "live_chat/get_live_chat",
           { continuation: info.livechat.continuation, parse: true },
         );
+        const viewerName = probe.continuation_contents?.viewer_name;
+        if (viewerName) sessionRef.viewerName = String(viewerName);
         console.log(
           "[YouTube Chat] TV auth probe, viewer:",
           JSON.stringify(probe.continuation_contents?.viewer_name),
@@ -1503,6 +1735,9 @@ async function ensureChatSession(
     sessionRef.ready = ready;
 
   chat.on("start", (initialData: any) => {
+    if (initialData?.viewer_name) {
+      sessionRef.viewerName = String(initialData.viewer_name);
+    }
     console.log(
       `[YouTube Chat] Live chat started for video ${videoId}, viewer: ${initialData?.viewer_name || "Guest"}`,
     );

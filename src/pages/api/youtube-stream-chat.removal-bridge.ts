@@ -11,5 +11,6 @@ export {
   createSystemRemovalMessage,
   parseBannerRedirect,
   parseHostHandoffBanner,
+  shouldEmitRemovalNote,
   shouldEmitSystemNote,
 } from "./youtube-stream-chat";

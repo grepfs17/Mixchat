@@ -20,6 +20,8 @@ interface BridgeSession {
   lastSeen: number;
   href?: string;
   title?: string;
+  /** Signed-in YouTube display name, from a chat response or the page. */
+  viewerName?: string;
   seen: Set<string>;
 }
 
@@ -50,21 +52,28 @@ export function bridgeAuthorized(token: unknown): boolean {
 
 export function registerBridge(
   videoId: string,
-  info: { href?: string; title?: string } = {},
+  info: { href?: string; title?: string; viewerName?: string } = {},
 ): void {
   const existing = sessions.get(videoId);
   if (existing) {
     existing.lastSeen = Date.now();
     if (info.href) existing.href = info.href;
     if (info.title) existing.title = info.title;
+    if (info.viewerName) existing.viewerName = info.viewerName;
     return;
   }
   sessions.set(videoId, {
     lastSeen: Date.now(),
     href: info.href,
     title: info.title,
+    viewerName: info.viewerName,
     seen: new Set(),
   });
+}
+
+/** Viewer name the bridge page reported for this video, if any. */
+export function bridgeViewer(videoId: string): string | undefined {
+  return sessions.get(videoId)?.viewerName;
 }
 
 export function isBridgeConnected(videoId: string): boolean {
@@ -201,7 +210,7 @@ export function logBridgeChat(videoId: string, raw: unknown): number {
   const contents = parsed?.continuation_contents;
   if (!contents) return 0;
   if (contents.viewer_name) {
-    session.title = `${session.title || ""}`;
+    session.viewerName = String(contents.viewer_name);
   }
   let added = 0;
   for (const action of contents.actions || []) {

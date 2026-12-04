@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  shouldEmitRemovalNote,
   shouldEmitSystemNote,
   createSystemRemovalMessage,
 } from "../../../src/pages/api/youtube-stream-chat.removal-bridge";
@@ -88,6 +89,32 @@ describe("shouldEmitSystemNote", () => {
       const sessionB = new Set<string>();
       expect(shouldEmitSystemNote(sessionB, "removed:UC1")).toBe(true);
     });
+  });
+});
+
+describe("shouldEmitRemovalNote", () => {
+  it("emits once per session, action kind, and author across reconnects", () => {
+    expect(shouldEmitRemovalNote("v-removal-1", "deleted", "UC1")).toBe(true);
+    // A fresh session with the same stable key still hits the gate.
+    expect(shouldEmitRemovalNote("v-removal-1", "deleted", "UC1")).toBe(false);
+  });
+
+  it("keeps sessions, action kinds, and authors independent", () => {
+    expect(shouldEmitRemovalNote("v-removal-2", "deleted", "UC1")).toBe(true);
+    expect(shouldEmitRemovalNote("v-removal-3", "deleted", "UC1")).toBe(true);
+    expect(shouldEmitRemovalNote("v-removal-2", "removed", "UC1")).toBe(true);
+    expect(shouldEmitRemovalNote("v-removal-2", "deleted", "UC2")).toBe(true);
+  });
+
+  it("allows the same event again after the TTL", () => {
+    vi.useFakeTimers();
+    try {
+      expect(shouldEmitRemovalNote("v-removal-4", "deleted", "UC1")).toBe(true);
+      vi.advanceTimersByTime(10 * 60_000 + 1);
+      expect(shouldEmitRemovalNote("v-removal-4", "deleted", "UC1")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
