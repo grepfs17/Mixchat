@@ -19,6 +19,31 @@ const BATCH_SIZE = 100;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Helix calls sit on the first-load path, so they need a deadline. Without one
+ * a stalled request holds the initial loading screen until the socket dies.
+ */
+const TWITCH_FETCH_TIMEOUT_MS = 5000;
+
+const fetchTwitch = async (
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = TWITCH_FETCH_TIMEOUT_MS,
+): Promise<Response> => {
+  const controller = new AbortController();
+  // Stays armed past the response headers so a stalled body read aborts too.
+  // Firing after a completed read is a no-op.
+  setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Twitch API request timed out after ${timeoutMs}ms`);
+    }
+    throw error;
+  }
+};
+
+/**
  * Create an EventSub subscription with automatic retry on 429.
  */
 export async function subscribeEventSub(
@@ -885,7 +910,7 @@ const enrichChannelsWithStatus = async (
           (idx + 1) * BATCH_SIZE,
         );
 
-        const profilePromise = fetch(
+        const profilePromise = fetchTwitch(
           `${TWITCH_API_BASE}/users?${batch.map((ch: any) => `id=${ch.id}`).join("&")}`,
           {
             headers: {
@@ -893,8 +918,9 @@ const enrichChannelsWithStatus = async (
               "Client-ID": clientId,
             },
           },
-        ).then(async (res) => {
-          if (res.ok) {
+        )
+          .then(async (res) => {
+            if (!res.ok) return;
             const usersData = await res.json();
             const userProfiles = new Map(
               (usersData.data || []).map((user: any) => [
@@ -905,10 +931,14 @@ const enrichChannelsWithStatus = async (
             batch.forEach((ch: any) => {
               ch.profileImageUrl = userProfiles.get(ch.id);
             });
-          }
-        });
+          })
+          // Enrichment is cosmetic. Never let it hide a channel list that
+          // already arrived.
+          .catch((error) => {
+            console.warn("Failed to load channel profiles:", error);
+          });
 
-        const streamPromise = fetch(
+        const streamPromise = fetchTwitch(
           `${TWITCH_API_BASE}/streams?${batch.map((ch: any) => `user_id=${ch.id}`).join("&")}&first=100`,
           {
             headers: {
@@ -916,14 +946,17 @@ const enrichChannelsWithStatus = async (
               "Client-ID": clientId,
             },
           },
-        ).then(async (res) => {
-          if (res.ok) {
+        )
+          .then(async (res) => {
+            if (!res.ok) return;
             const streamsData = await res.json();
             (streamsData.data || []).forEach((s: any) => {
               streamDataMap.set(s.user_id, s);
             });
-          }
-        });
+          })
+          .catch((error) => {
+            console.warn("Failed to load channel live status:", error);
+          });
 
         return Promise.all([profilePromise, streamPromise]);
       },
@@ -976,7 +1009,7 @@ export const getAllFollowedChannels = async (
         url.searchParams.set("after", cursor);
       }
 
-      const response = await fetch(url.toString(), {
+      const response = await fetchTwitch(url.toString(), {
         headers: {
           Authorization: `Bearer ${accessToken}`,
           "Client-ID": clientId,
@@ -1045,7 +1078,7 @@ export const getModeratedChannels = async (
         url.searchParams.set("after", cursor);
       }
 
-      const response = await fetch(url.toString(), {
+      const response = await fetchTwitch(url.toString(), {
         headers: {
           Authorization: `Bearer ${accessToken}`,
           "Client-ID": clientId,
