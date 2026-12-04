@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 
 const {
   fetchWheelMock,
@@ -368,14 +374,17 @@ describe("WheelApp", () => {
         id === "w2" ? wheel({ id: "w2", name: "Other" }) : wheel(),
       ),
     );
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-
     render(<WheelApp />);
     await flush();
     expect(screen.getByDisplayValue("First")).toBeTruthy();
 
     fireEvent.click(
       screen.getAllByRole("button", { name: "Delete wheel" })[0],
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
@@ -391,10 +400,6 @@ describe("WheelApp", () => {
     fetchWheelMock.mockResolvedValue(
       wheel({ history: [{ name: "Champion", time: "10:00:00 01/01" }] }),
     );
-    const confirmSpy = vi
-      .spyOn(window, "confirm")
-      .mockReturnValue(true);
-
     render(<WheelApp />);
     await flush();
     expect(screen.getByText("Champion")).toBeTruthy();
@@ -403,6 +408,11 @@ describe("WheelApp", () => {
       wheel({ history: [], version: 1 }),
     );
     fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Clear",
+      }),
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -413,6 +423,5 @@ describe("WheelApp", () => {
       expect.objectContaining({ channelKey: "twitch:alice" }),
     );
     expect(screen.queryByText("Champion")).toBeNull();
-    expect(confirmSpy).toHaveBeenCalled();
   });
 });

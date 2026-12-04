@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { spawn } from "node:child_process";
-import { IS_DESKTOP } from "../../../lib/constants";
+import { IS_DESKTOP, IS_DESKTOP_DEV } from "../../../lib/constants";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -20,9 +20,10 @@ function json(body: unknown, status = 200): Response {
  * webview and avoids the reload caused by window.location on WebView2.
  */
 export const POST: APIRoute = async ({ request }) => {
-  // The Tauri shell also runs against the web dev server, where it still needs
-  // the system browser for Google sign-in and external links.
-  if (!IS_DESKTOP && import.meta.env.MODE !== "development") {
+  // The Tauri shell can also run against the web dev server, where it still
+  // needs the system browser for Google sign-in and external links. That mode
+  // is opt-in so a normal `pnpm dev` does not expose this route.
+  if (!IS_DESKTOP && !IS_DESKTOP_DEV) {
     return json({ error: "Not found" }, 404);
   }
 

@@ -1,5 +1,9 @@
 import type { APIRoute } from "astro";
-import { IS_DESKTOP, IS_TWITCH_ONLY } from "../../../../../lib/constants";
+import {
+  IS_DESKTOP,
+  IS_DESKTOP_DEV,
+  IS_TWITCH_ONLY,
+} from "../../../../../lib/constants";
 import {
   createHandoff,
   type GoogleHandoffFlow,
@@ -22,8 +26,9 @@ function json(body: unknown, status = 200): Response {
  */
 export const POST: APIRoute = async ({ request }) => {
   // `pnpm dev` runs the web build, but the Tauri shell still signs in through
-  // the system-browser handoff, so keep the route available in the dev server.
-  if (!IS_DESKTOP && import.meta.env.MODE !== "development") {
+  // the system-browser handoff. The dev server enables it only when
+  // MIXCHAT_DESKTOP_DEV=1.
+  if (!IS_DESKTOP && !IS_DESKTOP_DEV) {
     return json({ error: "Not found" }, 404);
   }
   if (IS_TWITCH_ONLY) {

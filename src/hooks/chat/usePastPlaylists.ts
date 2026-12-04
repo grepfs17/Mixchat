@@ -14,6 +14,7 @@ import {
   type PastPlaylistSummary,
 } from "../../lib/songQueue/api";
 import type { SongQueuePublicView } from "../../lib/songQueue/types";
+import { confirmAction } from "../../lib/confirm";
 
 export type CombinedItem = {
   key: string;
@@ -230,8 +231,10 @@ export function usePastPlaylists(
   const handleDelete = useCallback(
     async (key: string) => {
       if (
-        typeof window !== "undefined" &&
-        !window.confirm("Delete this past playlist? This cannot be undone.")
+        !(await confirmAction(
+          "Delete this past playlist? This cannot be undone.",
+          { confirmLabel: "Delete", destructive: true },
+        ))
       ) {
         return;
       }
@@ -276,10 +279,10 @@ export function usePastPlaylists(
 
   const handleClear = useCallback(async () => {
     if (
-      typeof window !== "undefined" &&
-      !window.confirm(
+      !(await confirmAction(
         "Clear all past song-queue playlists? This cannot be undone.",
-      )
+        { confirmLabel: "Clear", destructive: true },
+      ))
     ) {
       return;
     }
@@ -366,10 +369,10 @@ export function usePastPlaylists(
     async (sessionId: string) => {
       if (!channelParts) return;
       if (
-        typeof window !== "undefined" &&
-        !window.confirm(
+        !(await confirmAction(
           "Make this past playlist public? A read-only share link will be created.",
-        )
+          { confirmLabel: "Make public" },
+        ))
       ) {
         return;
       }

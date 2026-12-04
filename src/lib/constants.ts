@@ -13,6 +13,17 @@ export const IS_TWITCH_ONLY = import.meta.env.PUBLIC_TWITCH_ONLY === "true";
  */
 export const IS_DESKTOP = import.meta.env.PUBLIC_APP_PLATFORM === "desktop";
 
+/**
+ * Development-only desktop routes. The Tauri shell can run against the web dev
+ * server, but those routes (`/api/desktop/open` and the Google handoff) must
+ * not be live in every `pnpm dev` session. Set `MIXCHAT_DESKTOP_DEV=1` in the
+ * Mixchat dev server only when the shell is using it.
+ */
+export const IS_DESKTOP_DEV =
+  !IS_DESKTOP &&
+  typeof process !== "undefined" &&
+  process.env?.MIXCHAT_DESKTOP_DEV === "1";
+
 /** Twitch OAuth scopes requested by both the web and desktop login flows. */
 export const TWITCH_SCOPES =
   "chat:read chat:edit user:read:email user:read:follows user:read:emotes user:read:subscriptions channel:read:redemptions channel:read:hype_train channel:read:polls channel:manage:polls channel:read:predictions channel:manage:predictions bits:read moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:warnings moderator:manage:automod moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:moderators moderator:read:vips user:read:moderated_channels user:write:chat channel:manage:broadcast channel:manage:raids moderator:read:followers moderation:read channel:read:ads channel:manage:ads channel:edit:commercial";

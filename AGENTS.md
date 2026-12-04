@@ -44,6 +44,7 @@
 | `ORIGIN` | Origin URL for referrer header |
 | `PUBLIC_URL` | Public-facing application URL |
 | `PUBLIC_TWITCH_ONLY` | Set to `"true"` to disable all Google/YouTube integrations (auth, chat, drive) |
+| `MIXCHAT_DESKTOP_DEV` | Set to `"1"` on the dev server when the Tauri shell uses it, enabling `/api/desktop/open` and the Google handoff routes |
 
 ## Commands
 

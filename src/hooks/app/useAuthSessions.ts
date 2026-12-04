@@ -625,6 +625,11 @@ export function useAuthSessions(): UseAuthSessionsResult {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ flow }),
         });
+        if (startRes.status === 404) {
+          throw new Error(
+            "Google sign-in is disabled on this server. In a desktop dev run, start Mixchat with MIXCHAT_DESKTOP_DEV=1.",
+          );
+        }
         if (!startRes.ok) {
           throw new Error(`Server returned ${startRes.status}`);
         }
@@ -714,7 +719,9 @@ export function useAuthSessions(): UseAuthSessionsResult {
    * Falls back to a full-page redirect when the popup is blocked.
    */
   const openYoutubeOAuth = useCallback(() => {
-    if (isTauriShell()) {
+    if (isTauriShell() || IS_DESKTOP) {
+      // Desktop builds must use the server handoff. The popup path would pair
+      // the baked client ID with the user's runtime client secret.
       startTauriGoogleLogin("youtube");
       return;
     }
@@ -772,7 +779,8 @@ export function useAuthSessions(): UseAuthSessionsResult {
    * Falls back to a full-page redirect when the popup is blocked.
    */
   const openDriveOAuth = useCallback(() => {
-    if (isTauriShell()) {
+    if (isTauriShell() || IS_DESKTOP) {
+      // Same handoff-only rule as the YouTube popup above.
       startTauriGoogleLogin("drive");
       return;
     }

@@ -11,6 +11,7 @@ import {
 } from "react-icons/fa";
 import WheelStage from "./WheelStage";
 import WheelConfetti from "./WheelConfetti";
+import { confirmAction } from "../../lib/confirm";
 import { applyTheme } from "../../lib/themes";
 import type { ChatTheme } from "../../lib/types";
 import {
@@ -1093,8 +1094,10 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
   const handleDelete = useCallback(
     async (id: string) => {
       if (
-        typeof window !== "undefined" &&
-        !window.confirm("Delete this wheel? This cannot be undone.")
+        !(await confirmAction("Delete this wheel? This cannot be undone.", {
+          confirmLabel: "Delete",
+          destructive: true,
+        }))
       ) {
         return;
       }
@@ -1174,10 +1177,12 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
     setDraftOptions((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
-  const removeAllOptions = useCallback(() => {
+  const removeAllOptions = useCallback(async () => {
     if (
-      typeof window !== "undefined" &&
-      !window.confirm("Delete every option on this wheel?")
+      !(await confirmAction("Delete every option on this wheel?", {
+        confirmLabel: "Delete",
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -1249,12 +1254,14 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
     }
   }, [history, showToast]);
 
-  const handleClearHistory = useCallback(() => {
+  const handleClearHistory = useCallback(async () => {
     if (history.length === 0) return;
     if (!activeId || (!ownerToken && !channelKey)) return;
     if (
-      typeof window !== "undefined" &&
-      !window.confirm("Clear the winners history for this wheel?")
+      !(await confirmAction("Clear the winners history for this wheel?", {
+        confirmLabel: "Clear",
+        destructive: true,
+      }))
     ) {
       return;
     }

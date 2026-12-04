@@ -26,6 +26,7 @@ import PredictionPanel from "./PredictionPanel";
 import AdPanel from "./AdPanel";
 import type { PollState, PredictionState } from "./bannerTypes";
 import type { GiveawayEntry } from "../../../lib/streamerTools/giveaway";
+import { confirmAction } from "../../../lib/confirm";
 import type { UseGiveawayResult } from "../../../hooks/chat/useGiveaway";
 import type { UsePollCreatorResult } from "../../../hooks/chat/usePollCreator";
 import type { UsePredictionCreatorResult } from "../../../hooks/chat/usePredictionCreator";
@@ -182,10 +183,12 @@ function HistorySection({
   history: GiveawayHistoryEntry[];
   onClear: () => void;
 }) {
-  const handleClear = () => {
+  const handleClear = async () => {
     if (
-      typeof window !== "undefined" &&
-      !window.confirm("Clear all giveaway history? This cannot be undone.")
+      !(await confirmAction(
+        "Clear all giveaway history? This cannot be undone.",
+        { confirmLabel: "Clear", destructive: true },
+      ))
     ) {
       return;
     }
