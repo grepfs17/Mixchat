@@ -21,7 +21,11 @@ function json(body: unknown, status = 200): Response {
  * /api/auth/google/desktop/poll with the handoff id.
  */
 export const POST: APIRoute = async ({ request }) => {
-  if (!IS_DESKTOP) return json({ error: "Not found" }, 404);
+  // `pnpm dev` runs the web build, but the Tauri shell still signs in through
+  // the system-browser handoff, so keep the route available in the dev server.
+  if (!IS_DESKTOP && import.meta.env.MODE !== "development") {
+    return json({ error: "Not found" }, 404);
+  }
   if (IS_TWITCH_ONLY) {
     return json({ error: "YouTube integrations are disabled" }, 403);
   }

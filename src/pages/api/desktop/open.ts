@@ -20,7 +20,11 @@ function json(body: unknown, status = 200): Response {
  * webview and avoids the reload caused by window.location on WebView2.
  */
 export const POST: APIRoute = async ({ request }) => {
-  if (!IS_DESKTOP) return json({ error: "Not found" }, 404);
+  // The Tauri shell also runs against the web dev server, where it still needs
+  // the system browser for Google sign-in and external links.
+  if (!IS_DESKTOP && import.meta.env.MODE !== "development") {
+    return json({ error: "Not found" }, 404);
+  }
 
   const body = (await request.json().catch(() => ({}))) as {
     url?: unknown;
