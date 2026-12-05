@@ -3,13 +3,11 @@ import { EventEmitter } from "node:events";
 
 const mocks = vi.hoisted(() => ({
   getInnertube: vi.fn(),
-  createAuthenticatedInnertube: vi.fn(),
 }));
 
 vi.mock("youtubei.js", () => ({ YTNodes: {} }));
 vi.mock("../../../src/lib/youtube", () => ({
   getInnertube: mocks.getInnertube,
-  createAuthenticatedInnertube: mocks.createAuthenticatedInnertube,
 }));
 vi.mock("../../../src/lib/rateLimit", () => ({ checkRateLimit: () => true }));
 vi.mock("../../../src/lib/constants", () => ({
@@ -45,19 +43,11 @@ function fakeClient(created: FakeChat[]) {
   };
 }
 
-function cookiesFor(values: Record<string, string>) {
-  return {
-    get: (name: string) =>
-      values[name] !== undefined ? { value: values[name] } : undefined,
-  };
-}
-
-function openStream(videoId: string, cookies: ReturnType<typeof cookiesFor>) {
+function openStream(videoId: string) {
   const url = new URL(`http://localhost/api/youtube-stream-chat?videoId=${videoId}`);
   return GET({
     request: new Request(url),
     url,
-    cookies,
   } as any) as Promise<Response>;
 }
 
@@ -93,63 +83,10 @@ async function settle(ms = 0) {
 beforeEach(() => {
   vi.useFakeTimers();
   mocks.getInnertube.mockReset();
-  mocks.createAuthenticatedInnertube.mockReset();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe("authenticated chat that fails with a non-transient error", () => {
-  it("rebuilds the chat as a guest instead of ending the stream", async () => {
-    const authChats: FakeChat[] = [];
-    const guestChats: FakeChat[] = [];
-    const authYt = fakeClient(authChats);
-    const guestYt = fakeClient(guestChats);
-    mocks.createAuthenticatedInnertube.mockResolvedValue({ yt: authYt, auth: {} });
-    mocks.getInnertube.mockResolvedValue(guestYt);
-
-    const videoId = "AAAAAAAAAA1";
-    const res = await openStream(videoId, cookiesFor({ youtube_token: "tok-degrade" }));
-    const chunks = collectSse(res);
-    await settle();
-
-    expect(authChats).toHaveLength(1);
-    authChats[0].emit("error", new Error(PROXY_400));
-    await settle();
-
-    expect(guestChats).toHaveLength(1);
-    expect(authChats[0].stopped).toBe(true);
-    expect(eventsNamed(chunks, "notice")).toContainEqual({ status: "reconnected" });
-
-    // The original 30s teardown must not fire against the rebuilt chat.
-    await settle(31_000);
-    expect(eventsNamed(chunks, "error")).toHaveLength(0);
-    expect(eventsNamed(chunks, "end")).toHaveLength(0);
-  });
-
-  it("tears down with a sanitized status if the guest rebuild cannot start", async () => {
-    const authChats: FakeChat[] = [];
-    mocks.createAuthenticatedInnertube.mockResolvedValue({
-      yt: fakeClient(authChats),
-      auth: {},
-    });
-    mocks.getInnertube.mockRejectedValue(new Error("guest cooling down"));
-
-    const res = await openStream(
-      "AAAAAAAAAA2",
-      cookiesFor({ youtube_token: "tok-teardown" }),
-    );
-    const chunks = collectSse(res);
-    await settle();
-
-    authChats[0].emit("error", new Error(PROXY_400));
-    await settle(31_000);
-
-    const errors = eventsNamed(chunks, "error");
-    expect(errors).toEqual([{ error: "Chat connection lost (YouTube HTTP 400)" }]);
-    expect(JSON.stringify(errors)).not.toContain("proxy.example");
-  });
 });
 
 describe("guest chat with a non-transient error", () => {
@@ -157,7 +94,7 @@ describe("guest chat with a non-transient error", () => {
     const guestChats: FakeChat[] = [];
     mocks.getInnertube.mockResolvedValue(fakeClient(guestChats));
 
-    const res = await openStream("AAAAAAAAAA3", cookiesFor({}));
+    const res = await openStream("AAAAAAAAAA3");
     const chunks = collectSse(res);
     await settle();
 

@@ -3,7 +3,6 @@ import {
   chatLostMessage,
   errorBodySnippet,
   extractHttpStatus,
-  shouldDegradeToAnonymous,
 } from "../../../src/pages/api/youtube-stream-chat";
 
 const GET_LIVE_CHAT_400 =
@@ -29,32 +28,6 @@ describe("chatLostMessage", () => {
 
   it("falls back to the generic text without a status", () => {
     expect(chatLostMessage("Reached retry limit")).toBe("Chat connection lost");
-  });
-});
-
-describe("shouldDegradeToAnonymous", () => {
-  it("degrades an authenticated chat on a non-transient error", () => {
-    expect(shouldDegradeToAnonymous(true, GET_LIVE_CHAT_400)).toBe(true);
-  });
-
-  it("leaves guest sessions alone", () => {
-    expect(shouldDegradeToAnonymous(false, GET_LIVE_CHAT_400)).toBe(false);
-  });
-
-  it("does not degrade on transient blocks (those reconnect in place)", () => {
-    expect(
-      shouldDegradeToAnonymous(
-        true,
-        "Reached retry limit for incremental continuation requests",
-      ),
-    ).toBe(false);
-    expect(shouldDegradeToAnonymous(true, "status code 503")).toBe(false);
-  });
-
-  it("does not degrade on playability errors (the stream is over)", () => {
-    expect(
-      shouldDegradeToAnonymous(true, "This video is unavailable"),
-    ).toBe(false);
   });
 });
 
