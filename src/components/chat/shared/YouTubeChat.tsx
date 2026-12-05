@@ -317,7 +317,6 @@ export default function YouTubeChat({
     keyOf: (msg) => `youtube:${msg.id}`,
     timestampOf: (msg) => msg.timestamp.getTime(),
     isOptimistic: (msg) => msg.optimistic === true,
-    isEphemeral: (msg) => msg.messageType === "automod",
     mapStored: (message) => {
       const stored = message as unknown as Record<string, unknown>;
       const parts = stored.parts as MessagePart[] | undefined;
@@ -465,7 +464,6 @@ export default function YouTubeChat({
           isDeleted: msg.isDeleted,
           deletedByText: msg.deletedByText,
           targetUsername: msg.targetUsername,
-          automodButtons: msg.automodButtons,
           authorIsModerator: msg.authorIsModerator,
           authorIsOwner: msg.authorIsOwner,
           authorIsMember: msg.authorIsMember,
@@ -473,8 +471,6 @@ export default function YouTubeChat({
 
         if (channel !== undefined) {
           for (const m of fetchedMessages) {
-            // Never persist moderator-only, ephemeral AutoMod holds.
-            if (m.messageType === "automod") continue;
             saveMessage(
               {
                 id: m.id,
@@ -534,13 +530,12 @@ export default function YouTubeChat({
           isDeleted: msg.isDeleted,
           deletedByText: msg.deletedByText,
           targetUsername: msg.targetUsername,
-          automodButtons: msg.automodButtons,
           authorIsModerator: msg.authorIsModerator,
           authorIsOwner: msg.authorIsOwner,
           authorIsMember: msg.authorIsMember,
         };
 
-        if (channel !== undefined && newMsg.messageType !== "automod") {
+        if (channel !== undefined) {
           saveMessage(
             {
               id: newMsg.id,
@@ -607,20 +602,15 @@ export default function YouTubeChat({
         }
         setMessages((prev) => {
           if (showDeletedMessages) {
-            // Resolved AutoMod holds disappear instead of lingering as tombstones.
-            return prev
-              .filter(
-                (m) => !(m.id === data.messageId && m.messageType === "automod"),
-              )
-              .map((m) =>
-                m.id === data.messageId
-                  ? {
-                      ...m,
-                      isDeleted: true,
-                      deletedByText: data.deletedByText ?? m.deletedByText,
-                    }
-                  : m,
-              );
+            return prev.map((m) =>
+              m.id === data.messageId
+                ? {
+                    ...m,
+                    isDeleted: true,
+                    deletedByText: data.deletedByText ?? m.deletedByText,
+                  }
+                : m,
+            );
           }
           return prev.filter((m) => m.id !== data.messageId);
         });

@@ -99,7 +99,6 @@ mixchat/
 │   │   ├── streamToolsSettings.ts # Per-channel Stream tools access settings (enabled, allowMods, modAccess, allowedMods)
 │   │   ├── streamToolsState.ts    # Shared Giveaway + Music Player state (versioned, atomic)
 │   │   ├── streamToolPollRelay.ts # Ephemeral mod -> broadcaster poll command relay
-│   │   ├── youtubeAuth.ts      # Stable viewer identity/session keys for authenticated YouTube live chat
 │   │   ├── googleHandoff.ts    # Short-lived Tauri Google OAuth handoff store (PKCE, single use)
 │   │   └── providerTokens.ts   # Refresh provider access tokens from httpOnly refresh cookies
 │   ├── pages/               # Astro pages + API routes
@@ -129,7 +128,7 @@ mixchat/
 
 - **Auth**: OAuth popup → callback page → postMessage → parent window stores session in localStorage
 - **Twitch Chat**: client-side `@twurple/chat` (anonymous read-only IRC) → `useTwitchChat` hook → `useChatMessages` → renders via ChatDisplay. Sending goes through `/api/twitch-proxy` (Helix Send Chat Message). Giphy GIF chat messages (GIF Keyboard) are parsed from the IRC `gifs` tag (`start-end|<gifID>|<gifURL>`) in `src/lib/twitchGifs.ts` and rendered inline as `<img class="chat-gif">` in `TwitchMessageContent`. `@mentions` are rendered in the mentioned user's chat colour (username → colour map built from loaded messages in `src/lib/chatColors.ts`), and reply previews colour the `@author` header and strip a repeated `@author` prefix from the quoted content (`src/lib/twitchReply.ts`).
-- **YouTube Chat**: Server-side polling via `youtubei.js` InnerTube → SSE or periodic fetch → `YouTubeChat` component. Guests share one anonymous session per video; viewers with a YouTube token get an isolated authenticated session (keyed by a hash of the httpOnly refresh token) so moderator-only AutoMod holds are never leaked to other viewers. Authenticated sessions refresh their own OAuth token and namespace the per-video poll throttle. The viewer token is attached only to live-chat/metadata requests: sending it on player/next makes YouTube drop the session to guest and hides AutoMod holds. If an authenticated chat fails with a non-transient error, it is rebuilt in place on the guest client (AutoMod holds are cleared) instead of ending the stream. Guest chats that fail end after 30s with the HTTP status in the error message. The watch page defaults to the "Top chat" filter, which hides potential-spam messages including AutoMod holds, so authenticated sessions switch the LiveChat to the "Live chat" (all messages) continuation on start. A channel can run several broadcasts at once (landscape desktop plus vertical mobile), each with its own chat: `useYoutubeStreams` collects every live candidate from `/api/youtube-live`, prefers a landscape one by default, and keeps the viewer's pick (stored per Twitch channel) shared by the chat and the embed so switching streams never leaves them on different broadcasts. The picker appears in the chat header indicators and in the embed header when the YouTube player is active.
+- **YouTube Chat**: Server-side polling via `youtubei.js` InnerTube → SSE or periodic fetch → `YouTubeChat` component. All viewers share one anonymous session per video. The viewer's OAuth token is never attached to InnerTube requests, so the server cannot read moderator-only AutoMod holds. Held messages are reviewed in YouTube's own chat UI, where the current `Top chat` filter and approve/deny controls live. Guest chats that fail end after 30s with the HTTP status in the error message. A channel can run several broadcasts at once (landscape desktop plus vertical mobile), each with its own chat: `useYoutubeStreams` collects every live candidate from `/api/youtube-live`, prefers a landscape one by default, and keeps the viewer's pick (stored per Twitch channel) shared by the chat and the embed so switching streams never leaves them on different broadcasts. The picker appears in the chat header indicators and in the embed header when the YouTube player is active.
 - **Storage**: All user settings persisted to `localStorage` with versioned keys. Google Drive backup/restore available. Chat messages are additionally persisted to IndexedDB (`src/lib/chatHistoryStorage.ts`) for lazy-loading older history (see §11).
 - **Server State**: Song queue uses server-side in-memory store (`songQueueStore`) with live polling via API routes.
 
@@ -170,14 +169,14 @@ mixchat/
 ### 6. Moderation
 
 - **Twitch**: Uses Twitch Helix API (ban, timeout, unban, delete, clear, warn, announce, shoutout, automod, create/end poll, create/manage prediction) via `src/lib/twitch.ts` → proxied through `/api/twitch-proxy`. The proxy forwards `PATCH` so polls can be ended and predictions can be locked, resolved, or canceled.
-- **YouTube**: Uses YouTube Data API v3 (delete, timeout, ban) with quota tracking (50 units per ban, 10K daily default). AutoMod approve/deny is executed through the viewer-specific authenticated InnerTube session that received the hold (`LiveChatAutoModMessage` endpoints are kept server-side only). The Data API only supports per-broadcast bans, so every ban entry point opens `src/components/chat/shared/YouTubeBanDialog.tsx` before calling the API. The dialog explains that the user is banned from the current live stream only and offers an "Open YouTube chat popout" action so the user can choose "Hide user" from the official chat menu to hide them channel-wide.
+- **YouTube**: Uses YouTube Data API v3 (delete, timeout, ban) with quota tracking (50 units per ban, 10K daily default). AutoMod held messages are not exposed by the Data API and are reviewed in YouTube's own chat UI instead of being mirrored in Mixchat. The Data API only supports per-broadcast bans, so every ban entry point opens `src/components/chat/shared/YouTubeBanDialog.tsx` before calling the API. The dialog explains that the user is banned from the current live stream only and offers an "Open YouTube chat popout" action so the user can choose "Hide user" from the official chat menu to hide them channel-wide.
 - Moderation state (`ModerationContext`) shared across message rendering components.
 
 ### 7. YouTube Proxy System
 
 - All InnerTube API calls can be routed through a Vercel proxy farm (see `youtube.ts`).
-- Hash-based videoId distribution + failover + cooldown for failed proxies. A 403 on a viewer's AutoMod approve/deny action is returned as-is and does not mark the proxy failed.
-- The proxy secret stays in `Authorization`; a viewer's OAuth token is forwarded separately as `X-YouTube-User-Authorization` so authenticated live-chat sessions work through the proxy.
+- Hash-based videoId distribution + failover + cooldown for failed proxies.
+- The proxy secret stays in `Authorization`. Chat reads run anonymously, so no viewer OAuth token is forwarded through the proxy.
 - Optional auto-generated PoToken (bot guard token) via `src/lib/potoken.ts`.
 
 ### 8. Song Queue
