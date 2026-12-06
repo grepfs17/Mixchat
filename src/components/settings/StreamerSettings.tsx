@@ -6,6 +6,7 @@ import {
 } from "react-icons/fa";
 import type { SettingsItemDef } from "./types";
 import { IS_DESKTOP } from "../../lib/constants";
+import { alertAction } from "../../lib/confirm";
 
 
 export interface StreamerSettingsProps {
@@ -219,12 +220,12 @@ function EventSoundsSetting({
       if (!file || !currentEventTypeRef.current) return;
 
       if (!file.type.startsWith("audio/")) {
-        alert("Please select a valid audio file.");
+        void alertAction("Please select a valid audio file.");
         return;
       }
 
       if (file.size > 5 * 1024 * 1024) {
-        alert("Audio file must be less than 5MB.");
+        void alertAction("Audio file must be less than 5MB.");
         return;
       }
 

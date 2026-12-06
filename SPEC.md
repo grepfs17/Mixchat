@@ -80,7 +80,7 @@ mixchat/
 │   │   ├── logoPaths.ts     # SVG path data traced from the logo webp files
 │   │   ├── version.ts       # Display version + the git branch baked in at build time
 │   │   ├── oauthSession.ts  # OAuth popup + postMessage listener
-│   │   ├── confirm.ts       # In-page async confirm dialog (window.confirm is unusable in the Tauri shell)
+│   │   ├── confirm.ts       # In-page async alert/confirm dialogs (window.alert/confirm are unusable in the Tauri shell)
 │   │   ├── desktopShell.ts  # Runtime shell detection + system-browser opener + Twitch help window bridge
 │   │   ├── secureRequest.ts  # Request-scheme check that gates the Secure flag on auth cookies
 │   │   ├── google.ts        # Google API fetch wrapper (rate limiting, quota tracking)

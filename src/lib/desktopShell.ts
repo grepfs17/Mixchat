@@ -6,6 +6,10 @@ declare global {
   interface Window {
     /** Set by the desktop shell during webview initialization. */
     __MIXCHAT_SHELL__?: string;
+    /** Injected by Tauri for the app's own commands. */
+    __TAURI_INTERNALS__?: {
+      invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+    };
   }
 }
 
@@ -77,6 +81,50 @@ export async function openExternalUrl(url: string): Promise<boolean> {
 
   window.open(url, "_blank", "noopener,noreferrer");
   return true;
+}
+
+export interface YouTubeChatRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Official YouTube chat popout, with the full signed-in chat UI. */
+export function youtubeChatPopoutUrl(videoId: string): string {
+  return `https://www.youtube.com/live_chat?is_popout=1&dark_theme=1&v=${encodeURIComponent(videoId)}`;
+}
+
+function invokeShell(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<unknown> {
+  const internals = window.__TAURI_INTERNALS__;
+  if (!internals?.invoke) {
+    return Promise.reject(new Error("Desktop shell IPC is unavailable"));
+  }
+  return internals.invoke(command, args);
+}
+
+/**
+ * Places the shell's YouTube popout window over the split panel. The shell owns
+ * the window, so the page only reports the rectangle in content-webview
+ * coordinates.
+ */
+export function youtubeChatSync(
+  videoId: string,
+  rect: YouTubeChatRect,
+): Promise<void> {
+  if (!isTauriShell()) return Promise.resolve();
+  return invokeShell("youtube_chat_sync", { videoId, ...rect }).then(
+    () => undefined,
+  );
+}
+
+/** Removes the popout window when the panel unmounts. */
+export function youtubeChatDetach(): Promise<void> {
+  if (!isTauriShell()) return Promise.resolve();
+  return invokeShell("youtube_chat_detach").then(() => undefined);
 }
 
 /**

@@ -14,7 +14,7 @@ import {
   type PastPlaylistSummary,
 } from "../../lib/songQueue/api";
 import type { SongQueuePublicView } from "../../lib/songQueue/types";
-import { confirmAction } from "../../lib/confirm";
+import { alertAction, confirmAction } from "../../lib/confirm";
 
 export type CombinedItem = {
   key: string;
@@ -248,11 +248,9 @@ export function usePastPlaylists(
 
       const item = combined.find((c) => c.key === key);
       if (!item?.ownerToken && !channelKey) {
-        if (typeof window !== "undefined") {
-          window.alert(
-            "Owner token not available. Cannot delete this session.",
-          );
-        }
+        void alertAction(
+          "Owner token not available. Cannot delete this session.",
+        );
         return;
       }
 
@@ -267,11 +265,9 @@ export function usePastPlaylists(
           setServerDetail(null);
         }
       } catch (err) {
-        if (typeof window !== "undefined") {
-          window.alert(
-            `Failed to delete: ${err instanceof Error ? err.message : "unknown error"}`,
-          );
-        }
+        void alertAction(
+          `Failed to delete: ${err instanceof Error ? err.message : "unknown error"}`,
+        );
       }
     },
     [channelParts, combined, openKey, refreshLocal, refreshServer, channelKey],
@@ -309,11 +305,9 @@ export function usePastPlaylists(
               : { sessions },
           );
         } catch (err) {
-          if (typeof window !== "undefined") {
-            window.alert(
-              `Failed to clear server playlists: ${err instanceof Error ? err.message : "unknown error"}`,
-            );
-          }
+          void alertAction(
+            `Failed to clear server playlists: ${err instanceof Error ? err.message : "unknown error"}`,
+          );
         }
       }
       refreshServer();

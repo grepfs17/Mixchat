@@ -14,6 +14,7 @@ import {
   IS_TWITCH_ONLY,
   TWITCH_SCOPES,
 } from "../../lib/constants";
+import { alertAction } from "../../lib/confirm";
 
 export interface TwitchDeviceState {
   userCode: string;
@@ -458,7 +459,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
     const redirectUri = import.meta.env.PUBLIC_TWITCH_REDIRECT_URI;
 
     if (!clientId) {
-      alert("Twitch Client ID not configured");
+      void alertAction("Twitch Client ID not configured");
       return;
     }
 
@@ -706,7 +707,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
         if (googleHandoffRequestRef.current !== requestId) return;
         console.error("Google desktop login failed", error);
         setIsLoggingIn(false);
-        alert(
+        await alertAction(
           error instanceof Error ? error.message : "Google sign-in failed.",
         );
       }
@@ -727,7 +728,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
     }
 
     if (!import.meta.env.PUBLIC_YOUTUBE_CLIENT_ID) {
-      alert("YouTube Client ID not configured");
+      void alertAction("YouTube Client ID not configured");
       return;
     }
 
@@ -786,7 +787,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
     }
 
     if (!import.meta.env.PUBLIC_YOUTUBE_CLIENT_ID) {
-      alert("YouTube Client ID not configured");
+      void alertAction("YouTube Client ID not configured");
       return;
     }
 

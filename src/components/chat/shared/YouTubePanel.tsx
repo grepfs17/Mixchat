@@ -1,6 +1,12 @@
 import type { CSSProperties } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import YouTubeChat from "./YouTubeChat";
+import DesktopYouTubeChat from "./DesktopYouTubeChat";
+import {
+  isTauriShell,
+  openExternalUrl,
+  youtubeChatPopoutUrl,
+} from "../../../lib/desktopShell";
 import YouTubeMessageInput, {
   type YouTubeMessageInputHandle,
 } from "./YouTubeMessageInput";
@@ -51,6 +57,17 @@ interface YouTubePanelProps {
   markFirstMessages?: boolean;
   streamStartedAt?: Date | null;
 }
+
+const toolbarButtonStyle: CSSProperties = {
+  background: "#333",
+  color: "#fff",
+  border: "none",
+  borderRadius: "0px",
+  padding: "2px 6px",
+  fontSize: "10px",
+  cursor: "pointer",
+  flexShrink: 0,
+};
 
 function ManualVideoForm({
   initialValue = "",
@@ -175,6 +192,14 @@ export default function YouTubePanel({
 }: YouTubePanelProps) {
   const messageInputRef = useRef<YouTubeMessageInputHandle>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Nothing that can navigate is rendered until after hydration. Rendering the
+  // iframe first lets YouTube open the embed URL in the system browser before
+  // the desktop shell branch takes over.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const desktopOfficial = mounted && useYoutubeEmbed && isTauriShell();
 
   const handleUsernameClick = (
     e: React.MouseEvent,
@@ -225,75 +250,133 @@ export default function YouTubePanel({
 
       {youtubeVideoId ? (
         <>
-          <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-            {useYoutubeEmbed ? (
-              <iframe
-                src={`https://www.youtube.com/live_chat?v=${youtubeVideoId}&embed_domain=${window.location.hostname}&dark_theme=1`}
-                style={{ width: "100%", height: "100%", border: "none" }}
-                title="YouTube Live Chat"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerPolicy="origin"
-              />
-            ) : (
-              <YouTubeChat
-                videoId={youtubeVideoId}
-                channel={channel}
-                authUserId={youtubeSession?.userId}
-                onMessages={onYtMessages}
-                optimisticMessages={ytOptimisticMessages}
-                fontSize={fontSize}
-                chatFont={chatFont}
-                splitChatEnabled={splitChatEnabled}
-                showDeletedMessages={showDeletedMessages}
-                onConnectionChange={onConnectionChange}
-                onUsernameClick={handleUsernameClick}
-                renderThirdPartyEmotes={renderThirdPartyEmotes}
-                markFirstMessages={markFirstMessages}
-                streamStartedAt={streamStartedAt}
-              />
-            )}
-            <div
-              style={{
-                position: "absolute",
-                top: "4px",
-                right: "4px",
-                display: "flex",
-                gap: "4px",
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setPickerOpen((open) => !open)}
+          {desktopOfficial ? (
+            <>
+              <div
                 style={{
-                  background: "rgba(0,0,0,0.6)",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "0px",
-                  padding: "2px 6px",
-                  fontSize: "10px",
-                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  padding: "4px 6px",
+                  background: "#141414",
+                  borderBottom: "1px solid #333",
+                  flexShrink: 0,
                 }}
               >
-                Change Video
-              </button>
-              <button
-                type="button"
-                onClick={() => onSetShowYoutubeSection(false)}
+                <span
+                  style={{
+                    flex: 1,
+                    color: "#888",
+                    fontSize: "10px",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Official YouTube chat
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))
+                  }
+                  style={toolbarButtonStyle}
+                >
+                  Open in browser
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((open) => !open)}
+                  style={toolbarButtonStyle}
+                >
+                  Change Video
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetShowYoutubeSection(false)}
+                  style={toolbarButtonStyle}
+                  title="Hide YouTube chat"
+                >
+                  Remove Chat
+                </button>
+              </div>
+              <DesktopYouTubeChat videoId={youtubeVideoId} />
+            </>
+          ) : (
+            <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+              {useYoutubeEmbed ? (
+                mounted ? (
+                  <iframe
+                    src={`https://www.youtube.com/live_chat?v=${youtubeVideoId}&embed_domain=${window.location.hostname}&dark_theme=1`}
+                    style={{ width: "100%", height: "100%", border: "none" }}
+                    title="YouTube Live Chat"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="origin"
+                  />
+                ) : (
+                  <div style={{ flex: 1, background: "#0f0f0f" }} />
+                )
+              ) : (
+                <YouTubeChat
+                  videoId={youtubeVideoId}
+                  channel={channel}
+                  authUserId={youtubeSession?.userId}
+                  onMessages={onYtMessages}
+                  optimisticMessages={ytOptimisticMessages}
+                  fontSize={fontSize}
+                  chatFont={chatFont}
+                  splitChatEnabled={splitChatEnabled}
+                  showDeletedMessages={showDeletedMessages}
+                  onConnectionChange={onConnectionChange}
+                  onUsernameClick={handleUsernameClick}
+                  renderThirdPartyEmotes={renderThirdPartyEmotes}
+                  markFirstMessages={markFirstMessages}
+                  streamStartedAt={streamStartedAt}
+                />
+              )}
+              <div
                 style={{
-                  background: "rgba(0,0,0,0.6)",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "0px",
-                  padding: "2px 6px",
-                  fontSize: "10px",
-                  cursor: "pointer",
+                  position: "absolute",
+                  top: "4px",
+                  right: "4px",
+                  display: "flex",
+                  gap: "4px",
                 }}
-                title="Hide YouTube chat"
               >
-                Remove Chat
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((open) => !open)}
+                  style={{
+                    background: "rgba(0,0,0,0.6)",
+                    color: "#fff",
+                    border: "none",
+                    borderRadius: "0px",
+                    padding: "2px 6px",
+                    fontSize: "10px",
+                    cursor: "pointer",
+                  }}
+                >
+                  Change Video
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSetShowYoutubeSection(false)}
+                  style={{
+                    background: "rgba(0,0,0,0.6)",
+                    color: "#fff",
+                    border: "none",
+                    borderRadius: "0px",
+                    padding: "2px 6px",
+                    fontSize: "10px",
+                    cursor: "pointer",
+                  }}
+                  title="Hide YouTube chat"
+                >
+                  Remove Chat
+                </button>
+              </div>
             </div>
-          </div>
+          )}
           {!useYoutubeEmbed &&
             (youtubeSession ? (
               <YouTubeMessageInput
