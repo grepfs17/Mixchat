@@ -74,6 +74,7 @@ mixchat/
 │   │   ├── streamTools/     # Shared stream-tools state, relay types + client API
 │   │   ├── wheel/           # Wheel Spin (types, client API, canvas draw, IDB owner tokens)
 │   │   ├── settings/        # Settings types
+│   │   ├── chatLayout.ts    # Per-channel unified/split chat layout resolution
 │   │   ├── themes.ts        # Chat themes (CSS variable definitions)
 │   │   ├── types.ts         # Core types (TwitchMessage, PlatformSession, ChatTheme, etc.)
 │   │   ├── constants.ts     # App constants (mod commands, YT user agent)
@@ -266,6 +267,12 @@ mixchat/
 - **All notes page**: `src/pages/notes.astro` mounts `src/components/notes/NotesArchive.tsx` (styles in `src/styles/NotesArchive.css`) as a client-only island. It reads every note from IndexedDB, groups them by stream, sorts groups by their newest note, and renders the channel, note count, timestamp chips, search, and per-group VOD links. The page is `noindex` and local-only, like the notes themselves.
 - **Storage**: IndexedDB `mixchat_notes` v1 (`src/lib/notes/idb.ts`), store `notes` keyed by `id` with a `channel` index, newest-first reads. New optional fields (`vodId`, `vodOffsetMs`, `youtubeVideoId`, `youtubeStartMs`, `streamTitle`) are filled with nulls when reading legacy rows. Each channel keeps its newest `MAX_NOTES_PER_CHANNEL` (500) notes, older ones are pruned on write. Storage failures are swallowed, matching the other IDB wrappers.
 - **Backup**: notes are serialized into the file and Google Drive backups under the synthetic `mixchat_stream_notes` key (`exportSettings`/`importSettings`, `backupSettingsToDrive`/`restoreSettingsFromDrive`), the same special-case pattern as event sounds. Restore writes them back by id and drops malformed rows.
+
+### 17. Chat layout (unified vs split)
+
+- **Global default**: Global Settings → Chat → **Unify chats** (`unifyChatEnabled`, localStorage `mixchat_unify_chat`, default on). When on, `ChatAppContent` renders the merged `UnifiedChat`; when off, `SplitChatContent` renders Twitch chat and the YouTube chat/embed as separate panes.
+- **Per-channel overrides**: under the checkbox, a searchable picker lists the Twitch following list (same `allTwitchChannels` threading as first-message marks) with a `Default` / `Unified` / `Split` select per channel. Overrides are stored as a login-keyed boolean map in `mixchat_unify_chat_channels` (`UnifyChatChannelOverrides`, included in file and Google Drive backups), where `true` means unified. A missing entry follows the global default. Saved overrides for channels that are no longer followed stay listed as stale rows so they can be cleared.
+- **Resolution**: `resolveUnifyChatEnabled` (`src/lib/chatLayout.ts`) matches the channel login case-insensitively and ignores surrounding whitespace. `ChatView` resolves the effective value for `selectedTwitchChannelName` before passing it to `ChatApp`, so the layout branch, YouTube polling, and scroll behavior all use the same per-channel mode.
 
 ## Project Conventions
 
