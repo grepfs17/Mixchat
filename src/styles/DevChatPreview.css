@@ -136,6 +136,38 @@
     padding-bottom: 4px;
 }
 
+/* Side drawer preview: narrow chat columns for the stats, notes and
+   chatter-history overlays. */
+.dev-preview-drawers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.dev-preview-drawer-pane {
+    position: relative;
+    flex: 0 0 auto;
+    max-width: 100%;
+    height: 620px;
+    overflow: hidden;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border-medium);
+    border-radius: var(--radius-lg);
+}
+
+.dev-preview-drawer-pane--narrow {
+    width: 260px;
+}
+
+.dev-preview-drawer-pane--medium {
+    width: 300px;
+}
+
+.dev-preview-drawer-pane--wide {
+    width: 418px;
+}
+
 .dev-preview-note {
     margin: 12px 0 0;
     font-size: 11px;

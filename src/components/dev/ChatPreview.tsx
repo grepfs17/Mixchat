@@ -10,11 +10,15 @@ import HypeTrainBanner from "../chat/shared/HypeTrainBanner";
 import PollBanner from "../chat/shared/PollBanner";
 import PredictionBanner from "../chat/shared/PredictionBanner";
 import CelebrationBanner from "../chat/shared/CelebrationBanner";
+import ChatStatsOverlay from "../chat/shared/ChatStatsOverlay";
+import ChatterHistoryOverlay from "../chat/shared/ChatterHistoryOverlay";
+import StreamNotesOverlay from "../chat/shared/StreamNotesOverlay";
 import YouTubeBanDialog from "../chat/shared/YouTubeBanDialog";
 import AdPanel from "../chat/shared/AdPanel";
 import AdBreakBanner from "../chat/shared/AdBreakBanner";
 import AdsIndicator from "../chat/shared/AdsIndicator";
 import { applyTheme } from "../../lib/themes";
+import type { ChatStatsResult } from "../../lib/chatStats";
 import {
   FONT_FAMILY_MAP,
   THEME_OPTIONS,
@@ -583,6 +587,39 @@ const CELEBRATION: CelebrationState = {
   endsAt: new Date(Date.now() + 2 * 60 * 1000),
 };
 
+const DEV_CHAT_STATS: ChatStatsResult = {
+  entries: [
+    {
+      key: "hello",
+      content: "hello",
+      count: 12,
+      users: [
+        { author: "pixel_panda", platform: "twitch", count: 5 },
+        { author: "loyal_viewer", platform: "twitch", count: 4 },
+        { author: "yt_fan", platform: "youtube", count: 3 },
+      ],
+    },
+    {
+      key: "gg",
+      content: "gg",
+      count: 9,
+      users: [
+        { author: "chatter_two", platform: "twitch", count: 3 },
+        { author: "yt_fan", platform: "youtube", count: 2 },
+      ],
+    },
+  ],
+  repeatedTotal: 26,
+  totalMessages: 606,
+  chatters: 169,
+  mods: [
+    { author: "mod_sue", platform: "twitch", count: 31 },
+    { author: "Nightbot", platform: "twitch", count: 2 },
+    { author: "yt_mod", platform: "youtube", count: 5 },
+    { author: "luan_scheider", platform: "twitch", count: 13 },
+  ],
+};
+
 const DEV_YOUTUBE_VIDEO_ID = "dQw4w9WgXcQ";
 const DEV_YT_BAN_TARGET = {
   channelId: "UCdevbanuser",
@@ -949,6 +986,41 @@ export default function ChatPreview() {
             <div className="dev-preview-stack">
               <CelebrationBanner celebration={CELEBRATION} onDismiss={noop} />
             </div>
+          </SectionCard>
+
+          <SectionCard title="Side drawers · stats, notes, history">
+            <div className="dev-preview-drawers">
+              <div className="dev-preview-drawer-pane dev-preview-drawer-pane--narrow">
+                <ChatStatsOverlay
+                  stats={DEV_CHAT_STATS}
+                  timeWindow="all"
+                  onTimeWindowChange={noop}
+                  streamStartedAt={new Date(2026, 0, 1, 19, 32)}
+                  onClose={noop}
+                  onResetEntries={noop}
+                />
+              </div>
+              <div className="dev-preview-drawer-pane dev-preview-drawer-pane--medium">
+                <StreamNotesOverlay
+                  channel="preview_channel"
+                  streamStartedAt={new Date(2026, 0, 1, 19, 32)}
+                  onClose={noop}
+                />
+              </div>
+              <div className="dev-preview-drawer-pane dev-preview-drawer-pane--wide">
+                <ChatterHistoryOverlay
+                  author="preview_viewer"
+                  channel="preview_channel"
+                  platform="youtube"
+                  onClose={noop}
+                />
+              </div>
+            </div>
+            <p className="dev-preview-note">
+              Three narrow chat columns. The drawers stay inside their pane,
+              keep the close button visible, and wrap their controls instead of
+              clipping them.
+            </p>
           </SectionCard>
 
           <SectionCard title="Overlay stack · ad break notice">
