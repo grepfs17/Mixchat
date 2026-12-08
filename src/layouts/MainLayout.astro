@@ -344,8 +344,22 @@ const canonical = canonicalUrl ?? resolvedOgUrl;
                 </span>
 
                 <nav class="app-footer__legal" aria-label="Legal">
-                    <a href="/privacy">Privacy</a>
-                    <a href="/terms">Terms</a>
+                    <a
+                        href="/privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Privacy policy (opens in a new tab)"
+                    >
+                        Privacy
+                    </a>
+                    <a
+                        href="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Terms of service (opens in a new tab)"
+                    >
+                        Terms
+                    </a>
                     <a
                         href="https://www.gnu.org/licenses/agpl-3.0.html"
                         target="_blank"
@@ -360,7 +374,9 @@ const canonical = canonicalUrl ?? resolvedOgUrl;
                     <a
                         class="app-footer__chip"
                         href="/notes"
-                        title="View all your saved stream notes"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="View all your saved stream notes (opens in a new tab)"
                     >
                         Notes
                     </a>
