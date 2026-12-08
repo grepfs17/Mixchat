@@ -96,4 +96,66 @@ describe("DesktopYouTubeChat placement", () => {
 
     expect(mocks.youtubeChatSync).toHaveBeenCalledTimes(3);
   });
+
+  it("ignores a stale success from a replaced video", async () => {
+    let resolveOld: () => void = () => {};
+    const oldSync = new Promise<void>((resolve) => {
+      resolveOld = resolve;
+    });
+    mocks.youtubeChatSync
+      .mockReturnValueOnce(oldSync)
+      .mockRejectedValueOnce(new Error("shell unavailable"));
+
+    const { rerender } = render(
+      <DesktopYouTubeChat videoId="oldvideo111" />,
+    );
+    await act(async () => {});
+
+    rerender(<DesktopYouTubeChat videoId="newvideo222" />);
+    await act(async () => {});
+
+    expect(
+      screen.getByText("Could not open the official YouTube chat."),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      resolveOld();
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.getByText("Could not open the official YouTube chat."),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores a stale error from a replaced video", async () => {
+    let rejectOld: (reason: unknown) => void = () => {};
+    const oldSync = new Promise<void>((_, reject) => {
+      rejectOld = reject;
+    });
+    mocks.youtubeChatSync
+      .mockReturnValueOnce(oldSync)
+      .mockResolvedValueOnce(undefined);
+
+    const { rerender } = render(
+      <DesktopYouTubeChat videoId="oldvideo111" />,
+    );
+    await act(async () => {});
+
+    rerender(<DesktopYouTubeChat videoId="newvideo222" />);
+    await act(async () => {});
+
+    expect(
+      screen.queryByText("Could not open the official YouTube chat."),
+    ).toBeNull();
+
+    await act(async () => {
+      rejectOld(new Error("old failure"));
+      await Promise.resolve();
+    });
+
+    expect(
+      screen.queryByText("Could not open the official YouTube chat."),
+    ).toBeNull();
+  });
 });

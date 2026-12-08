@@ -133,4 +133,73 @@ describe("concurrent session startup", () => {
     expect(client.getInfo).toHaveBeenCalledTimes(1);
     expect(chats).toHaveLength(1);
   });
+
+  it("waits for the shared setup before reusing a starting session", async () => {
+    const chats: FakeChat[] = [];
+    let releaseInfo!: (value: unknown) => void;
+    const client = {
+      getInfo: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            releaseInfo = resolve;
+          }),
+      ),
+    };
+    mocks.getInnertube.mockResolvedValue(client);
+
+    const first = openStream("CONCURRENT2");
+    // Let the first request publish the session and enter getInfo().
+    await settle();
+    const second = openStream("CONCURRENT2");
+
+    let secondSettled = false;
+    void second.then(() => {
+      secondSettled = true;
+    });
+    // The second request can see the session, but setup has not finished.
+    await settle();
+    expect(secondSettled).toBe(false);
+
+    releaseInfo({
+      getLiveChat: () => {
+        const chat = new FakeChat();
+        chats.push(chat);
+        return chat;
+      },
+    });
+    const [firstRes, secondRes] = await Promise.all([first, second]);
+    collectSse(firstRes);
+    collectSse(secondRes);
+    await settle();
+
+    expect(firstRes.status).toBe(200);
+    expect(secondRes.status).toBe(200);
+    expect(client.getInfo).toHaveBeenCalledTimes(1);
+    expect(chats).toHaveLength(1);
+  });
+
+  it("rejects every concurrent waiter when shared setup fails", async () => {
+    let rejectInfo!: (err: unknown) => void;
+    const client = {
+      getInfo: vi.fn(
+        () =>
+          new Promise((_, reject) => {
+            rejectInfo = reject;
+          }),
+      ),
+    };
+    mocks.getInnertube.mockResolvedValue(client);
+
+    const first = openStream("CONCURRENT3");
+    await settle();
+    const second = openStream("CONCURRENT3");
+    await settle();
+    expect(client.getInfo).toHaveBeenCalledTimes(1);
+
+    rejectInfo(new Error("boom"));
+    const [firstRes, secondRes] = await Promise.all([first, second]);
+
+    expect(firstRes.status).toBe(500);
+    expect(secondRes.status).toBe(500);
+  });
 });

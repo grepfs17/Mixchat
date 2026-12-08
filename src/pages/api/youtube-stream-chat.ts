@@ -283,6 +283,12 @@ interface ChatSession {
   /** Pending 30s teardown after a non-transient chat error. */
   teardownTimer: ReturnType<typeof setTimeout> | null;
   ready: Promise<void>;
+  /**
+   * Resolves once the initial `startChat()` setup (including `getInfo()`)
+   * succeeds, and rejects for every waiter if it fails. Concurrent requests
+   * share this so none of them observe a half-built session.
+   */
+  setup: Promise<void>;
 }
 
 const activeLiveChats = new Map<string, ChatSession>();
@@ -883,6 +889,10 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
   let session = activeLiveChats.get(sessionKey);
   if (session) {
     session.lastUpdate = Date.now();
+    // Another request may still be building this session. Wait for its setup
+    // so a failure propagates instead of handing out a session that is about
+    // to be discarded.
+    await session.setup;
     return session;
   }
 
@@ -924,6 +934,7 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
   const started = activeLiveChats.get(sessionKey);
   if (started) {
     started.lastUpdate = Date.now();
+    await started.setup;
     return started;
   }
 
@@ -952,6 +963,18 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
     }
   }
 
+  // Shared setup promise. The session is published before `startChat()` so
+  // concurrent requests can join it, but they must await this before using it.
+  let resolveSetup: () => void = () => {};
+  let rejectSetup: (err: unknown) => void = () => {};
+  const setup = new Promise<void>((resolve, reject) => {
+    resolveSetup = resolve;
+    rejectSetup = reject;
+  });
+  // Setup can fail with no concurrent waiter attached, so keep the rejection
+  // from surfacing as unhandled.
+  void setup.catch(() => {});
+
   session = {
     key: sessionKey,
     yt: innertubeClient,
@@ -968,6 +991,7 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
     restartTimer: null,
     teardownTimer: null,
     ready: Promise.resolve(),
+    setup,
   };
   const sessionRef = session;
   activeLiveChats.set(sessionKey, sessionRef);
@@ -1620,6 +1644,7 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
 
   try {
     await startChat();
+    resolveSetup();
   } catch (err) {
     try {
       sessionRef.chat?.stop();
@@ -1627,6 +1652,7 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
     if (activeLiveChats.get(sessionKey) === sessionRef) {
       activeLiveChats.delete(sessionKey);
     }
+    rejectSetup(err);
     throw err;
   }
 

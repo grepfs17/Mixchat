@@ -50,10 +50,12 @@ export default function DesktopYouTubeChat({ videoId }: { videoId: string }) {
       syncInFlight = true;
       youtubeChatSync(videoId, box)
         .then(() => {
+          if (cancelled) return;
           lastPlaced = key;
           setError(null);
         })
         .catch((reason: unknown) => {
+          if (cancelled) return;
           setError(reason instanceof Error ? reason.message : String(reason));
         })
         .finally(() => {

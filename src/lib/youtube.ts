@@ -4,7 +4,7 @@ import { getPoToken } from "./potoken";
 import { YT_USER_AGENT } from "./constants";
 
 let yt: Innertube | null = null;
-let isInitializing = false;
+let initPromise: Promise<Innertube> | null = null;
 
 Parser.setParserErrorHandler(({ error_type }) => {
   if (error_type === "class_not_found") return;
@@ -467,6 +467,8 @@ export function createInnertubeFetch({
 
 export async function getInnertube() {
   if (yt) return yt;
+  // Concurrent callers share the in-progress initialization instead of failing.
+  if (initPromise) return initPromise;
 
   const timeSince403 = Date.now() - last403Time;
   if (timeSince403 < COOLDOWN_AFTER_403_MS) {
@@ -476,28 +478,27 @@ export async function getInnertube() {
     );
   }
 
-  if (isInitializing) {
-    throw new Error("[YouTube] Innertube initialization already in progress");
-  }
-  isInitializing = true;
+  initPromise = (async () => {
+    try {
+      const innertubeOptions = await buildInnertubeOptions();
+      innertubeOptions.fetch = createInnertubeFetch({
+        baseUserAgent: innertubeOptions.user_agent,
+      });
 
-  try {
-    const innertubeOptions = await buildInnertubeOptions();
-    innertubeOptions.fetch = createInnertubeFetch({
-      baseUserAgent: innertubeOptions.user_agent,
-    });
-
-    yt = await Innertube.create(innertubeOptions);
-    return yt;
-  } catch (error) {
-    yt = null;
-    if (error instanceof Error && /status code 403/i.test(error.message)) {
-      last403Time = Date.now();
+      yt = await Innertube.create(innertubeOptions);
+      return yt;
+    } catch (error) {
+      yt = null;
+      if (error instanceof Error && /status code 403/i.test(error.message)) {
+        last403Time = Date.now();
+      }
+      throw error;
+    } finally {
+      initPromise = null;
     }
-    throw error;
-  } finally {
-    isInitializing = false;
-  }
+  })();
+
+  return initPromise;
 }
 
 export async function getYoutubeAccessToken(
