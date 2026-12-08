@@ -21,6 +21,7 @@ import { sendYouTubeChatMessage } from "../../../lib/youtubeChat";
 import EmoteMenu from "../../EmoteMenu";
 import PresetMessages from "./PresetMessages";
 import AutocompleteMenu, { MenuItem } from "./AutocompleteMenu";
+import TwitchCharCounter from "./TwitchCharCounter";
 import { useChatInputCore } from "../../../hooks/chat/useChatInputCore";
 
 interface YTMessage {
@@ -484,6 +485,10 @@ const UnifiedInput = ({
           autoComplete="off"
           autoCapitalize="off"
         />
+
+        {showTwitchFeatures && (
+          <TwitchCharCounter length={core.message.trim().length} />
+        )}
 
         <PlatformToggle
           sendTarget={sendTarget}

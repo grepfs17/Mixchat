@@ -169,6 +169,25 @@
     opacity: 0.5;
 }
 
+.twitch-char-counter {
+    flex-shrink: 0;
+    padding: 0 4px;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    user-select: none;
+}
+
+.twitch-char-counter.near-limit {
+    color: var(--color-warning-text);
+}
+
+.twitch-char-counter.over-limit {
+    color: var(--color-notification-error);
+    font-weight: 600;
+}
+
 .emote-picker-button {
     padding: 0;
     width: 26px;

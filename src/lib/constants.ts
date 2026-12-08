@@ -24,6 +24,9 @@ export const IS_DESKTOP_DEV =
   typeof process !== "undefined" &&
   process.env?.MIXCHAT_DESKTOP_DEV === "1";
 
+/** Twitch caps chat messages at 500 characters on both Helix and IRC. */
+export const TWITCH_CHAT_MESSAGE_LIMIT = 500;
+
 /** Twitch OAuth scopes requested by both the web and desktop login flows. */
 export const TWITCH_SCOPES =
   "chat:read chat:edit user:read:email user:read:follows user:read:emotes user:read:subscriptions channel:read:redemptions channel:read:hype_train channel:read:polls channel:manage:polls channel:read:predictions channel:manage:predictions bits:read moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:warnings moderator:manage:automod moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:moderators moderator:read:vips user:read:moderated_channels user:write:chat channel:manage:broadcast channel:manage:raids moderator:read:followers moderation:read channel:read:ads channel:manage:ads channel:edit:commercial";

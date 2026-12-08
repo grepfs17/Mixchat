@@ -11,6 +11,7 @@ import { useModerationContext } from "../../../contexts/ModerationContext";
 import EmoteMenu from "../../EmoteMenu";
 import PresetMessages from "./PresetMessages";
 import AutocompleteMenu, { MenuItem } from "./AutocompleteMenu";
+import TwitchCharCounter from "./TwitchCharCounter";
 import { useChatInputCore } from "../../../hooks/chat/useChatInputCore";
 import type { UseAutocompleteReturn } from "../../../hooks/chat/useAutocomplete";
 
@@ -252,6 +253,8 @@ const MessageInput = ({
           autoComplete="off"
           autoCapitalize="off"
         />
+
+        <TwitchCharCounter length={core.message.trim().length} />
 
         <ChatAutocomplete
           ac={core.emoteAC}
