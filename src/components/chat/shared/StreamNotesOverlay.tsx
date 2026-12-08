@@ -7,9 +7,11 @@ import {
   MdEdit,
   MdEditNote,
   MdOpenInNew,
+  MdPlayArrow,
   MdSearch,
 } from "react-icons/md";
 import { FaYoutube } from "react-icons/fa";
+import { isPlainLeftClick } from "../../../lib/click";
 import {
   MAX_NOTE_LENGTH,
   createNote,
@@ -19,6 +21,7 @@ import {
   noteStreamKey,
   noteStreamLabel,
   noteStreamStartMs,
+  noteVodOffsetMs,
   noteVodTimeUrl,
   noteVodUrl,
   noteYoutubeUrl,
@@ -41,6 +44,8 @@ interface StreamNotesOverlayProps {
   youtubeVideoId?: string | null;
   streamTitle?: string | null;
   getVodOffsetMs?: () => number | null;
+  /** Opens a Twitch VOD (or the channel's VOD list when null) inside Mixchat. */
+  onOpenVod?: (vodId: string | null, offsetMs: number | null) => void;
   onClose: () => void;
 }
 
@@ -50,6 +55,7 @@ interface StreamNotesHeaderProps {
   streamSinceLabel: string | null;
   currentVodUrl: string | null;
   youtubeVideoId: string | null;
+  onOpenVod?: (vodId: string | null, offsetMs: number | null) => void;
   onClose: () => void;
 }
 
@@ -59,6 +65,7 @@ function StreamNotesHeader({
   streamSinceLabel,
   currentVodUrl,
   youtubeVideoId,
+  onOpenVod,
   onClose,
 }: StreamNotesHeaderProps) {
   return (
@@ -83,7 +90,20 @@ function StreamNotesHeader({
             href={currentVodUrl}
             target="_blank"
             rel="noopener noreferrer"
-            title={vodId ? "Watch this VOD" : "Open this channel's VODs"}
+            title={
+              onOpenVod
+                ? vodId
+                  ? "Watch this VOD in Mixchat"
+                  : "Open this channel's VODs in Mixchat"
+                : vodId
+                  ? "Watch this VOD"
+                  : "Open this channel's VODs"
+            }
+            onClick={(event) => {
+              if (!onOpenVod || !isPlainLeftClick(event)) return;
+              event.preventDefault();
+              onOpenVod(vodId, null);
+            }}
           >
             {vodId ? "Watch VOD" : "VODs"}
           </a>
@@ -105,7 +125,14 @@ function StreamNotesHeader({
           href="/notes"
           target="_blank"
           rel="noopener noreferrer"
+          data-notes-archive-link
           title="View all stream notes"
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            window.dispatchEvent(new Event("mixchat:show-notes-archive"));
+            onClose();
+          }}
         >
           All notes
         </a>
@@ -129,6 +156,7 @@ export default function StreamNotesOverlay({
   youtubeVideoId = null,
   streamTitle = null,
   getVodOffsetMs,
+  onOpenVod,
   onClose,
 }: StreamNotesOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -408,6 +436,15 @@ export default function StreamNotesOverlay({
       .catch(() => {});
   }, []);
 
+  const handleOpenVod = useCallback(
+    (targetVodId: string | null, offsetMs: number | null) => {
+      if (!onOpenVod) return;
+      onOpenVod(targetVodId, offsetMs);
+      onClose();
+    },
+    [onClose, onOpenVod],
+  );
+
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return notes;
@@ -427,6 +464,7 @@ export default function StreamNotesOverlay({
         streamSinceLabel={streamSinceLabel}
         currentVodUrl={currentVodUrl}
         youtubeVideoId={youtubeVideoId}
+        onOpenVod={onOpenVod ? handleOpenVod : undefined}
         onClose={onClose}
       />
 
@@ -511,12 +549,25 @@ export default function StreamNotesOverlay({
                         target="_blank"
                         rel="noopener noreferrer"
                         title={
-                          note.vodId
-                            ? "Open Twitch VOD at this time"
-                            : "Open channel VODs"
+                          onOpenVod
+                            ? note.vodId
+                              ? "Watch this VOD at this time in Mixchat"
+                              : "Open this channel's VODs in Mixchat"
+                            : note.vodId
+                              ? "Open Twitch VOD at this time"
+                              : "Open channel VODs"
                         }
+                        onClick={(event) => {
+                          if (!onOpenVod || !isPlainLeftClick(event)) return;
+                          event.preventDefault();
+                          handleOpenVod(note.vodId, noteVodOffsetMs(note));
+                        }}
                       >
-                        <MdOpenInNew size={13} />
+                        {onOpenVod ? (
+                          <MdPlayArrow size={13} />
+                        ) : (
+                          <MdOpenInNew size={13} />
+                        )}
                         <span>{formatElapsed(elapsedFor(note))}</span>
                       </a>
                     )}
@@ -643,6 +694,12 @@ export default function StreamNotesOverlay({
                     href={vodUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    title={onOpenVod ? "Open in Mixchat" : undefined}
+                    onClick={(event) => {
+                      if (!onOpenVod || !isPlainLeftClick(event)) return;
+                      event.preventDefault();
+                      handleOpenVod(note.vodId, noteVodOffsetMs(note));
+                    }}
                   >
                     {note.vodId ? "Watch VOD" : "VOD list"}
                   </a>

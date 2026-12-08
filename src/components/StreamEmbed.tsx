@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import HLS from "hls.js";
 import StreamEmbedPlaceholder from "./StreamEmbedPlaceholder";
 import StreamAuthBadge from "./StreamAuthBadge";
+import { formatVodTimeParam } from "../lib/notes/types";
 
 // Twitch Player JS API types
 declare global {
@@ -34,6 +35,8 @@ declare global {
             muted?: boolean;
             quality?: string;
             theme?: "light" | "dark";
+            /** VOD start time such as `1h2m3s`. */
+            time?: string;
           },
         ): TwitchEmbed;
         AUTHENTICATE: string;
@@ -69,6 +72,8 @@ export interface TwitchPlayer {
   setQuality(quality: TwitchQuality): void;
   setVolume(volume: number): void;
   getVolume(): number;
+  /** Seeks to a timestamp in seconds. Does not work for live streams. */
+  seek(timestamp: number): void;
   addEventListener(event: string, callback: () => void): void;
   removeEventListener(event: string, callback: () => void): void;
 }
@@ -276,12 +281,25 @@ function resolutionHeight(resolution: string | undefined): number | null {
 
 // Renders a Twitch stream using the Twitch Player JS API
 
+function seekVodToStart(player: TwitchPlayer, startTimeMs: number): void {
+  const target = Math.max(0, startTimeMs / 1000);
+  try {
+    const current = player.getCurrentTime();
+    if (Number.isFinite(current) && Math.abs(current - target) < 2) return;
+    player.seek(target);
+  } catch {
+    // The player can reject commands until it is ready.
+  }
+}
+
 export function TwitchJSEmbed({
   channelName,
   videoId,
   parentDomain,
   oauthToken,
   defaultResolution,
+  startTimeMs,
+  startTimeRequestId,
   onPlayerReady,
 }: {
   channelName?: string;
@@ -289,6 +307,8 @@ export function TwitchJSEmbed({
   parentDomain: string;
   oauthToken?: string;
   defaultResolution?: string;
+  startTimeMs?: number | null;
+  startTimeRequestId?: number;
   onPlayerReady?: (player: TwitchPlayer | null) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -302,13 +322,30 @@ export function TwitchJSEmbed({
   const previousChannelRef = useRef(channelName);
   const oauthTokenRef = useRef(oauthToken);
   const resolutionRef = useRef(defaultResolution);
+  const startTimeMsRef = useRef(startTimeMs);
   const onPlayerReadyRef = useRef(onPlayerReady);
   useEffect(() => {
     channelRef.current = channelName;
     oauthTokenRef.current = oauthToken;
     resolutionRef.current = defaultResolution;
+    startTimeMsRef.current = startTimeMs;
     onPlayerReadyRef.current = onPlayerReady;
-  }, [channelName, oauthToken, defaultResolution, onPlayerReady]);
+  }, [
+    channelName,
+    oauthToken,
+    defaultResolution,
+    startTimeMs,
+    onPlayerReady,
+  ]);
+
+  // Seek when the requested start time changes on an already-mounted VOD, or
+  // when the same moment is requested again from the notes overlay.
+  useEffect(() => {
+    if (playerEpoch === 0) return;
+    const player = playerRef.current;
+    if (!videoId || startTimeMs == null || !player) return;
+    seekVodToStart(player, startTimeMs);
+  }, [startTimeMs, startTimeRequestId, videoId, playerEpoch]);
 
   // Coerce to boolean so we only recreate when token *presence* changes
   // (absent → present), not on every token value change (e.g. periodic refresh).
@@ -331,6 +368,7 @@ export function TwitchJSEmbed({
         const initialQuality = resolutionHeight(resolutionRef.current)
           ? resolutionRef.current
           : undefined;
+        const initialStartMs = startTimeMsRef.current;
         const embed = new window.Twitch.Embed(playerId, {
           width: "100%",
           height: "100%",
@@ -341,6 +379,11 @@ export function TwitchJSEmbed({
           // Undocumented player option, consumed by the embed iframe as the
           // initial rendition so it never starts on Auto before our API call.
           ...(initialQuality ? { quality: initialQuality } : {}),
+          // Start the VOD at the requested moment. The READY listener below
+          // repeats the seek because some embeds ignore this option.
+          ...(videoId && initialStartMs != null
+            ? { time: formatVodTimeParam(initialStartMs) }
+            : {}),
           // @ts-ignore - The Embed API supports oauth_token despite some type definitions
           ...(oauthTokenRef.current
             ? { oauth_token: oauthTokenRef.current }
@@ -351,6 +394,15 @@ export function TwitchJSEmbed({
         const player = embed.getPlayer();
         embedRef.current = embed;
         playerRef.current = player;
+        const readyEvent = window.Twitch.Embed.VIDEO_READY;
+        if (videoId && readyEvent) {
+          embed.addEventListener(readyEvent, () => {
+            const requestedStart = startTimeMsRef.current;
+            if (requestedStart != null) {
+              seekVodToStart(player, requestedStart);
+            }
+          });
+        }
         setPlayerEpoch((value) => value + 1);
         onPlayerReadyRef.current?.(player);
       });

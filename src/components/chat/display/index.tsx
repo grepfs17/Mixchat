@@ -70,6 +70,8 @@ interface ChatDisplayProps {
   youtubeVideoId?: string | null;
   /** Reads the VOD playhead, in ms, for stream-note timestamps. */
   getVodOffsetMs?: () => number | null;
+  /** Opens a Twitch VOD (or the channel's VOD list when null) inside Mixchat. */
+  onOpenVod?: (vodId: string | null, offsetMs: number | null) => void;
   viewerCount?: number | null;
   onRefreshEmotes?: () => void;
   isRefreshingEmotes?: boolean;
@@ -165,6 +167,7 @@ interface ChatDisplayOverlaysProps {
   vodId?: string | null;
   youtubeVideoId?: string | null;
   getVodOffsetMs?: () => number | null;
+  onOpenVod?: (vodId: string | null, offsetMs: number | null) => void;
   chatStatsOpen: boolean;
   chatStats: ChatStatsResult | null;
   chatStatsLoading: boolean;
@@ -206,6 +209,7 @@ function ChatDisplayOverlays({
   vodId,
   youtubeVideoId,
   getVodOffsetMs,
+  onOpenVod,
   chatStatsOpen,
   chatStats,
   chatStatsLoading,
@@ -296,6 +300,7 @@ function ChatDisplayOverlays({
           youtubeVideoId={youtubeVideoId ?? null}
           streamTitle={streamTitle ?? null}
           getVodOffsetMs={getVodOffsetMs}
+          onOpenVod={onOpenVod}
           onClose={onCloseStreamNotes}
         />
       )}
@@ -325,6 +330,7 @@ const ChatDisplay = ({
   vodId,
   youtubeVideoId,
   getVodOffsetMs,
+  onOpenVod,
   viewerCount,
   onRefreshEmotes,
   isRefreshingEmotes = false,
@@ -906,6 +912,7 @@ const ChatDisplay = ({
         vodId={vodId}
         youtubeVideoId={youtubeVideoId}
         getVodOffsetMs={getVodOffsetMs}
+        onOpenVod={onOpenVod}
         chatStatsOpen={chatStatsOpen}
         chatStats={chatStats}
         chatStatsLoading={chatStatsLoading}

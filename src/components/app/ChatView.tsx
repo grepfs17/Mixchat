@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import {
   FaTimes,
@@ -25,6 +25,8 @@ import type { YoutubeStreamsState } from "../../hooks/app/useYoutubeStreams";
 import type { HlsQuality, PlayerType } from "../../hooks/app/useEmbedState";
 import type { VodChatPlayerLike } from "../../hooks/chat/useVodChat";
 import { resolveUnifyChatEnabled } from "../../lib/chatLayout";
+import type { MixchatVodDeepLink } from "../../lib/notes/types";
+import { listenToOpenVodEvents } from "../../lib/openVodEvent";
 
 interface ChatViewProps {
   twitchSession?: PlatformSession;
@@ -57,6 +59,13 @@ interface ChatViewProps {
   onYoutubeLogin: () => void;
   onChannelSelect: (channelId: string) => void;
   chatSettings: UseChatSettingsResult;
+  /** VOD requested by a Mixchat deep link, applied after channel restore. */
+  initialVod?: MixchatVodDeepLink | null;
+  /**
+   * Signals the deep link was consumed, so the owner can drop it and a later
+   * remount of this view cannot reopen the same VOD again.
+   */
+  onInitialVodConsumed?: () => void;
 }
 
 function resolveChannelOwnership(
@@ -149,6 +158,8 @@ export default function ChatView({
   onYoutubeLogin,
   onChannelSelect,
   chatSettings,
+  initialVod = null,
+  onInitialVodConsumed,
 }: ChatViewProps) {
   const {
     unifyChatEnabled,
@@ -201,6 +212,8 @@ export default function ChatView({
   } | null>(null);
   const [archiveChannel, setArchiveChannel] = useState<string | null>(null);
   const vodPlayerRef = useRef<VodChatPlayerLike | null>(null);
+  const initialVodAppliedRef = useRef(false);
+  const vodSeekRequestRef = useRef(0);
 
   // Browsing VODs/clips is available automatically when offline, or manually
   // while live through the archive toggle in the embed header.
@@ -224,6 +237,95 @@ export default function ChatView({
       );
     },
     [selectedTwitchChannelName],
+  );
+
+  // Open a VOD selected from stream notes in the archive player. A null id
+  // falls back to the channel's VOD list when the exact archive is unknown.
+  const openVod = useCallback(
+    (targetVodId: string | null, offsetMs: number | null) => {
+      if (!selectedTwitchChannelName) return;
+      setShowStreamEmbed(true);
+      setArchiveChannel(selectedTwitchChannelName);
+      if (targetVodId) {
+        vodSeekRequestRef.current += 1;
+      }
+      setActiveMediaState(
+        targetVodId
+          ? {
+              channel: selectedTwitchChannelName,
+              media: {
+                type: "vod",
+                id: targetVodId,
+                startTimeMs:
+                  typeof offsetMs === "number" && Number.isFinite(offsetMs)
+                    ? Math.max(0, Math.round(offsetMs))
+                    : undefined,
+                startTimeRequestId: vodSeekRequestRef.current,
+              },
+            }
+          : null,
+      );
+    },
+    [selectedTwitchChannelName, setShowStreamEmbed],
+  );
+
+  // The deep link is consumed by the first channel selection: applied when it
+  // matches, dropped when the viewer lands elsewhere first. Consuming reports
+  // back to the owner, which clears it, so a later remount cannot reopen it.
+  useEffect(() => {
+    if (!initialVod || initialVodAppliedRef.current) return;
+    if (!selectedTwitchChannelName) return;
+    initialVodAppliedRef.current = true;
+    onInitialVodConsumed?.();
+    if (
+      initialVod.channel.toLowerCase() !==
+      selectedTwitchChannelName.toLowerCase()
+    ) {
+      return;
+    }
+    setShowStreamEmbed(true);
+    setArchiveChannel(selectedTwitchChannelName);
+    if (initialVod.vodId) {
+      setActiveMediaState({
+        channel: selectedTwitchChannelName,
+        media: {
+          type: "vod",
+          id: initialVod.vodId,
+          startTimeMs: initialVod.offsetMs ?? undefined,
+        },
+      });
+    }
+    // Drop the deep-link query so a reload or channel change does not reopen it.
+    window.history.replaceState(
+      {},
+      "",
+      `/channel/${encodeURIComponent(selectedTwitchChannelName)}`,
+    );
+  }, [
+    initialVod,
+    onInitialVodConsumed,
+    selectedTwitchChannelName,
+    setShowStreamEmbed,
+  ]);
+
+  // Notes-archive links ask this viewer to open the VOD in-app. When the note
+  // belongs to another channel nothing handles the request and the link keeps
+  // its normal navigation to the deep-link route.
+  useEffect(
+    () =>
+      listenToOpenVodEvents((event) => {
+        const { detail } = event;
+        if (!detail?.channel || !selectedTwitchChannelName) return;
+        if (
+          detail.channel.toLowerCase() !==
+          selectedTwitchChannelName.toLowerCase()
+        ) {
+          return;
+        }
+        openVod(detail.vodId, detail.offsetMs);
+        event.preventDefault();
+      }),
+    [openVod, selectedTwitchChannelName],
   );
 
   const closeArchive = useCallback(() => {
@@ -331,6 +433,7 @@ export default function ChatView({
           onToggleStreamEmbed={() => setShowStreamEmbed(!showStreamEmbed)}
           activeVodId={activeVodId}
           vodPlayerRef={vodPlayerRef}
+          onOpenVod={openVod}
           viewerCount={viewerCount}
           linkedYoutubeUrl={linkedYoutubeUrl || undefined}
           youtubeStreams={youtubeStreams}

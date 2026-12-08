@@ -434,6 +434,7 @@ function UnifiedChatContent({
           streamStartedAt={streamStartedAt}
           vodId={activeVodId}
           getVodOffsetMs={getVodOffsetMs}
+          onOpenVod={appProps.onOpenVod}
           youtubeVideoId={youtubeVideoId}
           viewerCount={displayViewerCount}
           hideViewerCount={hideViewerCount}
@@ -662,6 +663,7 @@ function SplitChatContent({
               streamStartedAt={streamStartedAt}
               vodId={activeVodId}
               getVodOffsetMs={getVodOffsetMs}
+              onOpenVod={appProps.onOpenVod}
               viewerCount={displayViewerCount}
               hideViewerCount={hideViewerCount}
               onRefreshEmotes={handleRefreshEmotes}

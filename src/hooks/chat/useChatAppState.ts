@@ -95,6 +95,8 @@ export interface ChatAppStateProps {
   emoteAutocompleteMode?: EmoteAutocompleteMode;
   activeVodId?: string | null;
   vodPlayerRef?: RefObject<VodChatPlayerLike | null>;
+  /** Opens a Twitch VOD (or the channel's VOD list when null) inside Mixchat. */
+  onOpenVod?: (vodId: string | null, offsetMs: number | null) => void;
   /** Live broadcast resolution shared with the embed player. */
   youtubeStreams?: YoutubeStreamsState;
 }

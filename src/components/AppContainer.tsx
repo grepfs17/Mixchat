@@ -1,4 +1,11 @@
-import { useState, useCallback, useMemo } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { SettingsProvider } from "../contexts/SettingsContext";
 import { useStreamMonitor } from "../hooks/app/useStreamMonitor";
 import { useAuthSessions } from "../hooks/app/useAuthSessions";
@@ -12,6 +19,10 @@ import { useMyChannelInfo } from "../hooks/app/useMyChannelInfo";
 import { useAppModals } from "../hooks/app/useAppModals";
 import { useInitialLoading } from "../hooks/app/useInitialLoading";
 import { useChannelSelection } from "../hooks/app/useChannelSelection";
+import {
+  parseMixchatVodDeepLink,
+  type MixchatVodDeepLink,
+} from "../lib/notes/types";
 import { IS_TWITCH_ONLY } from "../lib/constants";
 // storageMigration runs at import time, importing it triggers the migration.
 import "../lib/storageMigration";
@@ -23,6 +34,9 @@ import HomeChannelView from "./app/HomeChannelView";
 import ChatView from "./app/ChatView";
 import AppModals from "./app/AppModals";
 import LoadingScreen, { type LoadingStep } from "./app/LoadingScreen";
+
+// Loaded on first open so the notes archive stays out of the landing bundle.
+const NotesArchiveModal = lazy(() => import("./notes/NotesArchiveModal"));
 
 export interface TwitchChannel {
   id: string;
@@ -54,6 +68,48 @@ export default function AppContainer() {
   } = useAuthSessions();
   const [streamTransition, setStreamTransition] =
     useState<StreamTransitionInfo | null>(null);
+  // Captured before channel restore rewrites the URL, so a notes link can open
+  // its VOD once the selected channel is known. ChatView reports the consume,
+  // which drops it so a later remount cannot reopen the same VOD.
+  const [initialVod, setInitialVod] = useState<MixchatVodDeepLink | null>(() =>
+    typeof window === "undefined"
+      ? null
+      : parseMixchatVodDeepLink(
+          window.location.pathname,
+          window.location.search,
+        ),
+  );
+  const consumeInitialVod = useCallback(() => setInitialVod(null), []);
+  const [showNotesArchive, setShowNotesArchive] = useState(false);
+  const closeNotesArchive = useCallback(() => setShowNotesArchive(false), []);
+
+  // The footer link and the stream-notes drawer both open the archive as a
+  // modal. Links keep their /notes href as a no-JS and modified-click fallback.
+  useEffect(() => {
+    const openArchive = () => setShowNotesArchive(true);
+    const handleLinkClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest("[data-notes-archive-link]")) return;
+      event.preventDefault();
+      setShowNotesArchive(true);
+    };
+    window.addEventListener("mixchat:show-notes-archive", openArchive);
+    document.addEventListener("click", handleLinkClick);
+    return () => {
+      window.removeEventListener("mixchat:show-notes-archive", openArchive);
+      document.removeEventListener("click", handleLinkClick);
+    };
+  }, []);
   const {
     twitchChannels,
     allTwitchChannels,
@@ -207,7 +263,9 @@ export default function AppContainer() {
   const handleTwitchLogout = useCallback(() => {
     twitchLogout();
     resetChannels();
-  }, [twitchLogout, resetChannels]);
+    // A deep-linked VOD never survives an account switch.
+    consumeInitialVod();
+  }, [consumeInitialVod, twitchLogout, resetChannels]);
 
   // While sessions are being restored and channels are loading, show the
   // staged loading screen so the wait is informative.
@@ -215,10 +273,22 @@ export default function AppContainer() {
     return <LoadingScreen steps={loadingSteps} />;
   }
 
+  const notesArchiveModal = showNotesArchive ? (
+    <Suspense fallback={<div className="notes-modal-overlay" aria-busy="true" />}>
+      <NotesArchiveModal onClose={closeNotesArchive} />
+    </Suspense>
+  ) : null;
+
   // Not logged in and not loading, show the landing page
   if (!isLoggingIn && !sessions.twitch) {
     return (
-      <LandingPage onTwitchLogin={handleTwitchLogin} twitchOnly={IS_TWITCH_ONLY} />
+      <>
+        <LandingPage
+          onTwitchLogin={handleTwitchLogin}
+          twitchOnly={IS_TWITCH_ONLY}
+        />
+        {notesArchiveModal}
+      </>
     );
   }
 
@@ -259,6 +329,7 @@ export default function AppContainer() {
           onManageYoutubeLinks={() => setShowYoutubeLinker(true)}
           onGoHome={() => {
             clearSelection();
+            consumeInitialVod();
             setStreamTransition(null);
             window.history.pushState({}, "", "/");
           }}
@@ -325,6 +396,8 @@ export default function AppContainer() {
               onYoutubeLogin={handleYoutubeLogin}
               onChannelSelect={handleChannelSelect}
               chatSettings={chatSettings}
+              initialVod={initialVod}
+              onInitialVodConsumed={consumeInitialVod}
             />
           )}
         </div>
@@ -354,6 +427,7 @@ export default function AppContainer() {
           cancelTwitchDevice={cancelTwitchDevice}
           twitchSession={sessions.twitch}
         />
+        {notesArchiveModal}
       </div>
     </SettingsProvider>
   );

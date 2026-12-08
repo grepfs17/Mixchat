@@ -20,10 +20,15 @@ import {
   noteStreamKey,
   noteStreamLabel,
   noteStreamStartMs,
+  noteMixchatVodUrl,
+  noteVodOffsetMs,
   noteVodTimeUrl,
   noteVodUrl,
   normalizeNote,
   noteYoutubeUrl,
+  mixchatChannelVodUrl,
+  parseMixchatVodDeepLink,
+  parseVodTimeParam,
   streamScopeKey,
   youtubeElapsedFor,
   type StreamNote,
@@ -261,6 +266,62 @@ describe("notes types", () => {
     expect(
       noteVodTimeUrl(makeNote("d", "d", { streamStartMs: null })),
     ).toBeNull();
+  });
+
+  it("builds in-app VOD links and parses deep links", () => {
+    expect(mixchatChannelVodUrl("streamer", "123")).toBe(
+      "/channel/streamer?vod=123",
+    );
+    expect(mixchatChannelVodUrl("streamer", null)).toBe(
+      "/channel/streamer?archive=1",
+    );
+
+    expect(
+      noteMixchatVodUrl(
+        makeNote("a", "a", { vodId: "123", vodOffsetMs: 65_000 }),
+      ),
+    ).toBe("/channel/streamer?vod=123&t=1m5s");
+    expect(
+      noteMixchatVodUrl(
+        makeNote("b", "b", {
+          streamStartMs: 1_000,
+          vodOffsetMs: null,
+        }),
+      ),
+    ).toBe("/channel/streamer?archive=1");
+    expect(
+      noteMixchatVodUrl(makeNote("c", "c", { streamStartMs: null })),
+    ).toBeNull();
+
+    expect(
+      noteVodOffsetMs(
+        makeNote("d", "d", { vodId: "123", vodOffsetMs: null }),
+      ),
+    ).toBe(1_000);
+    expect(noteVodOffsetMs(makeNote("e", "e"))).toBeNull();
+
+    expect(parseVodTimeParam("1h2m5s")).toBe(3_725_000);
+    expect(parseVodTimeParam("0s")).toBe(0);
+    // Bare digits, the common Twitch/YouTube `t=65` spelling.
+    expect(parseVodTimeParam("65")).toBe(65_000);
+    expect(parseVodTimeParam("9")).toBe(9_000);
+    expect(parseVodTimeParam("nope")).toBeNull();
+
+    expect(
+      parseMixchatVodDeepLink("/channel/streamer", "?vod=123&t=1m5s"),
+    ).toEqual({
+      channel: "streamer",
+      vodId: "123",
+      offsetMs: 65_000,
+    });
+    expect(parseMixchatVodDeepLink("/channel/streamer", "?archive=1")).toEqual(
+      {
+        channel: "streamer",
+        vodId: null,
+        offsetMs: null,
+      },
+    );
+    expect(parseMixchatVodDeepLink("/", "?vod=123")).toBeNull();
   });
 
   it("stores a linked YouTube video on live notes only", () => {

@@ -99,20 +99,14 @@ describe("NotesArchive", () => {
     const timeLink = screen.getByRole("link", { name: "1m 5s" });
     expect(timeLink).toHaveAttribute(
       "href",
-      "https://www.twitch.tv/videos/999?t=1m5s",
+      "/channel/alpha?vod=999&t=1m5s",
     );
 
     const exactLink = screen.getByRole("link", { name: /watch vod/i });
-    expect(exactLink).toHaveAttribute(
-      "href",
-      "https://www.twitch.tv/videos/999",
-    );
+    expect(exactLink).toHaveAttribute("href", "/channel/alpha?vod=999");
 
     const listLink = screen.getByRole("link", { name: /view vods/i });
-    expect(listLink).toHaveAttribute(
-      "href",
-      "https://www.twitch.tv/alpha/videos",
-    );
+    expect(listLink).toHaveAttribute("href", "/channel/alpha?archive=1");
 
     const youtubeLink = screen.getByTitle(
       "Open YouTube stream at this time",
@@ -129,6 +123,88 @@ describe("NotesArchive", () => {
       "href",
       "https://www.youtube.com/watch?v=abcdefghijk",
     );
+  });
+
+  it("links the group to the exact VOD even when the newest note lacks it", async () => {
+    const streamStart = Date.parse("2026-01-01T12:00:00.000Z");
+    await saveNote(
+      makeNote("older", "older note", {
+        timestampMs: 2_000,
+        anchorMs: 1_000,
+        streamStartMs: streamStart,
+        vodId: "777",
+        vodOffsetMs: 1_000,
+      }),
+    );
+    await saveNote(
+      makeNote("newer", "newer note", {
+        timestampMs: 3_000,
+        anchorMs: 1_000,
+        streamStartMs: streamStart,
+        vodId: null,
+      }),
+    );
+
+    render(<NotesArchive />);
+    await screen.findByText("newer note");
+
+    expect(screen.getByRole("link", { name: /watch vod/i })).toHaveAttribute(
+      "href",
+      "/channel/alpha?vod=777",
+    );
+  });
+
+  it("opens VOD links in the mounted viewer when a handler accepts them", async () => {
+    await saveNote(
+      makeNote("vod", "vod moment", {
+        timestampMs: 3_000,
+        anchorMs: 3_000,
+        streamStartMs: null,
+        vodId: "999",
+        vodOffsetMs: 65_000,
+      }),
+    );
+    const onOpenVod = vi.fn(() => true);
+
+    render(<NotesArchive onOpenVod={onOpenVod} />);
+    await screen.findByText("vod moment");
+
+    const timeEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+    });
+    screen.getByRole("link", { name: "1m 5s" }).dispatchEvent(timeEvent);
+    expect(onOpenVod).toHaveBeenCalledWith("alpha", "999", 65_000);
+    expect(timeEvent.defaultPrevented).toBe(true);
+
+    const groupEvent = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+    });
+    screen.getByRole("link", { name: /watch vod/i }).dispatchEvent(groupEvent);
+    expect(onOpenVod).toHaveBeenLastCalledWith("alpha", "999", null);
+    expect(groupEvent.defaultPrevented).toBe(true);
+  });
+
+  it("keeps the deep-link navigation when no viewer opens the VOD", async () => {
+    await saveNote(
+      makeNote("vod", "vod moment", {
+        timestampMs: 3_000,
+        anchorMs: 3_000,
+        streamStartMs: null,
+        vodId: "999",
+        vodOffsetMs: 65_000,
+      }),
+    );
+    const onOpenVod = vi.fn(() => false);
+
+    render(<NotesArchive onOpenVod={onOpenVod} />);
+    await screen.findByText("vod moment");
+
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    screen.getByRole("link", { name: "1m 5s" }).dispatchEvent(event);
+    expect(onOpenVod).toHaveBeenCalledWith("alpha", "999", 65_000);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it("resolves a live note's VOD and links its timestamp", async () => {
@@ -154,7 +230,7 @@ describe("NotesArchive", () => {
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "1s" })).toHaveAttribute(
         "href",
-        "https://www.twitch.tv/videos/555?t=1s",
+        "/channel/alpha?vod=555&t=1s",
       );
     });
 

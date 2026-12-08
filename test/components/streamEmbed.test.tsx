@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render } from "@testing-library/react";
-import StreamEmbed from "../../src/components/StreamEmbed";
+import { render, waitFor } from "@testing-library/react";
+import StreamEmbed, { TwitchJSEmbed } from "../../src/components/StreamEmbed";
 
 // Mock HLS.js so the module-level import doesn't fail in jsdom
 vi.mock("hls.js", () => ({
@@ -124,6 +124,81 @@ describe("StreamEmbed: effect cleanup", () => {
         call[0].includes("Failed to load stream"),
     );
     expect(errorCalls).toHaveLength(0);
+  });
+});
+
+describe("TwitchJSEmbed VOD start time", () => {
+  it("starts the VOD at the requested note timestamp", async () => {
+    const instances: Array<{
+      options: Record<string, unknown>;
+      player: { seek: ReturnType<typeof vi.fn> };
+    }> = [];
+
+    class FakeEmbed {
+      static VIDEO_READY = "video_ready";
+      static VIDEO_PLAY = "video_play";
+      static AUTHENTICATE = "authenticate";
+
+      options: Record<string, unknown>;
+      player: { seek: ReturnType<typeof vi.fn> } & Record<string, unknown>;
+
+      constructor(_id: string, options: Record<string, unknown>) {
+        this.options = options;
+        this.player = {
+          seek: vi.fn(),
+          setChannel: vi.fn(),
+          destroy: vi.fn(),
+          play: vi.fn(),
+          pause: vi.fn(),
+          getPaused: vi.fn(() => false),
+          getCurrentTime: vi.fn(() => 0),
+          getMuted: vi.fn(() => false),
+          getQualities: vi.fn(() => []),
+          getQuality: vi.fn(() => null),
+          setMuted: vi.fn(),
+          setQuality: vi.fn(),
+          setVolume: vi.fn(),
+          getVolume: vi.fn(() => 1),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        };
+        instances.push(this);
+      }
+
+      getPlayer() {
+        return this.player;
+      }
+
+      addEventListener() {}
+      removeEventListener() {}
+      destroy() {}
+    }
+
+    (window as unknown as { Twitch: unknown }).Twitch = {
+      Embed: FakeEmbed,
+      Player: FakeEmbed,
+    };
+    vi.stubGlobal("requestAnimationFrame", (callback: () => void) => {
+      callback();
+      return 0;
+    });
+
+    render(
+      <TwitchJSEmbed
+        videoId="123"
+        parentDomain="localhost"
+        startTimeMs={65_000}
+      />,
+    );
+
+    await waitFor(() => expect(instances).toHaveLength(1));
+    expect(instances[0].options.video).toBe("123");
+    expect(instances[0].options.time).toBe("1m5s");
+    await waitFor(() =>
+      expect(instances[0].player.seek).toHaveBeenCalledWith(65),
+    );
+
+    delete (window as unknown as { Twitch?: unknown }).Twitch;
   });
 });
 

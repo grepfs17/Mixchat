@@ -152,6 +152,44 @@ export function formatVodTimeParam(ms: number): string {
 }
 
 /**
+ * Parses `1h2m3s` back into milliseconds, or null when malformed. Bare digits
+ * (`t=65`, the common Twitch/YouTube spelling) are treated as seconds.
+ */
+export function parseVodTimeParam(
+  value: string | null | undefined,
+): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) ? seconds * 1000 : null;
+  }
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i.exec(trimmed);
+  if (!match) return null;
+  const [, hours, minutes, seconds] = match;
+  if (!hours && !minutes && !seconds) return null;
+  const totalSeconds =
+    Number(hours ?? 0) * 3600 +
+    Number(minutes ?? 0) * 60 +
+    Number(seconds ?? 0);
+  return Number.isFinite(totalSeconds) ? totalSeconds * 1000 : null;
+}
+
+/** Playhead offset inside the note's VOD, or null when the VOD is unknown. */
+export function noteVodOffsetMs(
+  note: Pick<
+    StreamNote,
+    "vodId" | "vodOffsetMs" | "timestampMs" | "anchorMs"
+  >,
+): number | null {
+  if (!note.vodId) return null;
+  return Math.max(
+    0,
+    note.vodOffsetMs ?? Math.max(0, note.timestampMs - note.anchorMs),
+  );
+}
+
+/**
  * VOD link that jumps to the note's moment. Falls back to the plain VOD (or
  * channel VOD list) when the note has no playhead offset.
  */
@@ -168,12 +206,75 @@ export function noteVodTimeUrl(
 ): string | null {
   const base = noteVodUrl(note);
   if (!base) return null;
-  if (note.vodId) {
-    const offsetMs =
-      note.vodOffsetMs ?? Math.max(0, note.timestampMs - note.anchorMs);
-    return `${base}?t=${formatVodTimeParam(offsetMs)}`;
+  const offsetMs = noteVodOffsetMs(note);
+  return offsetMs === null ? base : `${base}?t=${formatVodTimeParam(offsetMs)}`;
+}
+
+/** Mixchat route that opens a channel, optionally at a specific VOD. */
+export function mixchatChannelVodUrl(
+  channel: string,
+  vodId: string | null,
+): string {
+  const base = `/channel/${encodeURIComponent(channel)}`;
+  if (!vodId) return `${base}?archive=1`;
+  return `${base}?vod=${encodeURIComponent(vodId)}`;
+}
+
+/**
+ * In-app link that opens the note's VOD at its moment in Mixchat's archive
+ * player. Notes without a VOD id open the channel's VOD list instead.
+ */
+export function noteMixchatVodUrl(
+  note: Pick<
+    StreamNote,
+    | "channel"
+    | "vodId"
+    | "streamStartMs"
+    | "vodOffsetMs"
+    | "timestampMs"
+    | "anchorMs"
+  >,
+): string | null {
+  if (!note.channel) return null;
+  if (!note.vodId) {
+    return note.streamStartMs === null
+      ? null
+      : mixchatChannelVodUrl(note.channel, null);
   }
-  return base;
+  const params = new URLSearchParams({ vod: note.vodId });
+  const offsetMs = noteVodOffsetMs(note);
+  if (offsetMs !== null) params.set("t", formatVodTimeParam(offsetMs));
+  return `/channel/${encodeURIComponent(note.channel)}?${params.toString()}`;
+}
+
+export interface MixchatVodDeepLink {
+  channel: string;
+  vodId: string | null;
+  offsetMs: number | null;
+}
+
+/** Parses `/channel/<login>?vod=<id>&t=<time>` (or `?archive=1`). */
+export function parseMixchatVodDeepLink(
+  pathname: string,
+  search: string,
+): MixchatVodDeepLink | null {
+  const match = /^\/channel\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return null;
+  const params = new URLSearchParams(search);
+  const vodId = params.get("vod")?.trim() || null;
+  const archive = params.get("archive") === "1";
+  if (!vodId && !archive) return null;
+  let channel = match[1];
+  try {
+    channel = decodeURIComponent(channel);
+  } catch {
+    // Keep the raw segment when it is not valid percent-encoding.
+  }
+  return {
+    channel,
+    vodId,
+    offsetMs: vodId ? parseVodTimeParam(params.get("t")) : null,
+  };
 }
 
 /** YouTube `t` parameter. YouTube accepts plain seconds. */

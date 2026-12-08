@@ -106,6 +106,28 @@ describe("StreamNotesOverlay", () => {
     });
   });
 
+  it("opens a note's VOD at its moment inside Mixchat", async () => {
+    const onOpenVod = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <StreamNotesOverlay
+        channel="streamer"
+        vodId="123"
+        getVodOffsetMs={() => 65_000}
+        onOpenVod={onOpenVod}
+        onClose={onClose}
+      />,
+    );
+    await screen.findByText("No notes yet. Add one to capture this moment.");
+
+    addNote("VOD note");
+    const timeLink = await screen.findByRole("link", { name: /1m 5s/ });
+    fireEvent.click(timeLink);
+
+    expect(onOpenVod).toHaveBeenCalledWith("123", 65_000);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("resolves a live note to its VOD and links the timestamp", async () => {
     const streamStart = Date.parse("2026-01-01T12:00:00.000Z");
     await saveNote({
@@ -236,6 +258,21 @@ describe("StreamNotesOverlay", () => {
       "https://www.youtube.com/watch?v=abcdefghijk&t=65s",
     );
     expect(youtubeLink).toHaveTextContent("1m 5s");
+  });
+
+  it("opens the all-notes modal from the drawer", async () => {
+    const onClose = vi.fn();
+    const handleShowArchive = vi.fn();
+    window.addEventListener("mixchat:show-notes-archive", handleShowArchive);
+
+    render(<StreamNotesOverlay channel="streamer" onClose={onClose} />);
+    await screen.findByText("No notes yet. Add one to capture this moment.");
+
+    fireEvent.click(screen.getByRole("link", { name: "All notes" }));
+
+    expect(handleShowArchive).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    window.removeEventListener("mixchat:show-notes-archive", handleShowArchive);
   });
 
   it("can add a note without a timestamp", async () => {

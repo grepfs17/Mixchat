@@ -30,6 +30,10 @@ export interface ActiveMedia {
   type: "vod" | "clip";
   id: string;
   url?: string;
+  /** VOD playhead to start at, in ms, when opened from a stream note. */
+  startTimeMs?: number;
+  /** Bumped on every note click so re-opening the same moment seeks again. */
+  startTimeRequestId?: number;
 }
 
 interface TwitchVodsProps {
@@ -749,6 +753,8 @@ export default function TwitchVods({
               <TwitchJSEmbed
                 key={activeMedia.id}
                 videoId={activeMedia.id}
+                startTimeMs={activeMedia.startTimeMs}
+                startTimeRequestId={activeMedia.startTimeRequestId}
                 parentDomain={parentDomain}
                 oauthToken={twitchAccessToken}
                 onPlayerReady={onPlayerReady}

@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent } from "react";
 import {
+  MdClose,
   MdDeleteOutline,
   MdEditNote,
-  MdOpenInNew,
+  MdPlayArrow,
   MdSearch,
 } from "react-icons/md";
 import { FaYoutube } from "react-icons/fa";
+import { isPlainLeftClick } from "../../lib/click";
 import {
   elapsedFor,
   formatElapsed,
+  mixchatChannelVodUrl,
   noteStreamKey,
   noteStreamLabel,
-  noteVodTimeUrl,
+  noteMixchatVodUrl,
+  noteVodOffsetMs,
   noteVodUrl,
   noteYoutubeUrl,
   youtubeElapsedFor,
@@ -30,7 +35,7 @@ interface StreamGroup {
   channel: string;
   label: string;
   vodUrl: string | null;
-  exactVod: boolean;
+  vodId: string | null;
   youtubeVideoId: string | null;
   latestMs: number;
   notes: StreamNote[];
@@ -48,7 +53,7 @@ function groupNotes(notes: StreamNote[]): StreamGroup[] {
         channel: note.channel,
         label: noteStreamLabel(note),
         vodUrl: noteVodUrl(note),
-        exactVod: Boolean(note.vodId),
+        vodId: note.vodId,
         youtubeVideoId: note.youtubeVideoId,
         latestMs: note.timestampMs,
         notes: [],
@@ -56,6 +61,10 @@ function groupNotes(notes: StreamNote[]): StreamGroup[] {
       groups.set(key, group);
     }
     group.notes.push(note);
+    // The group button should be as precise as the notes inside it: the newest
+    // note may lack a resolved VOD id while an older one already has it.
+    if (!group.vodId && note.vodId) group.vodId = note.vodId;
+    if (!group.vodUrl) group.vodUrl = noteVodUrl(note);
     if (!group.youtubeVideoId && note.youtubeVideoId) {
       group.youtubeVideoId = note.youtubeVideoId;
     }
@@ -69,7 +78,22 @@ function groupNotes(notes: StreamNote[]): StreamGroup[] {
   return [...groups.values()].sort((a, b) => b.latestMs - a.latestMs);
 }
 
-export default function NotesArchive() {
+export default function NotesArchive({
+  onClose,
+  onOpenVod,
+}: {
+  /** Renders the archive inside the app modal instead of the standalone page. */
+  onClose?: () => void;
+  /**
+   * Opens a note's VOD in the mounted viewer instead of navigating away.
+   * Returns false to keep the link's normal navigation.
+   */
+  onOpenVod?: (
+    channel: string,
+    vodId: string | null,
+    offsetMs: number | null,
+  ) => boolean;
+}) {
   const [notes, setNotes] = useState<StreamNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -243,6 +267,21 @@ export default function NotesArchive() {
 
   const groups = useMemo(() => groupNotes(filteredNotes), [filteredNotes]);
 
+  // In-app opening is an optimization: the anchor keeps its deep-link href, so
+  // a modified click (or a viewer on another channel) still navigates normally.
+  const openVodLink = useCallback(
+    (
+      event: ReactMouseEvent<HTMLAnchorElement>,
+      channel: string,
+      vodId: string | null,
+      offsetMs: number | null,
+    ) => {
+      if (!onOpenVod || !isPlainLeftClick(event)) return;
+      if (onOpenVod(channel, vodId, offsetMs)) event.preventDefault();
+    },
+    [onOpenVod],
+  );
+
   const handleDelete = useCallback(
     (id: string) => {
       if (confirmDeleteId !== id) {
@@ -263,21 +302,37 @@ export default function NotesArchive() {
   );
 
   return (
-    <div className="notes-archive">
+    <div
+      className={`notes-archive${onClose ? " notes-archive--modal" : ""}`}
+    >
       <header className="notes-archive-header">
         <div className="notes-archive-heading">
           <MdEditNote size={28} className="notes-archive-heading-icon" />
           <div>
-            <h1 className="notes-archive-title">Stream notes</h1>
+            <h1 id="notes-archive-title" className="notes-archive-title">
+              Stream notes
+            </h1>
             <p className="notes-archive-subtitle">
               Notes saved on this device, grouped by stream. Open a VOD to
               revisit the moment.
             </p>
           </div>
         </div>
-        <a className="notes-archive-back" href="/">
-          Back to Mixchat
-        </a>
+        {onClose ? (
+          <button
+            type="button"
+            className="notes-archive-back notes-archive-close"
+            onClick={onClose}
+            title="Close stream notes"
+          >
+            <MdClose size={14} />
+            Close
+          </button>
+        ) : (
+          <a className="notes-archive-back" href="/">
+            Back to Mixchat
+          </a>
+        )}
       </header>
 
       <div className="notes-archive-search">
@@ -340,12 +395,18 @@ export default function NotesArchive() {
                 {group.vodUrl && (
                   <a
                     className="notes-archive-vod"
-                    href={group.vodUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={mixchatChannelVodUrl(group.channel, group.vodId)}
+                    title={
+                      group.vodId
+                        ? "Watch this VOD in Mixchat"
+                        : "Open this channel's VODs in Mixchat"
+                    }
+                    onClick={(event) =>
+                      openVodLink(event, group.channel, group.vodId, null)
+                    }
                   >
-                    <MdOpenInNew size={13} />
-                    {group.exactVod ? "Watch VOD" : "View VODs"}
+                    <MdPlayArrow size={13} />
+                    {group.vodId ? "Watch VOD" : "View VODs"}
                   </a>
                 )}
                 {group.youtubeVideoId && (
@@ -364,7 +425,7 @@ export default function NotesArchive() {
 
             <ul className="notes-archive-list">
               {group.notes.map((note) => {
-                const vodMomentUrl = noteVodTimeUrl(note);
+                const vodMomentUrl = noteMixchatVodUrl(note);
                 const youtubeTimeUrl = noteYoutubeUrl(note);
                 return (
                   <li key={note.id} className="notes-archive-note">
@@ -374,12 +435,18 @@ export default function NotesArchive() {
                           <a
                             className="notes-archive-time notes-archive-time--link"
                             href={vodMomentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
                             title={
                               note.vodId
-                                ? "Open Twitch VOD at this time"
-                                : "Open channel VODs"
+                                ? "Watch this VOD at this time in Mixchat"
+                                : "Open this channel's VODs in Mixchat"
+                            }
+                            onClick={(event) =>
+                              openVodLink(
+                                event,
+                                note.channel,
+                                note.vodId,
+                                noteVodOffsetMs(note),
+                              )
                             }
                           >
                             {formatElapsed(elapsedFor(note))}
