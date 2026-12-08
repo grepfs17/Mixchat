@@ -189,9 +189,8 @@ function shouldShowHiddenYoutubeChat(
 function hasYoutubeInput(
   linkedYoutubeUrl: string | undefined,
   youtubeVideoId: string | null | undefined,
-  youtubeSession: unknown,
 ): boolean {
-  return Boolean(linkedYoutubeUrl && youtubeVideoId && youtubeSession);
+  return Boolean(linkedYoutubeUrl && youtubeVideoId);
 }
 
 function getUnifiedChannelName(channelName: string | undefined): string {
@@ -382,7 +381,6 @@ function UnifiedChatContent({
   const youtubeInputAvailable = hasYoutubeInput(
     linkedYoutubeUrl,
     youtubeVideoId,
-    youtubeSession,
   );
   const unifiedChannelName = getUnifiedChannelName(selectedTwitchChannelName);
   const viewerUsername = getViewerUsername(appProps.twitchSession);
@@ -511,6 +509,8 @@ function UnifiedChatContent({
           onOptimisticYoutube={handleYtOptimisticMessage}
           onOptimisticYoutubeFailed={handleYtOptimisticFailed}
           youtubeAvailable={youtubeInputAvailable}
+          youtubeAuthenticated={Boolean(youtubeSession)}
+          onYoutubeLogin={appProps.onYoutubeLogin}
           emoteAutocompleteMode={appProps.emoteAutocompleteMode}
           showEmoteAutocompleteOnYoutube={
             renderThirdPartyEmotesOnYoutube &&

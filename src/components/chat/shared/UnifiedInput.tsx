@@ -58,6 +58,10 @@ interface UnifiedInputProps {
   /** Called when an optimistic YouTube message fails to deliver. */
   onOptimisticYoutubeFailed?: (id: string) => void;
   youtubeAvailable?: boolean;
+  /** Whether the viewer has a YouTube session that can send messages. */
+  youtubeAuthenticated?: boolean;
+  /** Opens the YouTube OAuth flow when the viewer wants to sign in. */
+  onYoutubeLogin?: () => void;
   emoteAutocompleteMode?: EmoteAutocompleteMode;
   /** Enable the Twitch emote autocomplete while sending to YouTube. */
   showEmoteAutocompleteOnYoutube?: boolean;
@@ -227,6 +231,46 @@ function InputWarnings({
   );
 }
 
+interface YoutubeLoginWarningProps {
+  sendTarget: SendTarget;
+  youtubeAvailable: boolean;
+  youtubeAuthenticated: boolean;
+  onYoutubeLogin?: () => void;
+}
+
+function YoutubeLoginWarning({
+  sendTarget,
+  youtubeAvailable,
+  youtubeAuthenticated,
+  onYoutubeLogin,
+}: YoutubeLoginWarningProps) {
+  if (
+    !youtubeAvailable ||
+    youtubeAuthenticated ||
+    (sendTarget !== "youtube" && sendTarget !== "both")
+  ) {
+    return null;
+  }
+  return (
+    <div className="unified-warning unified-youtube-login-warning" role="status">
+      <span>
+        {sendTarget === "both"
+          ? "Not signed in to YouTube, so messages will only be sent to Twitch."
+          : "Not signed in to YouTube. Sign in to send messages to YouTube."}
+      </span>
+      {onYoutubeLogin && (
+        <button
+          type="button"
+          className="unified-warning-action"
+          onClick={onYoutubeLogin}
+        >
+          Sign in
+        </button>
+      )}
+    </div>
+  );
+}
+
 interface YoutubeEmojiPickerProps {
   isOpen: boolean;
   rect: DOMRect | null;
@@ -309,6 +353,8 @@ const UnifiedInput = ({
   onOptimisticYoutube,
   onOptimisticYoutubeFailed,
   youtubeAvailable = false,
+  youtubeAuthenticated = false,
+  onYoutubeLogin,
   emoteAutocompleteMode = "default",
   showEmoteAutocompleteOnYoutube = false,
   ref,
@@ -334,6 +380,11 @@ const UnifiedInput = ({
 
   const onSend = useCallback(
     async (text: string) => {
+      // A YouTube-only send cannot fall back to Twitch. Keep the text in the
+      // input so the viewer can switch targets or sign in.
+      if (sendTarget === "youtube" && !youtubeAuthenticated) {
+        return false;
+      }
       if (sendTarget === "twitch" || sendTarget === "both") {
         try {
           await onSendMessage(text, ["twitch"], replyingTo?.id);
@@ -341,7 +392,7 @@ const UnifiedInput = ({
           console.error("Twitch send failed:", err);
         }
       }
-      if (showYoutubeFeatures && youtubeVideoId) {
+      if (showYoutubeFeatures && youtubeVideoId && youtubeAuthenticated) {
         const optimisticId = `optimistic_yt_${Date.now()}_${Math.random()}`;
         onOptimisticYoutube?.(optimisticId, text);
         try {
@@ -360,6 +411,7 @@ const UnifiedInput = ({
       sendTarget,
       showYoutubeFeatures,
       youtubeVideoId,
+      youtubeAuthenticated,
       onOptimisticYoutube,
       onOptimisticYoutubeFailed,
       onCancelReply,
@@ -503,6 +555,13 @@ const UnifiedInput = ({
         isFollowing={isFollowing}
         channelName={channelName}
         currentUsername={currentUsername}
+      />
+
+      <YoutubeLoginWarning
+        sendTarget={sendTarget}
+        youtubeAvailable={youtubeAvailable}
+        youtubeAuthenticated={youtubeAuthenticated}
+        onYoutubeLogin={onYoutubeLogin}
       />
 
       <AutocompleteMenu

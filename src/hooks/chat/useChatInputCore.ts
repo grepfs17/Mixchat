@@ -50,8 +50,11 @@ export interface UseChatInputCoreOptions {
   mentionSource?: "twitch" | "youtube" | "both";
   /** Slow-mode wait time (seconds). If set, cooldown starts after send. */
   slowModeWaitTime?: number | null;
-  /** Called with the trimmed message text. Hook clears state after. */
-  onSend: (text: string) => Promise<void>;
+  /**
+   * Called with the trimmed message text. The hook clears state after unless
+   * the callback resolves with `false`.
+   */
+  onSend: (text: string) => Promise<void | boolean>;
 }
 
 export type EmoteACItem = { name: string; url: string; source: string };
@@ -171,7 +174,8 @@ export function useChatInputCore(
     if (!text) return;
     try {
       if (!isMobileDevice()) shouldRefocusRef.current = true;
-      await onSend(text);
+      const sent = await onSend(text);
+      if (sent === false) return;
       if (enableEmoteAutocomplete) recordEmoteUsageFromText(text);
       setMessage("");
       closeAllRef.current?.();

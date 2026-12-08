@@ -322,6 +322,7 @@ export default function AppContainer() {
               streamTransition={streamTransition}
               setStreamTransition={setStreamTransition}
               onTwitchLogin={handleTwitchLogin}
+              onYoutubeLogin={handleYoutubeLogin}
               onChannelSelect={handleChannelSelect}
               chatSettings={chatSettings}
             />

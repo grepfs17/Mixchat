@@ -54,6 +54,7 @@ interface ChatViewProps {
   streamTransition: StreamTransitionInfo | null;
   setStreamTransition: Dispatch<SetStateAction<StreamTransitionInfo | null>>;
   onTwitchLogin: () => void;
+  onYoutubeLogin: () => void;
   onChannelSelect: (channelId: string) => void;
   chatSettings: UseChatSettingsResult;
 }
@@ -145,6 +146,7 @@ export default function ChatView({
   streamTransition,
   setStreamTransition,
   onTwitchLogin,
+  onYoutubeLogin,
   onChannelSelect,
   chatSettings,
 }: ChatViewProps) {
@@ -322,6 +324,7 @@ export default function ChatView({
           selectedTwitchChannelName={selectedTwitchChannelName}
           selectedTwitchChannelDisplayName={selectedTwitchChannelDisplayName}
           twitchSession={twitchSession}
+          onYoutubeLogin={onYoutubeLogin}
           onToggleSidebar={() => setLeftColumnVisible(!leftColumnVisible)}
           sidebarVisible={leftColumnVisible}
           showStreamEmbed={showStreamEmbed}

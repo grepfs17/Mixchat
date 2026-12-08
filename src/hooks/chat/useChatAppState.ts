@@ -86,6 +86,8 @@ export interface ChatAppStateProps {
   sidebarVisible?: boolean;
   showStreamEmbed?: boolean;
   onToggleStreamEmbed?: () => void;
+  /** Starts the YouTube OAuth flow from the chat input. */
+  onYoutubeLogin?: () => void;
   streamerToolsEnabled?: boolean;
   isOnOwnChannel?: boolean;
   renderThirdPartyEmotesOnYoutube?: boolean;

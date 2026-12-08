@@ -628,6 +628,28 @@
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
+.unified-youtube-login-warning {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.unified-warning-action {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--color-text-secondary);
+    font-size: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.unified-warning-action:hover {
+    color: var(--color-text-primary);
+}
+
 /* Preset split button adjustments for unified input */
 .unified-input .preset-split-button {
     flex-shrink: 0;
