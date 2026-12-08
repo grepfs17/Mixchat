@@ -18,6 +18,8 @@ function makeSettings(
     setShowStreamEmbed: noop,
     unifyChatEnabled: true,
     setUnifyChatEnabled: noop,
+    unifyChatChannelOverrides: {},
+    setUnifyChatChannelOverride: noop,
     useYoutubeEmbed: false,
     setUseYoutubeEmbed: noop,
     fontSize: 14,

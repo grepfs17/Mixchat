@@ -3,9 +3,9 @@
     top: 0;
     right: 0;
     bottom: 0;
-    /* Half the chat pane, but never narrower than 240px and never wider
-       than the pane itself, so a small chat still gets a usable drawer. */
-    width: max(50%, min(240px, 100%));
+    /* Keep the drawer usable when the chat pane is narrow, but never
+       overflow it. */
+    width: min(100%, max(50%, 300px));
     background-color: #0e0e10;
     z-index: 100;
     display: flex;
@@ -40,6 +40,7 @@
     /* Actions drop to their own line instead of being pushed out of a
        narrow drawer, where the close button used to be clipped. */
     flex-wrap: wrap;
+    gap: 8px;
     background-color: #18181b;
 }
 
@@ -47,6 +48,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1;
     min-width: 0;
 }
 
@@ -76,11 +78,16 @@
 .history-header-subtitle {
     font-size: 11px;
     color: #adadb8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .history-header-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 8px;
     /* Never squash the close button, and keep the group on the right when
        the header wraps onto a second line. */
@@ -97,6 +104,7 @@
     border-radius: 0;
     display: flex;
     align-items: center;
+    flex-shrink: 0;
     transition: all 0.2s;
     text-decoration: none;
 }
@@ -253,6 +261,8 @@
     font-size: 11px;
     color: #adadb8;
     display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
     justify-content: space-between;
 }
 

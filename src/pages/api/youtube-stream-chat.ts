@@ -1,18 +1,9 @@
 import type { APIRoute } from "astro";
 import { YTNodes } from "youtubei.js";
-import {
-  createAuthenticatedInnertube,
-  getInnertube,
-  type YouTubeAuthTokens,
-} from "../../lib/youtube";
+import { getInnertube } from "../../lib/youtube";
 import { checkRateLimit } from "../../lib/rateLimit";
 import { isPlayabilityError } from "./youtube-stream-chat.playability";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
-import {
-  getYouTubeAuthIdentity,
-  getYouTubeSessionKey,
-  type YouTubeAuthIdentity,
-} from "../../server/youtubeAuth";
 
 interface MessagePart {
   type: "text" | "emoji";
@@ -42,8 +33,6 @@ interface ChatMessage {
   /** Username of the target when this message is a synthetic system note
    *  about a moderator-driven removal (e.g. "X was removed from the chat"). */
   targetUsername?: string;
-  /** Approve/deny buttons shown for a moderator-only AutoMod hold. */
-  automodButtons?: { text: string; is_disabled: boolean }[];
   superchat?: {
     amount: string;
     color: string;
@@ -134,37 +123,11 @@ export function chatLostMessage(msg: string): string {
     : "Chat connection lost";
 }
 
-/**
- * A non-transient chat error on an authenticated session should rebuild the
- * chat on the guest client rather than end it. Guest sessions are unaffected.
- */
-export function shouldDegradeToAnonymous(
-  authenticated: boolean,
-  msg: string,
-): boolean {
-  if (!authenticated) return false;
-  if (isTransientChatBlock(msg)) return false;
-  if (isPlayabilityError(msg)) return false;
-  return true;
-}
-
 /** Response body attached by youtubei.js to a failed request, trimmed for logs. */
 export function errorBodySnippet(err: unknown): string | undefined {
   const info = (err as { info?: unknown } | null)?.info;
   if (typeof info !== "string" || !info) return undefined;
   return info.replace(/\s+/g, " ").slice(0, 300);
-}
-
-/**
- * Retry auth failures (incl. 401/403 or a blocked auth session) with the
- * anonymous client so a rejected token never takes read-only chat down.
- * Playability/transient blocks are not auth-specific, so they are excluded.
- */
-export function shouldFallbackToAnonymous(msg: string): boolean {
-  if (msg.startsWith("PLAYABILITY: ")) return false;
-  if (isPlayabilityError(msg)) return false;
-  if (isTransientChatBlock(msg)) return false;
-  return true;
 }
 
 /** Maps a session setup failure to the appropriate HTTP response. */
@@ -288,19 +251,13 @@ interface SSEClient {
 const SESSION_GRACE_PERIOD_MS = 30_000;
 
 interface ChatSession {
-  /** Key in `activeLiveChats` (videoId + auth identity). */
+  /** Key in `activeLiveChats` (the video id). */
   key: string;
-  /** Opaque identity derived from the viewer's auth cookies ("anon" for guests). */
-  authKey: string;
-  /** Whether this session uses the viewer's own OAuth credentials. */
-  authenticated: boolean;
-  /** InnerTube client owned by this session (shared singleton for guests). */
+  /** InnerTube client owned by this session (the shared guest client). */
   yt: any;
   chat: any;
   messages: ChatMessage[];
   seenIds: Set<string>;
-  /** Server-only raw AutoMod items, never sent to clients. */
-  automodItems: Map<string, any>;
   /**
    * channelId -> most recent display name, so removal actions (which only
    * carry the channel id) can be rendered with a human-readable author.
@@ -325,9 +282,13 @@ interface ChatSession {
   restartTimer: ReturnType<typeof setTimeout> | null;
   /** Pending 30s teardown after a non-transient chat error. */
   teardownTimer: ReturnType<typeof setTimeout> | null;
-  /** True while an authenticated chat is being rebuilt as a guest. */
-  degrading: boolean;
   ready: Promise<void>;
+  /**
+   * Resolves once the initial `startChat()` setup (including `getInfo()`)
+   * succeeds, and rejects for every waiter if it fails. Concurrent requests
+   * share this so none of them observe a half-built session.
+   */
+  setup: Promise<void>;
 }
 
 const activeLiveChats = new Map<string, ChatSession>();
@@ -367,12 +328,6 @@ function broadcast(
   data: unknown,
   msgId?: string,
 ) {
-  if (event === "delete") {
-    const deletedId = (data as any)?.messageId;
-    if (typeof deletedId === "string") {
-      session.automodItems.delete(deletedId);
-    }
-  }
   const payload = JSON.stringify(data);
   const deadClients: string[] = [];
   for (const [clientId, client] of session.clients) {
@@ -639,10 +594,7 @@ export function getMembershipLabel(msg: any): string {
   return subtext || "Member";
 }
 
-function parseChatItem(
-  item: any,
-  automodItems?: Map<string, any>,
-): ChatMessage | null {
+function parseChatItem(item: any): ChatMessage | null {
   if (item.is(YTNodes.LiveChatTextMessage)) {
     return parseTextMessageBase(item);
   }
@@ -709,75 +661,7 @@ function parseChatItem(
   if (item.is(YTNodes.LiveChatSponsorshipsGiftRedemptionAnnouncement)) {
     return parseGiftRedemptionAnnouncement(item);
   }
-  if (item.is(YTNodes.LiveChatAutoModMessage)) {
-    return parseAutoModMessage(item, automodItems);
-  }
   return null;
-}
-
-export function parseAutoModMessage(
-  item: any,
-  automodItems?: Map<string, any>,
-): ChatMessage | null {
-  // The held item can be any chat item type. Try recursive parsing first.
-  const heldItem = item.auto_moderated_item;
-  let held: ChatMessage | null = null;
-  if (heldItem) {
-    if (typeof heldItem.is === "function") {
-      held = parseChatItem(heldItem);
-    }
-    if (!held && heldItem.author) {
-      held = parseTextMessageBase(heldItem);
-    }
-  }
-
-  const headerText =
-    item.header_text?.toString() || "Held for review";
-
-  // Keep button endpoints for the approve/deny API.
-  const buttons: { text: string; is_disabled: boolean }[] =
-    Array.isArray(item.moderation_buttons)
-      ? item.moderation_buttons.map((b: any) => ({
-          text: typeof b.text === "string" ? b.text : "",
-          is_disabled: Boolean(b.is_disabled),
-        }))
-      : [];
-
-  // Keep raw items server-side. Their endpoints must not reach clients.
-  automodItems?.set(item.id, item);
-
-  return {
-    id: item.id,
-    author: held?.author || "System",
-    authorChannelId: held?.authorChannelId,
-    authorAvatar: held?.authorAvatar,
-    badges: {},
-    parts: held?.parts || [{ type: "text", text: headerText }],
-    timestamp: item.timestamp
-      ? new Date(item.timestamp)
-      : held?.timestamp || new Date(),
-    messageType: "automod",
-    automodButtons: buttons,
-  };
-}
-
-/**
- * The watch page's default chat continuation is "Top chat", which filters out
- * potential-spam messages, including AutoMod holds. Switch to "Live chat"
- * (all messages) before the next poll. No-op when the selector is absent or
- * "Live chat" is already active.
- */
-export function applyLiveChatFilter(
-  chat: any,
-  initialData?: any,
-): boolean {
-  const items = (initialData ?? chat?.initial_info)?.header?.view_selector
-    ?.sub_menu_items;
-  if (!Array.isArray(items) || items.length < 2) return false;
-  const liveItem = items[1];
-  if (!liveItem || liveItem.selected || !liveItem.continuation) return false;
-  chat.applyFilter?.("LIVE_CHAT");
-  return true;
 }
 
 function hashBannerIdentity(value: string): string {
@@ -981,26 +865,6 @@ export function parseHostHandoffBanner(
 
 // Session management
 
-/** Look up an AutoMod hold by session key + message id. */
-export function getAutomodItem(
-  sessionKey: string,
-  messageId: string,
-): any | undefined {
-  return activeLiveChats.get(sessionKey)?.automodItems.get(messageId);
-}
-
-/** Returns the raw AutoMod item and its authenticated InnerTube client. */
-export function getAutomodTarget(
-  sessionKey: string,
-  messageId: string,
-): { item: any; yt: any } | undefined {
-  const session = activeLiveChats.get(sessionKey);
-  if (!session) return undefined;
-  const item = session.automodItems.get(messageId);
-  if (!item) return undefined;
-  return { item, yt: session.yt };
-}
-
 function reapIdleSessions() {
   const nowMs = Date.now();
   for (const [key, session] of activeLiveChats) {
@@ -1020,14 +884,15 @@ function reapIdleSessions() {
   }
 }
 
-async function ensureChatSession(
-  videoId: string,
-  sessionKey: string,
-  auth: YouTubeAuthIdentity,
-): Promise<ChatSession> {
+async function ensureChatSession(videoId: string): Promise<ChatSession> {
+  const sessionKey = videoId;
   let session = activeLiveChats.get(sessionKey);
   if (session) {
     session.lastUpdate = Date.now();
+    // Another request may still be building this session. Wait for its setup
+    // so a failure propagates instead of handing out a session that is about
+    // to be discarded.
+    await session.setup;
     return session;
   }
 
@@ -1044,6 +909,37 @@ async function ensureChatSession(
   }
   if (playability) playabilityErrors.delete(videoId);
 
+  const messages: ChatMessage[] = [];
+  const seenIds = new Set<string>();
+  const authorByChannel = new Map<string, string>();
+  /**
+   * Session-scoped dedupe sets, freed when the session is reaped.
+   */
+  const recentRemovals = new Set<string>();
+  const recentHostHandoffs = new Set<string>();
+  /**
+   * Sticky set of message ids that have been marked deleted (by a moderator
+   * or by the author). Survives the FIFO shift of the bounded `messages`
+   * buffer, so a deleted message is never re-broadcast if InnerTube
+   * re-publishes it after the buffer has cycled past it.
+   */
+  const deletedIds = new Map<string, string>();
+
+  // Guest chat is the only mode. Live chat reads never carry the viewer's
+  // OAuth token, so AutoMod holds are not mirrored here.
+  const innertubeClient = await getInnertube();
+
+  // Another request may have started this video while we awaited the client.
+  // Reuse its session so only one poller is tracked per video.
+  const started = activeLiveChats.get(sessionKey);
+  if (started) {
+    started.lastUpdate = Date.now();
+    await started.setup;
+    return started;
+  }
+
+  // Admission runs after the await so concurrent starts cannot both pass the
+  // capacity check and publish an untracked session.
   if (activeLiveChats.size >= MAX_ACTIVE_SESSIONS) {
     let oldestKey = "";
     let oldestTime = Infinity;
@@ -1067,44 +963,20 @@ async function ensureChatSession(
     }
   }
 
-  const messages: ChatMessage[] = [];
-  const seenIds = new Set<string>();
-  const authorByChannel = new Map<string, string>();
-  /**
-   * Session-scoped dedupe sets, freed when the session is reaped.
-   */
-  const recentRemovals = new Set<string>();
-  const recentHostHandoffs = new Set<string>();
-  /**
-   * Sticky set of message ids that have been marked deleted (by a moderator
-   * or by the author). Survives the FIFO shift of the bounded `messages`
-   * buffer, so a deleted message is never re-broadcast if InnerTube
-   * re-publishes it after the buffer has cycled past it.
-   */
-  const deletedIds = new Map<string, string>();
+  // Shared setup promise. The session is published before `startChat()` so
+  // concurrent requests can join it, but they must await this before using it.
+  let resolveSetup: () => void = () => {};
+  let rejectSetup: (err: unknown) => void = () => {};
+  const setup = new Promise<void>((resolve, reject) => {
+    resolveSetup = resolve;
+    rejectSetup = reject;
+  });
+  // Setup can fail with no concurrent waiter attached, so keep the rejection
+  // from surfacing as unhandled.
+  void setup.catch(() => {});
 
-  // Authenticated viewers get their own OAuth client. Guests share the
-  // anonymous one.
-  let innertubeClient: any;
-  if (auth.authenticated) {
-    const tokens: YouTubeAuthTokens = {
-      accessToken: auth.accessToken || "",
-      refreshToken: auth.refreshToken,
-      expiresAt: Date.now() + 3600_000,
-    };
-    const { yt } = await createAuthenticatedInnertube(tokens, {
-      throttleNamespace: auth.authKey,
-    });
-    innertubeClient = yt;
-  } else {
-    innertubeClient = await getInnertube();
-  }
-
-  // Register before start() so replay events can record AutoMod holds.
   session = {
     key: sessionKey,
-    authKey: auth.authKey,
-    authenticated: auth.authenticated,
     yt: innertubeClient,
     chat: null,
     messages,
@@ -1113,88 +985,24 @@ async function ensureChatSession(
     recentRemovals,
     recentHostHandoffs,
     deletedIds,
-    automodItems: new Map<string, any>(),
     clients: new Map<string, SSEClient>(),
     lastUpdate: Date.now(),
     destroyTimer: null,
     restartTimer: null,
     teardownTimer: null,
-    degrading: false,
     ready: Promise.resolve(),
+    setup,
   };
   const sessionRef = session;
   activeLiveChats.set(sessionKey, sessionRef);
 
-  const parse = (item: any): ChatMessage | null => {
-    const msg = parseChatItem(
-      item,
-      sessionRef.authenticated ? sessionRef.automodItems : undefined,
-    );
-    // AutoMod holds are moderator-only. Never surface them on anonymous sessions.
-    if (msg?.messageType === "automod" && !sessionRef.authenticated) {
-      console.debug(
-        "[YouTube Chat] Dropping AutoMod hold on an unauthenticated session",
-      );
-      sessionRef.automodItems.delete(msg.id);
-      return null;
-    }
-    return msg;
-  };
+  const parse = (item: any): ChatMessage | null => parseChatItem(item);
 
   // Track channelId -> display name so removal notes can name the author.
   const indexAuthor = (msg: ChatMessage) => {
     if (msg.authorChannelId && msg.author) {
       authorByChannel.set(msg.authorChannelId, msg.author);
     }
-  };
-
-  /**
-   * Handles a replacement that is itself an AutoMod hold (e.g. after another
-   * moderator resolves/claims it). Returns true when handled.
-   */
-  const applyAutoModReplacement = (
-    targetId: string | undefined,
-    replacement: any,
-  ): boolean => {
-    if (!targetId || !replacement) return false;
-
-    const next = parse(replacement);
-    if (!next || next.messageType !== "automod") return false;
-
-    if (next.id !== targetId) {
-      sessionRef.automodItems.delete(targetId);
-      deletedIds.delete(targetId);
-      const oldIdx = messages.findIndex((m) => m.id === targetId);
-      if (oldIdx !== -1) {
-        messages.splice(oldIdx, 1);
-        seenIds.delete(targetId);
-      }
-    }
-
-    deletedIds.delete(next.id);
-    const idx = messages.findIndex((m) => m.id === next.id);
-    if (idx !== -1) {
-      messages[idx] = next;
-    } else {
-      seenIds.add(next.id);
-      messages.push(next);
-      if (messages.length > MAX_SESSION_MESSAGES) {
-        const removed = messages.shift()!;
-        seenIds.delete(removed.id);
-        sessionRef.automodItems.delete(removed.id);
-        deletedIds.delete(removed.id);
-      }
-    }
-
-    // Replace by id (and old id) instead of appending a duplicate.
-    broadcast(
-      sessionRef,
-      "update",
-      { message: next, previousId: targetId },
-      next.id,
-    );
-    indexAuthor(next);
-    return true;
   };
 
   /**
@@ -1286,17 +1094,6 @@ async function ensureChatSession(
     console.log(
       `[YouTube Chat] Live chat started for video ${videoId}, viewer: ${initialData?.viewer_name || "Guest"}`,
     );
-    // AutoMod holds are moderator-only, and the default Top chat filter hides
-    // potential-spam messages. Switch authenticated sessions to the
-    // all-messages feed before the next poll so holds are not filtered out.
-    if (sessionRef.authenticated) applyLiveChatFilter(chat, initialData);
-    // AutoMod holds are only delivered when the live chat itself is authenticated.
-    // A viewer-token session that starts as Guest cannot see them.
-    if (sessionRef.authenticated && !initialData?.viewer_name) {
-      console.warn(
-        "[YouTube Chat] Viewer token did not authenticate the live chat. AutoMod holds require a valid moderator sign-in.",
-      );
-    }
     if (initialData?.actions) {
       for (const action of initialData.actions) {
         if (!action?.is) continue;
@@ -1392,7 +1189,6 @@ async function ensureChatSession(
           const targetId = action.target_item_id;
           const replacement = action.replacement_item;
           if (!targetId || !replacement) continue;
-          if (applyAutoModReplacement(targetId, replacement)) continue;
           const text = detectDeletedReplacementText(replacement);
           if (text) {
             deletedIds.set(targetId, text);
@@ -1560,7 +1356,6 @@ async function ensureChatSession(
         const targetId = action.target_item_id;
         const replacement = action.replacement_item;
         if (!targetId || !replacement) return;
-        if (applyAutoModReplacement(targetId, replacement)) return;
         const text = detectDeletedReplacementText(replacement);
         if (text) {
           deletedIds.set(targetId, text);
@@ -1618,8 +1413,6 @@ async function ensureChatSession(
     const s = activeLiveChats.get(sessionKey);
     // Ignore events from a LiveChat that was already replaced on reconnect.
     if (!s || s.chat !== chat) return;
-    // Ending the chat during a guest rebuild is not a stream end.
-    if (s.degrading) return;
     // A transient block surfaces as an error followed by a synthetic "end"
     // the error handler is reconnecting this session in place, so the
     // teardown below must not run.
@@ -1649,8 +1442,6 @@ async function ensureChatSession(
     const s = activeLiveChats.get(sessionKey);
     // Ignore events from a LiveChat that was already replaced on reconnect.
     if (!s || s.chat !== chat) return;
-    // Errors from the chat being torn down for a guest rebuild are expected.
-    if (s.degrading) return;
 
     if (errMsg.includes("403")) {
       blockedChatFailures.set(sessionKey, Date.now() + CHAT_FAILURE_COOLDOWN_MS);
@@ -1695,10 +1486,8 @@ async function ensureChatSession(
       return;
     }
 
-    // Non-transient error. An authenticated chat is rebuilt as a guest so a
-    // rejected viewer token doesn't end the stream. Otherwise wait 30s, then
-    // clean up. A later transient error cancels that wait (see
-    // armTransientReconnect).
+    // Non-transient error. Wait 30s, then clean up. A later transient error
+    // cancels that wait (see armTransientReconnect).
     const scheduleTeardown = () => {
       clearChatRestart(s, sessionKey);
       s.teardownTimer = setTimeout(() => {
@@ -1726,12 +1515,6 @@ async function ensureChatSession(
       }, 30000);
     };
 
-    if (shouldDegradeToAnonymous(s.authenticated, errMsg)) {
-      void degradeToAnonymous(s, sessionKey, videoId, errMsg).then((ok) => {
-        if (!ok) scheduleTeardown();
-      });
-      return;
-    }
     scheduleTeardown();
   });
 
@@ -1859,57 +1642,17 @@ async function ensureChatSession(
     }, backoff);
   };
 
-  /**
-   * Rebuilds an authenticated chat on the guest client after a non-transient
-   * error, keeping the SSE clients and message buffer. Returns false if the
-   * guest client or the new chat can't start, so the caller tears down.
-   */
-  const degradeToAnonymous = async (
-    s: ChatSession,
-    key: string,
-    vid: string,
-    reason: string,
-  ): Promise<boolean> => {
-    if (!s.authenticated || s.degrading) return false;
-    if (activeLiveChats.get(key) !== s) return false;
-    s.degrading = true;
-    try {
-      const guestYt = await getInnertube();
-      clearChatRestart(s, key);
-      try {
-        s.chat?.stop();
-      } catch {}
-      // Holds from the viewer's session can't be approved through the guest
-      // client, so drop them rather than offer buttons that will fail.
-      s.automodItems.clear();
-      s.yt = guestYt;
-      s.authenticated = false;
-      await startChat();
-      s.lastUpdate = Date.now();
-      console.warn(
-        `[YouTube Chat] Authenticated chat for ${vid} failed (${chatLostMessage(reason)}); continuing as a guest`,
-      );
-      broadcast(s, "notice", { status: "reconnected" });
-      return true;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error(
-        `[YouTube Chat] Guest fallback failed for ${vid}:`,
-        msg,
-      );
-      return false;
-    } finally {
-      s.degrading = false;
-    }
-  };
-
   try {
     await startChat();
+    resolveSetup();
   } catch (err) {
     try {
       sessionRef.chat?.stop();
     } catch {}
-    activeLiveChats.delete(sessionKey);
+    if (activeLiveChats.get(sessionKey) === sessionRef) {
+      activeLiveChats.delete(sessionKey);
+    }
+    rejectSetup(err);
     throw err;
   }
 
@@ -1917,7 +1660,7 @@ async function ensureChatSession(
 }
 
 // SSE endpoint
-export const GET: APIRoute = async ({ request, url, cookies }) => {
+export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
   const clientAddress =
@@ -1947,36 +1690,13 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
 
   reapIdleSessions();
 
-  // The auth cookie selects this viewer's session (and its AutoMod holds).
-  const auth = getYouTubeAuthIdentity(cookies);
-  const sessionKey = getYouTubeSessionKey(videoId, auth.authKey);
+  const sessionKey = videoId;
 
   let session: ChatSession;
   try {
-    session = await ensureChatSession(videoId, sessionKey, auth);
+    session = await ensureChatSession(videoId);
   } catch (err: any) {
-    const rawMsg = err instanceof Error ? err.message : String(err);
-
-    // A rejected token shouldn't take read-only chat down. Retry as anonymous.
-    if (auth.authenticated && shouldFallbackToAnonymous(rawMsg)) {
-      console.warn(
-        `[YouTube Chat] Authenticated setup failed for ${videoId}; falling back to the anonymous session:`,
-        rawMsg,
-      );
-      try {
-        // Join the shared guest session under its own key so a cooldown on
-        // the authenticated session can't keep this viewer blocked.
-        session = await ensureChatSession(
-          videoId,
-          getYouTubeSessionKey(videoId, "anon"),
-          { authKey: "anon", authenticated: false },
-        );
-      } catch (fallbackErr) {
-        return chatSetupErrorResponse(fallbackErr, videoId);
-      }
-    } else {
-      return chatSetupErrorResponse(err, videoId);
-    }
+    return chatSetupErrorResponse(err, videoId);
   }
 
   const clientId = `${videoId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
@@ -2063,7 +1783,7 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
         );
         session.destroyTimer = setTimeout(() => {
           const s = activeLiveChats.get(session.key);
-          if (s && s.clients.size === 0) {
+          if (s === session && s.clients.size === 0) {
             console.log(
               `[YouTube Chat] Grace period expired for ${videoId}: stopping chat session`,
             );

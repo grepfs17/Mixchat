@@ -3,7 +3,9 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: 50%;
+    /* Keep the drawer usable when the chat pane is narrow, but never
+       overflow it. */
+    width: min(100%, max(50%, 300px));
     background-color: #0e0e10;
     z-index: 100;
     display: flex;
@@ -35,6 +37,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
     background-color: #18181b;
 }
 
@@ -42,6 +46,12 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.stream-notes-header-info > div {
+    min-width: 0;
 }
 
 .stream-notes-header-icon {
@@ -50,15 +60,23 @@
 }
 
 .stream-notes-title {
+    display: block;
     margin: 0;
     font-size: 14px;
     font-weight: 600;
     color: #efeff1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .stream-notes-subtitle {
+    display: block;
     font-size: 11px;
     color: #adadb8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .stream-notes-compose {
@@ -103,6 +121,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 8px;
 }
@@ -131,7 +150,9 @@
 .stream-notes-add {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    max-width: 100%;
     padding: 6px 12px;
     font-size: 12px;
     font-weight: 600;
@@ -141,7 +162,8 @@
     border-radius: 0;
     cursor: pointer;
     transition: all 0.15s ease;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
 }
 
 .stream-notes-add:hover:not(:disabled) {
@@ -383,7 +405,15 @@
 .stream-notes-header-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.stream-notes-header-actions .overlay-btn-icon {
+    flex-shrink: 0;
 }
 
 .stream-notes-all-link {

@@ -8,19 +8,23 @@ import { applyTheme } from "../../lib/themes";
 import { loadEventSounds, saveEventSounds } from "../../lib/eventSoundStorage";
 import type { MentionSoundType } from "../chat/useTwitchChat";
 import type { ModModeTarget } from "../../contexts/ModerationContext";
+import {
+  normalizeUnifyChatChannelOverrides,
+  type UnifyChatChannelOverrides,
+} from "../../lib/chatLayout";
 
 function useLocalStorageState<T>(
   key: string,
   defaultValue: T,
-  isValid?: (value: unknown) => value is T,
+  parse?: (value: unknown) => T | null,
 ): [T, React.Dispatch<React.SetStateAction<T>>] {
   const [value, setValue] = useState<T>(() => {
     if (typeof localStorage === "undefined") return defaultValue;
     const saved = localStorage.getItem(key);
     if (saved === null) return defaultValue;
     try {
-      const parsed = JSON.parse(saved);
-      if (isValid && !isValid(parsed)) return defaultValue;
+      const parsed = JSON.parse(saved) as unknown;
+      if (parse) return parse(parsed) ?? defaultValue;
       return parsed as T;
     } catch {
       return defaultValue;
@@ -80,6 +84,11 @@ export type UseChatSettingsResult = {
   setShowStreamEmbed: React.Dispatch<React.SetStateAction<boolean>>;
   unifyChatEnabled: boolean;
   setUnifyChatEnabled: (value: boolean) => void;
+  unifyChatChannelOverrides: UnifyChatChannelOverrides;
+  setUnifyChatChannelOverride: (
+    channelName: string,
+    enabled: boolean | null,
+  ) => void;
   useYoutubeEmbed: boolean;
   setUseYoutubeEmbed: (value: boolean) => void;
   fontSize: number;
@@ -162,6 +171,12 @@ export function useChatSettings(): UseChatSettingsResult {
 
   const [unifyChatEnabled, setUnifyChatEnabledRaw] =
     useLocalStorageState<boolean>("mixchat_unify_chat", true);
+  const [unifyChatChannelOverrides, setUnifyChatChannelOverrides] =
+    useLocalStorageState<UnifyChatChannelOverrides>(
+      "mixchat_unify_chat_channels",
+      {},
+      normalizeUnifyChatChannelOverrides,
+    );
   const [useYoutubeEmbed, setUseYoutubeEmbedRaw] =
     useLocalStorageState<boolean>("mixchat_use_youtube_embed", true);
   // unifyChat and youtubeEmbed are mutually exclusive. Turning one on forces
@@ -175,6 +190,24 @@ export function useChatSettings(): UseChatSettingsResult {
     setUseYoutubeEmbedRaw(value);if (value) setUnifyChatEnabledRaw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+  const setUnifyChatChannelOverride = useCallback(
+    (channelName: string, enabled: boolean | null) => {
+      const key = channelName.trim().toLowerCase();
+      if (!key) return;
+      setUnifyChatChannelOverrides((prev) => {
+        if (enabled === null) {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        }
+        if (prev[key] === enabled) return prev;
+        return { ...prev, [key]: enabled };
+      });
+    },
+    [setUnifyChatChannelOverrides],
+  );
 
   const [fontSize, setFontSize] = useLocalStorageState<number>(
     "mixchat_font_size",
@@ -203,7 +236,7 @@ export function useChatSettings(): UseChatSettingsResult {
     useLocalStorageState<string[]>(
       "mixchat_mark_first_messages_channels",
       [],
-      isStringArray,
+      (value) => (isStringArray(value) ? value : null),
     );
   const [maxDisplayedMessages, setMaxDisplayedMessages] =
     useLocalStorageState<number>(
@@ -288,7 +321,7 @@ export function useChatSettings(): UseChatSettingsResult {
     useLocalStorageState<DefaultEmbedResolution>(
       "mixchat_default_resolution",
       initialDefaultResolution,
-      isDefaultEmbedResolution,
+      (value) => (isDefaultEmbedResolution(value) ? value : null),
     );
 
   useEffect(() => {
@@ -362,6 +395,8 @@ export function useChatSettings(): UseChatSettingsResult {
     setShowStreamEmbed,
     unifyChatEnabled,
     setUnifyChatEnabled,
+    unifyChatChannelOverrides,
+    setUnifyChatChannelOverride,
     useYoutubeEmbed,
     setUseYoutubeEmbed,
     fontSize,
@@ -428,6 +463,8 @@ export function useChatSettings(): UseChatSettingsResult {
       setShowStreamEmbed,
       unifyChatEnabled,
       setUnifyChatEnabled,
+      unifyChatChannelOverrides,
+      setUnifyChatChannelOverride,
       useYoutubeEmbed,
       setUseYoutubeEmbed,
       fontSize,

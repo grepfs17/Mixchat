@@ -1,33 +1,14 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { Innertube, Parser } from "youtubei.js";
 import { googleFetch } from "./google";
-import { getPoToken, invalidatePoToken } from "./potoken";
+import { getPoToken } from "./potoken";
 import { YT_USER_AGENT } from "./constants";
 
 let yt: Innertube | null = null;
-let isInitializing = false;
-
-const moderationScope = new AsyncLocalStorage<true>();
-
-/**
- * Marks requests made inside `fn` as viewer moderation actions. A 403 there
- * means the moderator lacks permission, not that the proxy is blocked, so it
- * must not count against proxy health.
- */
-export function runAsModerationAction<T>(fn: () => Promise<T>): Promise<T> {
-  return moderationScope.run(true, fn);
-}
+let initPromise: Promise<Innertube> | null = null;
 
 Parser.setParserErrorHandler(({ error_type }) => {
   if (error_type === "class_not_found") return;
 });
-
-function invalidateInnertube(): void {
-  yt = null;
-  if (!YT_PROXIES.length) {
-    invalidatePoToken();
-  }
-}
 
 let last403Time = 0;
 const COOLDOWN_AFTER_403_MS = 30_000;
@@ -149,7 +130,6 @@ function extractVideoId(body: string | undefined): string | null {
 function getThrottleKey(
   urlStr: string,
   body?: string,
-  namespace?: string,
 ): string | null {
   let key: string | null = null;
   if (urlStr.includes("/live_chat/get_live_chat")) {
@@ -159,17 +139,12 @@ function getThrottleKey(
     const videoId = extractVideoId(body);
     key = videoId ? `metadata:${videoId}` : "metadata";
   }
-  if (!key) return null;
-  return namespace ? `${namespace}|${key}` : key;
+  return key;
 }
 
 function getThrottleBaseKey(compositeKey: string): string {
-  // Authenticated sessions are namespaced per viewer so they poll independently.
-  const pipe = compositeKey.indexOf("|");
-  const unnamespaced =
-    pipe >= 0 ? compositeKey.slice(pipe + 1) : compositeKey;
-  const idx = unnamespaced.indexOf(":");
-  return idx >= 0 ? unnamespaced.slice(0, idx) : unnamespaced;
+  const idx = compositeKey.indexOf(":");
+  return idx >= 0 ? compositeKey.slice(0, idx) : compositeKey;
 }
 
 function getThrottleInterval(compositeKey: string): number {
@@ -184,63 +159,6 @@ setInterval(() => {
     if (now > expiresAt) throttleTimestamps.delete(key);
   }
 }, 60_000);
-
-export interface YouTubeAuthTokens {
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt: number;
-}
-
-const AUTH_REFRESH_MARGIN_MS = 5 * 60_000;
-
-/**
- * InnerTube accepts a viewer's OAuth token on the live-chat endpoints, but not
- * on player/next/browse. Sending it there makes the whole session fall back to
- * guest, which silently hides moderator-only AutoMod holds. Only these
- * endpoints carry the token.
- */
-export function isAuthenticatedChatRequest(url: string): boolean {
-  return (
-    url.includes("/youtubei/v1/live_chat/") ||
-    url.includes("/youtubei/v1/updated_metadata")
-  );
-}
-
-function getOAuthClientCredentials(): {
-  clientId?: string;
-  clientSecret?: string;
-} {
-  return {
-    clientId:
-      import.meta.env.PUBLIC_YOUTUBE_CLIENT_ID ||
-      process.env.PUBLIC_YOUTUBE_CLIENT_ID,
-    clientSecret:
-      import.meta.env.YOUTUBE_CLIENT_SECRET ||
-      process.env.YOUTUBE_CLIENT_SECRET,
-  };
-}
-
-/**
- * Refreshes a viewer's access token. Called lazily from the fetch wrapper so
- * long-lived SSE chats outlive the one-hour token lifetime.
- */
-async function refreshAuthTokens(auth: YouTubeAuthTokens): Promise<void> {
-  if (!auth.refreshToken) return;
-
-  const { clientId, clientSecret } = getOAuthClientCredentials();
-  if (!clientId) return;
-
-  const data = await refreshYoutubeToken(
-    auth.refreshToken,
-    clientId,
-    clientSecret,
-  );
-  if (!data?.access_token) return;
-
-  auth.accessToken = data.access_token;
-  const expiresIn = Number(data.expires_in) || 3600;
-  auth.expiresAt = Date.now() + expiresIn * 1000;
-}
 
 async function buildInnertubeOptions(): Promise<Record<string, any>> {
   const innertubeOptions: Record<string, any> = {};
@@ -335,19 +253,11 @@ function normalizeHeaders(raw: any): Record<string, string> {
 }
 
 interface InnertubeFetchOptions {
-  auth?: YouTubeAuthTokens;
-  /** Namespace throttling so authenticated viewers don't serialize each other. */
-  throttleNamespace?: string;
-  /** Don't poison the shared anonymous session on a viewer-specific 403. */
-  allowGlobalInvalidation: boolean;
   /** Matches the client's configured user agent (undefined for non-WEB). */
   baseUserAgent?: string;
 }
 
 export function createInnertubeFetch({
-  auth,
-  throttleNamespace,
-  allowGlobalInvalidation,
   baseUserAgent,
 }: InnertubeFetchOptions) {
   const baseReferer = (process.env.ORIGIN || "https://www.youtube.com/").replace(
@@ -356,7 +266,6 @@ export function createInnertubeFetch({
   );
 
   return async (input: any, init?: any): Promise<Response> => {
-    const isModerationAction = moderationScope.getStore() === true;
     let urlStr = "";
     try {
       if (typeof input === "string") urlStr = input;
@@ -367,21 +276,8 @@ export function createInnertubeFetch({
       urlStr = String(input);
     }
 
-    if (auth) {
-      try {
-        if (Date.now() > auth.expiresAt - AUTH_REFRESH_MARGIN_MS) {
-          await refreshAuthTokens(auth);
-        }
-      } catch (err) {
-        console.warn(
-          "[YouTube] OAuth token refresh failed:",
-          err instanceof Error ? err.message : String(err),
-        );
-      }
-    }
-
     const body = typeof init?.body === "string" ? init.body : undefined;
-    const throttleKey = getThrottleKey(urlStr, body, throttleNamespace);
+    const throttleKey = getThrottleKey(urlStr, body);
     if (throttleKey) {
       const interval = getThrottleInterval(throttleKey);
       if (interval > 0) {
@@ -397,16 +293,6 @@ export function createInnertubeFetch({
     }
 
     const incomingHeaders = normalizeHeaders(init?.headers);
-    if (auth) {
-      // Never leak the token to non-InnerTube fetches (thumbnails/player JS).
-      // Player/next must stay anonymous: a rejected token there drops the
-      // whole session to guest and hides moderator-only chat items.
-      if (isAuthenticatedChatRequest(urlStr)) {
-        incomingHeaders.authorization = `Bearer ${auth.accessToken}`;
-      } else {
-        delete incomingHeaders.authorization;
-      }
-    }
 
     // Proxy InnerTube API calls. Thumbnails and player assets stay direct.
     if (YT_PROXIES.length) {
@@ -425,12 +311,6 @@ export function createInnertubeFetch({
           };
           if (YT_PROXY_TOKEN) {
             proxyHeaders["Authorization"] = `Bearer ${YT_PROXY_TOKEN}`;
-          }
-          // Keep the proxy secret in Authorization and forward the viewer
-          // token separately so the proxy can map it to YouTube's header.
-          const userAuthorization = incomingHeaders.authorization;
-          if (userAuthorization?.startsWith("Bearer ")) {
-            proxyHeaders["X-YouTube-User-Authorization"] = userAuthorization;
           }
 
           const method = init?.method || (body ? "POST" : "GET");
@@ -500,10 +380,6 @@ export function createInnertubeFetch({
               }
 
               if (proxyRes.status === 403) {
-                // A moderator action is rejected by YouTube for permission
-                // reasons. Another proxy would get the same answer, so return
-                // it without penalizing this proxy.
-                if (isModerationAction) return proxyRes;
                 markProxyFailed(proxy);
                 lastError = new Error(`Forbidden (403)`);
                 lastStatus = 403;
@@ -527,7 +403,7 @@ export function createInnertubeFetch({
           }
 
           console.error("[YouTube Proxy] All proxies failed");
-          if (lastStatus === 403 && allowGlobalInvalidation) {
+          if (lastStatus === 403) {
             // Don't invalidate Innertube here: a 403 on one video
             // doesn't mean the session is broken for other videos.
             last403Time = Date.now();
@@ -571,13 +447,13 @@ export function createInnertubeFetch({
     const res = await fetch(input, merged);
 
     if (res.status === 403) {
-      if (allowGlobalInvalidation) {
-        last403Time = Date.now();
-        console.error("[YouTube] Direct fetch 403, invalidating session.", {
-          url: urlStr,
-        });
-        invalidateInnertube();
-      }
+      // A 403 on one request does not prove the shared client is broken for
+      // other videos. Keep it cached instead of forcing every new chat
+      // session in this worker to wait for a fresh client.
+      last403Time = Date.now();
+      console.error("[YouTube] Direct fetch 403, keeping session", {
+        url: urlStr,
+      });
     } else if (res.status >= 400) {
       console.error("[YouTube] Direct fetch non-OK", {
         url: urlStr,
@@ -591,6 +467,8 @@ export function createInnertubeFetch({
 
 export async function getInnertube() {
   if (yt) return yt;
+  // Concurrent callers share the in-progress initialization instead of failing.
+  if (initPromise) return initPromise;
 
   const timeSince403 = Date.now() - last403Time;
   if (timeSince403 < COOLDOWN_AFTER_403_MS) {
@@ -600,63 +478,27 @@ export async function getInnertube() {
     );
   }
 
-  if (isInitializing) {
-    throw new Error("[YouTube] Innertube initialization already in progress");
-  }
-  isInitializing = true;
+  initPromise = (async () => {
+    try {
+      const innertubeOptions = await buildInnertubeOptions();
+      innertubeOptions.fetch = createInnertubeFetch({
+        baseUserAgent: innertubeOptions.user_agent,
+      });
 
-  try {
-    const innertubeOptions = await buildInnertubeOptions();
-    innertubeOptions.fetch = createInnertubeFetch({
-      allowGlobalInvalidation: true,
-      baseUserAgent: innertubeOptions.user_agent,
-    });
-
-    yt = await Innertube.create(innertubeOptions);
-    return yt;
-  } catch (error) {
-    yt = null;
-    if (error instanceof Error && /status code 403/i.test(error.message)) {
-      last403Time = Date.now();
+      yt = await Innertube.create(innertubeOptions);
+      return yt;
+    } catch (error) {
+      yt = null;
+      if (error instanceof Error && /status code 403/i.test(error.message)) {
+        last403Time = Date.now();
+      }
+      throw error;
+    } finally {
+      initPromise = null;
     }
-    throw error;
-  } finally {
-    isInitializing = false;
-  }
-}
+  })();
 
-/**
- * InnerTube client whose live-chat requests carry a viewer's OAuth token, so
- * moderator-only AutoMod events stay scoped to that viewer. The session itself
- * stays signed out: the fetch wrapper owns auth and refreshes the token.
- */
-export async function createAuthenticatedInnertube(
-  tokens: YouTubeAuthTokens,
-  options: { throttleNamespace?: string } = {},
-): Promise<{ yt: Innertube; auth: YouTubeAuthTokens }> {
-  const auth: YouTubeAuthTokens = { ...tokens };
-
-  // Refresh now so the long-lived session starts with a full token lifetime.
-  try {
-    await refreshAuthTokens(auth);
-  } catch (err) {
-    console.warn(
-      "[YouTube] OAuth token refresh failed; using current token:",
-      err instanceof Error ? err.message : String(err),
-    );
-  }
-
-  const innertubeOptions = await buildInnertubeOptions();
-  innertubeOptions.fetch = createInnertubeFetch({
-    auth,
-    throttleNamespace: options.throttleNamespace,
-    allowGlobalInvalidation: false,
-    baseUserAgent: innertubeOptions.user_agent,
-  });
-
-  const client = await Innertube.create(innertubeOptions);
-
-  return { yt: client, auth };
+  return initPromise;
 }
 
 export async function getYoutubeAccessToken(

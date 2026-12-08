@@ -14,6 +14,7 @@ export const SETTINGS_KEYS = [
   "mixchat_favorite_channels:v1",
   "mixchat_embed_default_open",
   "mixchat_unify_chat",
+  "mixchat_unify_chat_channels",
   "mixchat_split_chat",
   "mixchat_use_youtube_embed",
   "mixchat_font_size",

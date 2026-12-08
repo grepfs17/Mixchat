@@ -146,6 +146,8 @@ export default function EmbedConfigModal({
       ...getChatSettings({
         unifyChatEnabled: s.unifyChatEnabled,
         onUnifyChatEnabledChange: s.setUnifyChatEnabled,
+        unifyChatChannelOverrides: s.unifyChatChannelOverrides,
+        onUnifyChatChannelOverrideChange: s.setUnifyChatChannelOverride,
         useYoutubeEmbed: s.useYoutubeEmbed,
         onUseYoutubeEmbedChange: s.setUseYoutubeEmbed,
         showDeletedMessages: s.showDeletedMessages,
@@ -234,6 +236,8 @@ export default function EmbedConfigModal({
       s.setHideChatTimestamps,
       s.unifyChatEnabled,
       s.setUnifyChatEnabled,
+      s.unifyChatChannelOverrides,
+      s.setUnifyChatChannelOverride,
       s.useYoutubeEmbed,
       s.setUseYoutubeEmbed,
       s.showDeletedMessages,

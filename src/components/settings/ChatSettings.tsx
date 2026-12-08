@@ -2,6 +2,7 @@ import React from "react";
 import type { SettingsItemDef } from "./types";
 import type { EmoteAutocompleteMode } from "../../lib/types";
 import { EMOTE_AUTOCOMPLETE_OPTIONS } from "../../lib/types";
+import type { UnifyChatChannelOverrides } from "../../lib/chatLayout";
 
 /**
  * Minimal projection of a followed channel (structurally satisfied by the
@@ -15,6 +16,11 @@ export interface FollowingChannelOption {
 export interface ChatSettingsProps {
   unifyChatEnabled: boolean;
   onUnifyChatEnabledChange: (v: boolean) => void;
+  unifyChatChannelOverrides: UnifyChatChannelOverrides;
+  onUnifyChatChannelOverrideChange: (
+    channelName: string,
+    enabled: boolean | null,
+  ) => void;
   useYoutubeEmbed: boolean;
   onUseYoutubeEmbedChange: (v: boolean) => void;
   showDeletedMessages: boolean;
@@ -46,7 +52,18 @@ export interface ChatSettingsProps {
 function UnifyChatsSetting({
   unifyChatEnabled,
   onUnifyChatEnabledChange,
-}: Pick<ChatSettingsProps, "unifyChatEnabled" | "onUnifyChatEnabledChange">) {
+  unifyChatChannelOverrides,
+  onUnifyChatChannelOverrideChange,
+  followingChannels,
+}: Pick<
+  ChatSettingsProps,
+  | "unifyChatEnabled"
+  | "onUnifyChatEnabledChange"
+  | "unifyChatChannelOverrides"
+  | "onUnifyChatChannelOverrideChange"
+  | "followingChannels"
+>) {
+  const hasOverrides = Object.keys(unifyChatChannelOverrides).length > 0;
   return (
     <div className="embed-config-section">
       <label className="embed-config-checkbox-label">
@@ -61,6 +78,81 @@ function UnifyChatsSetting({
         When enabled, Twitch and YouTube messages appear together in a single
         chronological feed. Each platform keeps its own styling and features.
       </p>
+      {(followingChannels.length > 0 || hasOverrides) && (
+        <div className="embed-config-channel-picker">
+          <p className="embed-config-description">
+            Override the layout for individual channels. Channels left on
+            "Default" follow the setting above.
+          </p>
+          <FollowingChannelList
+            followingChannels={followingChannels}
+            extraChannels={Object.keys(unifyChatChannelOverrides)}
+            searchPlaceholder="Search by name or login..."
+            searchLabel="Search followed channels for chat layout"
+            listLabel="Per-channel chat layout overrides"
+            emptyFollowingMessage="No followed channels found. Log in with Twitch to load your following list."
+            renderRow={(name, label, staleRow) => (
+              <UnifyChatChannelRow
+                key={name}
+                name={name}
+                label={label}
+                stale={staleRow}
+                defaultEnabled={unifyChatEnabled}
+                override={unifyChatChannelOverrides[name.toLowerCase()]}
+                onChange={onUnifyChatChannelOverrideChange}
+              />
+            )}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UnifyChatChannelRow({
+  name,
+  label,
+  stale,
+  defaultEnabled,
+  override,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  stale: boolean;
+  defaultEnabled: boolean;
+  override: boolean | undefined;
+  onChange: (channelName: string, enabled: boolean | null) => void;
+}) {
+  const value = override === undefined ? "" : override ? "unified" : "split";
+  return (
+    <div
+      className={`embed-config-channel-option embed-config-channel-option--layout${stale ? " embed-config-channel-option--stale" : ""}`}
+    >
+      <span className="embed-config-channel-name">
+        {label}
+        {!stale && label.toLowerCase() !== name.toLowerCase() && (
+          <span className="embed-config-channel-login">@{name}</span>
+        )}
+        {stale && (
+          <span className="embed-config-channel-stale-note">not followed</span>
+        )}
+      </span>
+      <select
+        className="embed-config-select embed-config-channel-layout-select"
+        aria-label={`Chat layout for ${label}`}
+        value={value}
+        onChange={(e) => {
+          const next = e.target.value;
+          onChange(name, next === "" ? null : next === "unified");
+        }}
+      >
+        <option value="">
+          Default ({defaultEnabled ? "Unified" : "Split"})
+        </option>
+        <option value="unified">Unified</option>
+        <option value="split">Split</option>
+      </select>
     </div>
   );
 }
@@ -113,6 +205,105 @@ function ShowDeletedSetting({
   );
 }
 
+interface FollowingChannelListProps {
+  followingChannels: FollowingChannelOption[];
+  /** Saved channels that must stay listed even when no longer followed. */
+  extraChannels: string[];
+  searchPlaceholder: string;
+  searchLabel: string;
+  listLabel: string;
+  emptyFollowingMessage: string;
+  renderRow: (
+    name: string,
+    label: string,
+    stale: boolean,
+  ) => React.ReactNode;
+}
+
+function FollowingChannelList({
+  followingChannels,
+  extraChannels,
+  searchPlaceholder,
+  searchLabel,
+  listLabel,
+  emptyFollowingMessage,
+  renderRow,
+}: FollowingChannelListProps) {
+  const [query, setQuery] = React.useState("");
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const listedSet = React.useMemo(
+    () => new Set(followingChannels.map((c) => c.name.toLowerCase())),
+    [followingChannels],
+  );
+
+  // Search by login or display name. A leading @ is ignored so pasted
+  // mentions still match.
+  const trimmedQuery = query.trim().toLowerCase().replace(/^@+/, "");
+  const filtered = trimmedQuery
+    ? followingChannels.filter(
+        (c) =>
+          c.name.toLowerCase().includes(trimmedQuery) ||
+          (c.displayName || c.name).toLowerCase().includes(trimmedQuery),
+      )
+    : followingChannels;
+  // Saved channels that are no longer followed. They are rendered even when
+  // the following list is empty (logged out / expired token) so saved choices
+  // can always be cleared, and filtered by the search like every other row.
+  const stale = extraChannels.filter((c) => !listedSet.has(c.toLowerCase()));
+  const visibleStale = trimmedQuery
+    ? stale.filter((c) =>
+        c.toLowerCase().replace(/^@+/, "").includes(trimmedQuery),
+      )
+    : stale;
+
+  const hasRows = filtered.length > 0 || visibleStale.length > 0;
+  const hasChannels = followingChannels.length > 0 || extraChannels.length > 0;
+
+  // A previous scroll position can hide the new, shorter result set.
+  React.useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query]);
+
+  return (
+    <>
+      {followingChannels.length === 0 && (
+        <p className="embed-config-description embed-config-description--indented">
+          {emptyFollowingMessage}
+        </p>
+      )}
+      {hasChannels && (
+        <input
+          type="search"
+          className="embed-config-select embed-config-channel-picker-search"
+          placeholder={searchPlaceholder}
+          aria-label={searchLabel}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {hasRows ? (
+        <div
+          ref={listRef}
+          className="embed-config-channel-list"
+          role="group"
+          aria-label={listLabel}
+        >
+          {visibleStale.map((name) => renderRow(name, name, true))}
+          {filtered.map((c) =>
+            renderRow(c.name, c.displayName || c.name, false),
+          )}
+        </div>
+      ) : (
+        hasChannels && (
+          <p className="embed-config-description embed-config-description--indented">
+            No channels match your search.
+          </p>
+        )
+      )}
+    </>
+  );
+}
+
 function MarkFirstChannelsPicker({
   followingChannels,
   selected,
@@ -122,32 +313,10 @@ function MarkFirstChannelsPicker({
   selected: string[];
   onSelectedChange: (v: string[]) => void;
 }) {
-  const [query, setQuery] = React.useState("");
   const selectedSet = React.useMemo(
     () => new Set(selected.map((c) => c.toLowerCase())),
     [selected],
   );
-  const listedSet = React.useMemo(
-    () => new Set(followingChannels.map((c) => c.name.toLowerCase())),
-    [followingChannels],
-  );
-
-  const trimmedQuery = query.trim().toLowerCase();
-  const filtered = trimmedQuery
-    ? followingChannels.filter(
-        (c) =>
-          c.name.toLowerCase().includes(trimmedQuery) ||
-          c.displayName.toLowerCase().includes(trimmedQuery),
-      )
-    : followingChannels;
-  // Selected channels that are no longer followed. They are rendered even
-  // when the following list is empty (logged out / expired token) so saved
-  // selections can always be cleared, and filtered by the search like every
-  // other row.
-  const stale = selected.filter((c) => !listedSet.has(c.toLowerCase()));
-  const visibleStale = trimmedQuery
-    ? stale.filter((c) => c.toLowerCase().includes(trimmedQuery))
-    : stale;
 
   const toggle = (name: string, checked: boolean) => {
     const lower = name.toLowerCase();
@@ -159,61 +328,38 @@ function MarkFirstChannelsPicker({
     }
   };
 
-  const renderRow = (name: string, label: string, staleRow = false) => (
-    <label
-      key={name}
-      className={`embed-config-channel-option${staleRow ? " embed-config-channel-option--stale" : ""}`}
-    >
-      <input
-        type="checkbox"
-        checked={selectedSet.has(name.toLowerCase())}
-        onChange={(e) => toggle(name, e.target.checked)}
-      />
-      <span>{label}</span>
-      {staleRow && <span className="embed-config-channel-stale-note">not followed</span>}
-    </label>
-  );
-
-  const hasRows = filtered.length > 0 || visibleStale.length > 0;
-
   return (
     <div className="embed-config-channel-picker">
       <p className="embed-config-description embed-config-description--indented">
         Optionally limit the badge to channels from your Twitch following list.
         Leave all unchecked to apply on every channel.
       </p>
-      {followingChannels.length === 0 && (
-        <p className="embed-config-description embed-config-description--indented">
-          No followed channels found. Log in with Twitch to load your following
-          list.
-        </p>
-      )}
-      {followingChannels.length > 0 && (
-        <input
-          type="search"
-          className="embed-config-select embed-config-channel-picker-search"
-          placeholder="Search followed channels..."
-          aria-label="Search followed channels"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      )}
-      {hasRows ? (
-        <div
-          className="embed-config-channel-list"
-          role="group"
-          aria-label="Allowed channels for first-message marks"
-        >
-          {visibleStale.map((name) => renderRow(name, name, true))}
-          {filtered.map((c) => renderRow(c.name, c.displayName))}
-        </div>
-      ) : (
-        followingChannels.length > 0 && (
-          <p className="embed-config-description embed-config-description--indented">
-            No channels match your search.
-          </p>
-        )
-      )}
+      <FollowingChannelList
+        followingChannels={followingChannels}
+        extraChannels={selected}
+        searchPlaceholder="Search followed channels..."
+        searchLabel="Search followed channels"
+        listLabel="Allowed channels for first-message marks"
+        emptyFollowingMessage="No followed channels found. Log in with Twitch to load your following list."
+        renderRow={(name, label, staleRow) => (
+          <label
+            key={name}
+            className={`embed-config-channel-option${staleRow ? " embed-config-channel-option--stale" : ""}`}
+          >
+            <input
+              type="checkbox"
+              checked={selectedSet.has(name.toLowerCase())}
+              onChange={(e) => toggle(name, e.target.checked)}
+            />
+            <span>{label}</span>
+            {staleRow && (
+              <span className="embed-config-channel-stale-note">
+                not followed
+              </span>
+            )}
+          </label>
+        )}
+      />
     </div>
   );
 }
@@ -503,11 +649,16 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
       group: "chat",
       label: "Unify chats",
       description:
-        "Twitch and YouTube messages appear together in a single chronological feed",
+        "Twitch and YouTube messages appear together in a single chronological feed, with optional per-channel overrides",
       render: () => (
         <UnifyChatsSetting
           unifyChatEnabled={props.unifyChatEnabled}
           onUnifyChatEnabledChange={props.onUnifyChatEnabledChange}
+          unifyChatChannelOverrides={props.unifyChatChannelOverrides}
+          onUnifyChatChannelOverrideChange={
+            props.onUnifyChatChannelOverrideChange
+          }
+          followingChannels={props.followingChannels}
         />
       ),
     },

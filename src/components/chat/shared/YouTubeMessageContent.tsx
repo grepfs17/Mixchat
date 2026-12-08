@@ -11,10 +11,6 @@ import { PlatformTag } from "../unified/PlatformTag";
 import { MessageModActions } from "./MessageModActions";
 import type { YTMessage } from "../unified/types";
 import { splitByTwitchLinks } from "../../../lib/twitchLink";
-import {
-  approveYouTubeMessage,
-  denyYouTubeMessage,
-} from "../../../lib/youtubeModeration";
 import type { MessagePart } from "../unified/types";
 import { EVENT_CONFIG } from "../../TwitchEventIcon";
 
@@ -109,11 +105,6 @@ const YT_EVENT_CONFIG: Record<
     label: "RAID / REDIRECT",
     color: "#ff9800",
     bg: "rgba(255, 152, 0, 0.15)",
-  },
-  automod: {
-    label: "HELD FOR REVIEW",
-    color: "#fbbf24",
-    bg: "rgba(251, 191, 36, 0.15)",
   },
   removed: {
     label: "REMOVED FROM CHAT",
@@ -321,7 +312,6 @@ function YouTubeEventBody({
   }
   if (
     msg.messageType === "redirect" ||
-    msg.messageType === "automod" ||
     msg.messageType === "removed" ||
     msg.messageType === "mod-hidden" ||
     msg.messageType === "raidHost"
@@ -354,72 +344,6 @@ function YouTubeEventBody({
     );
   }
   return null;
-}
-
-function YouTubeAutomodButtons({
-  msg,
-  showModActions,
-  config,
-  youtubeVideoId,
-}: {
-  msg: YTMessage;
-  showModActions: boolean;
-  config: YTEventConfig;
-  youtubeVideoId: string | null | undefined;
-}) {
-  if (!showModActions || !msg.automodButtons) return null;
-  return (
-    <div
-      style={{
-        display: "flex",
-        gap: "6px",
-        marginTop: "4px",
-        flexWrap: "wrap" as const,
-      }}
-    >
-      {msg.automodButtons
-        .filter((b) => !b.is_disabled)
-        .map((b, i) => (
-          <button
-            key={i}
-            type="button"
-            className="action-button mod-action"
-            onClick={async () => {
-              if (!youtubeVideoId || !b.text) return;
-              const decision = b.text.toLowerCase().includes("deny")
-                ? "deny"
-                : "approve";
-              try {
-                if (decision === "approve") {
-                  await approveYouTubeMessage(youtubeVideoId, msg.id);
-                } else {
-                  await denyYouTubeMessage(youtubeVideoId, msg.id);
-                }
-                // The SSE stream will send RemoveChatItemAction to
-                // remove the automod message from the UI naturally.
-              } catch (e) {
-                console.error("[Automod] Action failed:", e);
-              }
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "4px",
-              border: "1px solid",
-              borderRadius: "0px",
-              padding: "2px 8px",
-              fontSize: "11px",
-              cursor: "pointer",
-              borderColor: config.color,
-              color: config.color,
-              background: config.bg,
-            }}
-          >
-            {b.text || "Action"}
-          </button>
-        ))}
-    </div>
-  );
 }
 
 function YouTubeSuperchatSticker({ msg }: { msg: YTMessage }) {
@@ -500,7 +424,6 @@ function YouTubeEventMessage({
   youtubeModModeActive,
   isUnmoderatable,
   doubleClickConfirmModActions,
-  youtubeVideoId,
   showModActions,
   onUsernameClick,
   onTimeoutMenu,
@@ -524,7 +447,6 @@ function YouTubeEventMessage({
   youtubeModModeActive: boolean | undefined;
   isUnmoderatable: boolean;
   doubleClickConfirmModActions: boolean | undefined;
-  youtubeVideoId: string | null | undefined;
   showModActions: boolean;
   onUsernameClick?: YouTubeMessageContentProps["onUsernameClick"];
   onTimeoutMenu?: (e: React.MouseEvent) => void;
@@ -592,12 +514,6 @@ function YouTubeEventMessage({
         </div>
         {!modActionsFirst && modActionsNode}
       </div>
-      <YouTubeAutomodButtons
-        msg={msg}
-        showModActions={showModActions}
-        config={config}
-        youtubeVideoId={youtubeVideoId}
-      />
       <YouTubeSuperchatSticker msg={msg} />
     </div>
   );
@@ -627,7 +543,6 @@ export function YouTubeMessageContent({
     onDeleteYouTubeMessage,
     onBanYouTubeUser,
     onTimeoutYouTubeUser,
-    youtubeVideoId,
   } = useModerationContext();
   const [deletedRevealed, setDeletedRevealed] = useState(false);
   const config = getConfig(msg);
@@ -647,9 +562,9 @@ export function YouTubeMessageContent({
   const isMobile = isMobileDevice();
   const showModActions = Boolean(
     !msg.isDeleted &&
-      // Receiving an AutoMod hold proves this viewer is a moderator.
-      (msg.messageType === "automod" ||
-        (isYouTubeModerator && youtubeModModeActive && msg.authorChannelId)),
+      isYouTubeModerator &&
+      youtubeModModeActive &&
+      msg.authorChannelId,
   );
 
   if (config) {
@@ -668,7 +583,6 @@ export function YouTubeMessageContent({
         youtubeModModeActive={youtubeModModeActive}
         isUnmoderatable={isUnmoderatable}
         doubleClickConfirmModActions={doubleClickConfirmModActions}
-        youtubeVideoId={youtubeVideoId}
         showModActions={showModActions}
         onUsernameClick={onUsernameClick}
         onTimeoutMenu={onTimeoutMenu}

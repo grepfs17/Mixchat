@@ -364,7 +364,7 @@
     margin: 8px 0 0 30px;
 }
 
-/* Per-channel scope picker for "Mark first messages per stream" */
+/* Per-channel pickers (first-message marks, chat layout overrides) */
 .embed-config-channel-picker {
     margin: 12px 0 0 30px;
 }
@@ -382,6 +382,17 @@
     overflow-y: auto;
     padding-top: 8px;
     border-top: 1px solid var(--color-border, #333);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-medium) transparent;
+}
+
+.embed-config-channel-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.embed-config-channel-list::-webkit-scrollbar-thumb {
+    background: var(--color-border-medium);
+    border-radius: 4px;
 }
 
 .embed-config-channel-option {
@@ -410,6 +421,37 @@
     color: var(--color-text-secondary);
     font-size: 11px;
     margin-left: auto;
+}
+
+.embed-config-channel-option--layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px;
+    align-items: center;
+    cursor: default;
+}
+
+.embed-config-channel-option--layout .embed-config-channel-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.embed-config-channel-login {
+    margin-left: 6px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+}
+
+.embed-config-channel-option--layout .embed-config-channel-stale-note {
+    margin-left: 6px;
+}
+
+.embed-config-channel-option--layout .embed-config-channel-layout-select {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 12px;
 }
 
 /* Range input */
@@ -1112,6 +1154,10 @@
 @media (max-width: 480px) {
     .embed-config-modal-content {
         padding: 12px;
+    }
+
+    .embed-config-channel-option--layout {
+        grid-template-columns: minmax(0, 1fr) 145px;
     }
 
     .embed-config-header {

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import EmbedConfigModal from "../../src/components/EmbedConfigModal";
 import { isFirstMessageChannelInScope } from "../../src/components/chat/ChatAppContent";
@@ -31,6 +31,8 @@ function makeSettings(
     setShowStreamEmbed: noop,
     unifyChatEnabled: true,
     setUnifyChatEnabled: noop,
+    unifyChatChannelOverrides: {},
+    setUnifyChatChannelOverride: noop,
     useYoutubeEmbed: false,
     setUseYoutubeEmbed: noop,
     fontSize: 14,
@@ -96,6 +98,7 @@ function makeSettings(
 function renderModal(
   settings: UseChatSettingsResult = makeSettings(),
   allTwitchChannels = FOLLOWING,
+  search = "Mark first messages",
 ) {
   const utils = render(
     <SettingsProvider value={settings}>
@@ -110,7 +113,7 @@ function renderModal(
     </SettingsProvider>,
   );
   fireEvent.change(screen.getByLabelText("Search settings"), {
-    target: { value: "Mark first messages" },
+    target: { value: search },
   });
   return utils;
 }
@@ -186,6 +189,115 @@ describe("Mark first messages per stream setting", () => {
     expect(stale).toBeChecked();
     fireEvent.click(stale);
     expect(setMarkFirstMessageChannels).toHaveBeenCalledWith([]);
+  });
+
+  it("searches saved channels when the following list is empty", () => {
+    renderModal(
+      makeSettings({
+        markFirstMessages: true,
+        markFirstMessageChannels: ["oldchannel"],
+      }),
+      [],
+    );
+    const search = screen.getByLabelText("Search followed channels");
+    fireEvent.change(search, { target: { value: "missing" } });
+    expect(screen.queryByRole("checkbox", { name: /oldchannel/ })).toBeNull();
+    expect(
+      screen.getByText("No channels match your search."),
+    ).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByRole("checkbox", { name: /oldchannel/ })).toBeChecked();
+  });
+});
+
+describe("Per-channel unify chat layout", () => {
+  it("lists followed channels with a default option derived from the global setting", () => {
+    renderModal(
+      makeSettings({ unifyChatEnabled: false }),
+      FOLLOWING,
+      "Unify chats",
+    );
+    const foo = screen.getByLabelText("Chat layout for FooChannel");
+    expect(foo).toHaveValue("");
+    expect(
+      within(foo).getByRole("option", { name: "Default (Split)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a saved override and passes the chosen layout to the setter", () => {
+    const setUnifyChatChannelOverride = vi.fn();
+    renderModal(
+      makeSettings({
+        unifyChatChannelOverrides: { foochannel: false },
+        setUnifyChatChannelOverride,
+      }),
+      FOLLOWING,
+      "Unify chats",
+    );
+
+    const foo = screen.getByLabelText("Chat layout for FooChannel");
+    expect(foo).toHaveValue("split");
+
+    fireEvent.change(foo, { target: { value: "unified" } });
+    expect(setUnifyChatChannelOverride).toHaveBeenCalledWith("foochannel", true);
+
+    fireEvent.change(foo, { target: { value: "" } });
+    expect(setUnifyChatChannelOverride).toHaveBeenCalledWith(
+      "foochannel",
+      null,
+    );
+  });
+
+  it("searches channels by login and ignores a leading @", () => {
+    renderModal(makeSettings(), FOLLOWING, "Unify chats");
+    fireEvent.change(
+      screen.getByLabelText("Search followed channels for chat layout"),
+      { target: { value: "@bar" } },
+    );
+    expect(screen.getByLabelText("Chat layout for BarChannel")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chat layout for FooChannel")).toBeNull();
+  });
+
+  it("shows the login beside a different display name", () => {
+    renderModal(
+      makeSettings(),
+      [{ name: "foo_login", displayName: "Foo Display" }],
+      "Unify chats",
+    );
+    expect(screen.getByText("Foo Display")).toBeInTheDocument();
+    expect(screen.getByText("@foo_login")).toBeInTheDocument();
+  });
+
+  it("keeps saved overrides for channels that are no longer followed", () => {
+    renderModal(
+      makeSettings({ unifyChatChannelOverrides: { oldchannel: true } }),
+      [],
+      "Unify chats",
+    );
+    expect(screen.getByText(/No followed channels found/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Chat layout for oldchannel")).toHaveValue(
+      "unified",
+    );
+  });
+
+  it("searches saved overrides when the following list is empty", () => {
+    renderModal(
+      makeSettings({ unifyChatChannelOverrides: { oldchannel: true } }),
+      [],
+      "Unify chats",
+    );
+    const search = screen.getByLabelText(
+      "Search followed channels for chat layout",
+    );
+    fireEvent.change(search, { target: { value: "missing" } });
+    expect(screen.queryByLabelText("Chat layout for oldchannel")).toBeNull();
+    expect(
+      screen.getByText("No channels match your search."),
+    ).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByLabelText("Chat layout for oldchannel")).toHaveValue(
+      "unified",
+    );
   });
 });
 

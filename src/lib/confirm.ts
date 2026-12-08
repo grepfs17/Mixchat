@@ -1,10 +1,11 @@
 /**
- * In-page confirm dialog.
+ * In-page alert and confirm dialogs.
  *
- * `window.confirm` cannot be used in the Tauri shell: tauri-plugin-dialog
- * replaces it with an async IPC call that returns a Promise, and a Promise is
- * always truthy even when the dialog is denied. This renders the prompt in the
- * page instead and resolves with the user's choice.
+ * `window.alert` and `window.confirm` cannot be used in the Tauri shell:
+ * tauri-plugin-dialog replaces them with async IPC calls. A rejected call
+ * becomes an unhandled rejection, and the Promise returned by `confirm` is
+ * always truthy even when the user cancels. These render the prompt in the
+ * page instead and resolve with the user's choice.
  */
 
 export type ConfirmOptions = {
@@ -14,11 +15,22 @@ export type ConfirmOptions = {
   destructive?: boolean;
 };
 
-type ActiveConfirm = {
+export type AlertOptions = {
+  okLabel?: string;
+};
+
+type DialogAction = {
+  label: string;
+  value: boolean;
+  danger?: boolean;
+  autofocus?: boolean;
+};
+
+type ActiveDialog = {
   close: (value: boolean) => void;
 };
 
-let activeConfirm: ActiveConfirm | null = null;
+let activeDialog: ActiveDialog | null = null;
 
 const STYLE_ID = "mixchat-confirm-style";
 
@@ -89,17 +101,19 @@ function ensureStyle(): void {
   (document.head || document.documentElement).appendChild(style);
 }
 
-export function confirmAction(
+function openDialog(
   message: string,
-  options: ConfirmOptions = {},
+  actions: DialogAction[],
+  ariaLabel: string,
+  dismissValue: boolean,
 ): Promise<boolean> {
-  if (typeof document === "undefined") return Promise.resolve(false);
+  if (typeof document === "undefined") return Promise.resolve(dismissValue);
 
   // Only one prompt can own focus. A second request dismisses the first.
-  activeConfirm?.close(false);
+  activeDialog?.close(false);
 
   const host = document.body || document.documentElement;
-  if (!host) return Promise.resolve(false);
+  if (!host) return Promise.resolve(dismissValue);
 
   ensureStyle();
 
@@ -115,7 +129,7 @@ export function confirmAction(
   panel.className = "mixchat-confirm-panel";
   panel.setAttribute("role", "alertdialog");
   panel.setAttribute("aria-modal", "true");
-  panel.setAttribute("aria-label", "Confirm action");
+  panel.setAttribute("aria-label", ariaLabel);
 
   const body = document.createElement("p");
   body.className = "mixchat-confirm-message";
@@ -123,30 +137,30 @@ export function confirmAction(
   body.id = `mixchat-confirm-message-${Date.now()}`;
   panel.setAttribute("aria-describedby", body.id);
 
-  const actions = document.createElement("div");
-  actions.className = "mixchat-confirm-actions";
-
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.className = "mixchat-confirm-button";
-  cancel.textContent = options.cancelLabel ?? "Cancel";
-
-  const confirm = document.createElement("button");
-  confirm.type = "button";
-  confirm.className = "mixchat-confirm-button";
-  confirm.textContent = options.confirmLabel ?? "Confirm";
-  if (options.destructive) confirm.dataset.variant = "danger";
-
-  actions.append(cancel, confirm);
-  panel.append(body, actions);
-  overlay.appendChild(panel);
+  const actionRow = document.createElement("div");
+  actionRow.className = "mixchat-confirm-actions";
 
   let settled = false;
+  let resolve!: (value: boolean) => void;
+
+  const buttons = actions.map((action) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mixchat-confirm-button";
+    button.textContent = action.label;
+    if (action.danger) button.dataset.variant = "danger";
+    button.addEventListener("click", () => close(action.value));
+    actionRow.appendChild(button);
+    return button;
+  });
+
+  panel.append(body, actionRow);
+  overlay.appendChild(panel);
 
   function close(value: boolean): void {
     if (settled) return;
     settled = true;
-    activeConfirm = null;
+    activeDialog = null;
     document.removeEventListener("keydown", onKeyDown, true);
     overlay.remove();
     if (opener?.isConnected) {
@@ -163,14 +177,13 @@ export function confirmAction(
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      close(false);
+      close(dismissValue);
       return;
     }
-    if (event.key !== "Tab") return;
+    if (event.key !== "Tab" || buttons.length === 0) return;
 
-    const focusable = [cancel, confirm];
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -180,21 +193,50 @@ export function confirmAction(
     }
   }
 
-  let resolve!: (value: boolean) => void;
   const result = new Promise<boolean>((res) => {
     resolve = res;
   });
 
-  activeConfirm = { close };
-  cancel.addEventListener("click", () => close(false));
-  confirm.addEventListener("click", () => close(true));
+  activeDialog = { close };
   overlay.addEventListener("click", (event) => {
-    if (event.target === overlay) close(false);
+    if (event.target === overlay) close(dismissValue);
   });
   document.addEventListener("keydown", onKeyDown, true);
 
   host.appendChild(overlay);
-  cancel.focus();
+  const initialIndex = actions.findIndex((action) => action.autofocus);
+  (buttons[initialIndex] ?? buttons[0])?.focus();
 
   return result;
+}
+
+export function confirmAction(
+  message: string,
+  options: ConfirmOptions = {},
+): Promise<boolean> {
+  return openDialog(
+    message,
+    [
+      { label: options.cancelLabel ?? "Cancel", value: false, autofocus: true },
+      {
+        label: options.confirmLabel ?? "Confirm",
+        value: true,
+        danger: options.destructive,
+      },
+    ],
+    "Confirm action",
+    false,
+  );
+}
+
+export async function alertAction(
+  message: string,
+  options: AlertOptions = {},
+): Promise<void> {
+  await openDialog(
+    message,
+    [{ label: options.okLabel ?? "OK", value: true, autofocus: true }],
+    "Alert",
+    true,
+  );
 }
