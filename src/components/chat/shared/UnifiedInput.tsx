@@ -252,8 +252,8 @@ function YoutubeLoginWarning({
     return null;
   }
   return (
-    <div className="unified-warning unified-youtube-login-warning" role="status">
-      <span>
+    <div className="unified-warning unified-youtube-login-warning">
+      <span role="status">
         {sendTarget === "both"
           ? "Not signed in to YouTube, so messages will only be sent to Twitch."
           : "Not signed in to YouTube. Sign in to send messages to YouTube."}
@@ -374,6 +374,7 @@ const UnifiedInput = ({
   const showTwitchFeatures = sendTarget === "twitch" || sendTarget === "both";
   const showYoutubeFeatures =
     (sendTarget === "youtube" || sendTarget === "both") && youtubeAvailable;
+  const showYoutubeEmoji = showYoutubeFeatures && youtubeAuthenticated;
   const enableEmoteAutocomplete =
     showTwitchFeatures ||
     (showYoutubeFeatures && showEmoteAutocompleteOnYoutube);
@@ -430,7 +431,7 @@ const UnifiedInput = ({
     replyingToId: replyingTo?.id,
     enableTwitchFeatures: showTwitchFeatures,
     enableEmoteAutocomplete,
-    enableYoutubeEmoji: showYoutubeFeatures,
+    enableYoutubeEmoji: showYoutubeEmoji,
     emoteAutocompleteMode,
     mentionSource: sendTarget,
     slowModeWaitTime: (sendTarget === "twitch" || sendTarget === "both") ? slowModeWaitTime : null,
@@ -515,13 +516,15 @@ const UnifiedInput = ({
           emoteAutocompleteMode={emoteAutocompleteMode}
         />
 
-        <PickerButton
-          showYoutubeFeatures={showYoutubeFeatures}
-          showTwitchFeatures={showTwitchFeatures}
-          onToggleYtPicker={() => setShowYtPicker(!showYtPicker)}
-          onToggleEmotePicker={() => setShowEmotePicker(!showEmotePicker)}
-          ytPickerBtnRef={ytPickerBtnRef}
-        />
+        {(showTwitchFeatures || showYoutubeEmoji) && (
+          <PickerButton
+            showYoutubeFeatures={showYoutubeEmoji}
+            showTwitchFeatures={showTwitchFeatures}
+            onToggleYtPicker={() => setShowYtPicker(!showYtPicker)}
+            onToggleEmotePicker={() => setShowEmotePicker(!showEmotePicker)}
+            ytPickerBtnRef={ytPickerBtnRef}
+          />
+        )}
 
         <input
           ref={inputRef}
@@ -680,7 +683,7 @@ const UnifiedInput = ({
       />
 
       <YoutubeEmojiPicker
-        isOpen={showYtPicker}
+        isOpen={showYoutubeEmoji && showYtPicker}
         rect={ytPickerRect}
         search={ytPickerSearch}
         onSearchChange={setYtPickerSearch}

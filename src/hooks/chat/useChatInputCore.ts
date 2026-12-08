@@ -175,10 +175,10 @@ export function useChatInputCore(
     try {
       if (!isMobileDevice()) shouldRefocusRef.current = true;
       const sent = await onSend(text);
+      closeAllRef.current?.();
       if (sent === false) return;
       if (enableEmoteAutocomplete) recordEmoteUsageFromText(text);
       setMessage("");
-      closeAllRef.current?.();
       if (slowModeWaitTime && slowModeWaitTime > 0) {
         startCooldown(slowModeWaitTime);
       }

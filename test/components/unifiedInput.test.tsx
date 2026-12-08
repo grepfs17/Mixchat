@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import React from "react";
 import UnifiedInput from "../../src/components/chat/shared/UnifiedInput";
@@ -100,6 +100,188 @@ describe("UnifiedInput", () => {
       const bothBtn = screen.getByTitle("Send to both");
       fireEvent.click(bothBtn);
       expect(bothBtn.className).toContain("active");
+    });
+  });
+
+  describe("YouTube login warning", () => {
+    const youtubeWarning =
+      "Not signed in to YouTube. Sign in to send messages to YouTube.";
+    const bothWarning =
+      "Not signed in to YouTube, so messages will only be sent to Twitch.";
+
+    it("warns on the YouTube target when signed out", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+        onYoutubeLogin: vi.fn(),
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+
+      expect(screen.getByText(youtubeWarning)).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Sign in" }),
+      ).toBeInTheDocument();
+    });
+
+    it("explains that only Twitch will receive messages on the both target", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+        onYoutubeLogin: vi.fn(),
+      });
+
+      fireEvent.click(screen.getByTitle("Send to both"));
+
+      expect(screen.getByText(bothWarning)).toBeInTheDocument();
+    });
+
+    it("does not warn when signed in", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: true,
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+
+      expect(screen.queryByText(youtubeWarning)).not.toBeInTheDocument();
+    });
+
+    it("calls onYoutubeLogin from the sign-in button", () => {
+      const onYoutubeLogin = vi.fn();
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+        onYoutubeLogin,
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+      expect(onYoutubeLogin).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the text and does not send when YouTube-only and signed out", async () => {
+      const onSendMessage = vi.fn().mockResolvedValue(undefined);
+      renderInput({
+        onSendMessage,
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+        youtubeVideoId: "video-1",
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+      const input = screen.getByPlaceholderText("Send to YouTube...");
+      fireEvent.change(input, { target: { value: "hello" } });
+
+      await act(async () => {
+        fireEvent.keyDown(input, { key: "Enter", shiftKey: false });
+      });
+
+      expect(onSendMessage).not.toHaveBeenCalled();
+      expect(input).toHaveValue("hello");
+    });
+
+    it("keeps the sign-in button outside the live region", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+        onYoutubeLogin: vi.fn(),
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+      const status = screen.getByRole("status");
+
+      expect(status).toHaveTextContent(youtubeWarning);
+      expect(within(status).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("hides the emoji picker when YouTube-only and signed out", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: false,
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+
+      expect(screen.queryByTitle("Browse emoji")).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Browse emotes")).not.toBeInTheDocument();
+    });
+
+    it("shows the emoji picker when YouTube-only and signed in", () => {
+      renderInput({
+        youtubeAvailable: true,
+        youtubeAuthenticated: true,
+        youtubeVideoId: "video-1",
+      });
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+
+      expect(screen.getByTitle("Browse emoji")).toBeInTheDocument();
+    });
+
+    it("closes an open emoji picker when the session signs out", () => {
+      const { rerender } = render(
+        <ModerationContext.Provider value={defaultCtx}>
+          <UnifiedInput
+            onSendMessage={vi.fn()}
+            isLoading={false}
+            youtubeAvailable={true}
+            youtubeAuthenticated={true}
+            youtubeVideoId="video-1"
+          />
+        </ModerationContext.Provider>,
+      );
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+      fireEvent.click(screen.getByTitle("Browse emoji"));
+      expect(screen.getByPlaceholderText("Search emoji...")).toBeInTheDocument();
+
+      rerender(
+        <ModerationContext.Provider value={defaultCtx}>
+          <UnifiedInput
+            onSendMessage={vi.fn()}
+            isLoading={false}
+            youtubeAvailable={true}
+            youtubeAuthenticated={false}
+            youtubeVideoId="video-1"
+          />
+        </ModerationContext.Provider>,
+      );
+
+      expect(
+        screen.queryByPlaceholderText("Search emoji..."),
+      ).not.toBeInTheDocument();
+    });
+
+    it("keeps the YouTube target selected when the session signs out", () => {
+      const { rerender } = render(
+        <ModerationContext.Provider value={defaultCtx}>
+          <UnifiedInput
+            onSendMessage={vi.fn()}
+            isLoading={false}
+            youtubeAvailable={true}
+            youtubeAuthenticated={true}
+          />
+        </ModerationContext.Provider>,
+      );
+
+      fireEvent.click(screen.getByTitle("Send to YouTube"));
+      expect(screen.getByTitle("Send to YouTube").className).toContain("active");
+
+      rerender(
+        <ModerationContext.Provider value={defaultCtx}>
+          <UnifiedInput
+            onSendMessage={vi.fn()}
+            isLoading={false}
+            youtubeAvailable={true}
+            youtubeAuthenticated={false}
+          />
+        </ModerationContext.Provider>,
+      );
+
+      expect(screen.getByTitle("Send to YouTube").className).toContain("active");
+      expect(screen.getByText(youtubeWarning)).toBeInTheDocument();
     });
   });
 
