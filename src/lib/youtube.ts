@@ -1,6 +1,6 @@
 import { Innertube, Parser } from "youtubei.js";
 import { googleFetch } from "./google";
-import { getPoToken, invalidatePoToken } from "./potoken";
+import { getPoToken } from "./potoken";
 import { YT_USER_AGENT } from "./constants";
 
 let yt: Innertube | null = null;
@@ -9,13 +9,6 @@ let isInitializing = false;
 Parser.setParserErrorHandler(({ error_type }) => {
   if (error_type === "class_not_found") return;
 });
-
-function invalidateInnertube(): void {
-  yt = null;
-  if (!YT_PROXIES.length) {
-    invalidatePoToken();
-  }
-}
 
 let last403Time = 0;
 const COOLDOWN_AFTER_403_MS = 30_000;
@@ -454,11 +447,13 @@ export function createInnertubeFetch({
     const res = await fetch(input, merged);
 
     if (res.status === 403) {
+      // A 403 on one request does not prove the shared client is broken for
+      // other videos. Keep it cached instead of forcing every new chat
+      // session in this worker to wait for a fresh client.
       last403Time = Date.now();
-      console.error("[YouTube] Direct fetch 403, invalidating session.", {
+      console.error("[YouTube] Direct fetch 403, keeping session", {
         url: urlStr,
       });
-      invalidateInnertube();
     } else if (res.status >= 400) {
       console.error("[YouTube] Direct fetch non-OK", {
         url: urlStr,

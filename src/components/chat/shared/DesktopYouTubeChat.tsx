@@ -6,6 +6,7 @@ import {
   youtubeChatSync,
   type YouTubeChatRect,
 } from "../../../lib/desktopShell";
+import "../../../styles/chat/DesktopYouTubeChat.css";
 
 /**
  * Placeholder for the shell-owned YouTube popout window. The real page is a
@@ -19,13 +20,17 @@ export default function DesktopYouTubeChat({ videoId }: { videoId: string }) {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const MAX_SYNC_ATTEMPTS = 3;
     let frame = 0;
-    let last = "";
+    let lastPlaced = "";
+    let pendingKey = "";
+    let attempts = 0;
+    let syncInFlight = false;
     let cancelled = false;
 
     const sync = () => {
       frame = 0;
-      if (cancelled) return;
+      if (cancelled || syncInFlight) return;
       const rect = host.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) return;
       const box: YouTubeChatRect = {
@@ -35,12 +40,24 @@ export default function DesktopYouTubeChat({ videoId }: { videoId: string }) {
         height: Math.round(rect.height),
       };
       const key = `${videoId}:${box.x},${box.y},${box.width},${box.height}`;
-      if (key === last) return;
-      last = key;
+      if (key === lastPlaced) return;
+      if (key !== pendingKey) {
+        pendingKey = key;
+        attempts = 0;
+      }
+      if (attempts >= MAX_SYNC_ATTEMPTS) return;
+      attempts += 1;
+      syncInFlight = true;
       youtubeChatSync(videoId, box)
-        .then(() => setError(null))
+        .then(() => {
+          lastPlaced = key;
+          setError(null);
+        })
         .catch((reason: unknown) => {
           setError(reason instanceof Error ? reason.message : String(reason));
+        })
+        .finally(() => {
+          syncInFlight = false;
         });
     };
 
@@ -69,44 +86,20 @@ export default function DesktopYouTubeChat({ videoId }: { videoId: string }) {
   }, [videoId]);
 
   return (
-    <div
-      ref={hostRef}
-      style={{
-        flex: 1,
-        minHeight: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px",
-        background: "#0f0f0f",
-        color: "#aaa",
-        fontSize: "12px",
-        textAlign: "center",
-      }}
-    >
+    <div ref={hostRef} className="yt-chat-desktop">
       {error ? (
-        <div>
-          <p style={{ margin: "0 0 8px" }}>
-            Could not open the official YouTube chat.
-          </p>
+        <div className="yt-chat-desktop-error">
+          <p>Could not open the official YouTube chat.</p>
           <button
             type="button"
             onClick={() => void openExternalUrl(youtubeChatPopoutUrl(videoId))}
-            style={{
-              background: "#333",
-              color: "#fff",
-              border: "none",
-              borderRadius: "0px",
-              padding: "6px 12px",
-              cursor: "pointer",
-              fontSize: "12px",
-            }}
+            className="yt-chat-desktop-action"
           >
             Open in browser
           </button>
         </div>
       ) : (
-        <p style={{ margin: 0 }}>Opening the official YouTube chat…</p>
+        <p>Opening the official YouTube chat…</p>
       )}
     </div>
   );

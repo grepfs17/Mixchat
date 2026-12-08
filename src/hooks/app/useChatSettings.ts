@@ -9,22 +9,22 @@ import { loadEventSounds, saveEventSounds } from "../../lib/eventSoundStorage";
 import type { MentionSoundType } from "../chat/useTwitchChat";
 import type { ModModeTarget } from "../../contexts/ModerationContext";
 import {
-  isUnifyChatChannelOverrides,
+  normalizeUnifyChatChannelOverrides,
   type UnifyChatChannelOverrides,
 } from "../../lib/chatLayout";
 
 function useLocalStorageState<T>(
   key: string,
   defaultValue: T,
-  isValid?: (value: unknown) => value is T,
+  parse?: (value: unknown) => T | null,
 ): [T, React.Dispatch<React.SetStateAction<T>>] {
   const [value, setValue] = useState<T>(() => {
     if (typeof localStorage === "undefined") return defaultValue;
     const saved = localStorage.getItem(key);
     if (saved === null) return defaultValue;
     try {
-      const parsed = JSON.parse(saved);
-      if (isValid && !isValid(parsed)) return defaultValue;
+      const parsed = JSON.parse(saved) as unknown;
+      if (parse) return parse(parsed) ?? defaultValue;
       return parsed as T;
     } catch {
       return defaultValue;
@@ -175,7 +175,7 @@ export function useChatSettings(): UseChatSettingsResult {
     useLocalStorageState<UnifyChatChannelOverrides>(
       "mixchat_unify_chat_channels",
       {},
-      isUnifyChatChannelOverrides,
+      normalizeUnifyChatChannelOverrides,
     );
   const [useYoutubeEmbed, setUseYoutubeEmbedRaw] =
     useLocalStorageState<boolean>("mixchat_use_youtube_embed", true);
@@ -236,7 +236,7 @@ export function useChatSettings(): UseChatSettingsResult {
     useLocalStorageState<string[]>(
       "mixchat_mark_first_messages_channels",
       [],
-      isStringArray,
+      (value) => (isStringArray(value) ? value : null),
     );
   const [maxDisplayedMessages, setMaxDisplayedMessages] =
     useLocalStorageState<number>(
@@ -321,7 +321,7 @@ export function useChatSettings(): UseChatSettingsResult {
     useLocalStorageState<DefaultEmbedResolution>(
       "mixchat_default_resolution",
       initialDefaultResolution,
-      isDefaultEmbedResolution,
+      (value) => (isDefaultEmbedResolution(value) ? value : null),
     );
 
   useEffect(() => {

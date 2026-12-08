@@ -190,6 +190,7 @@ export default function ChatView({
     unifyChatEnabled,
     unifyChatChannelOverrides,
     selectedTwitchChannelName,
+    useYoutubeEmbed,
   );
 
   const [activeMediaState, setActiveMediaState] = useState<{

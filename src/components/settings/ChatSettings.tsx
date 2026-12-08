@@ -257,6 +257,7 @@ function FollowingChannelList({
     : stale;
 
   const hasRows = filtered.length > 0 || visibleStale.length > 0;
+  const hasChannels = followingChannels.length > 0 || extraChannels.length > 0;
 
   // A previous scroll position can hide the new, shorter result set.
   React.useEffect(() => {
@@ -270,7 +271,7 @@ function FollowingChannelList({
           {emptyFollowingMessage}
         </p>
       )}
-      {followingChannels.length > 0 && (
+      {hasChannels && (
         <input
           type="search"
           className="embed-config-select embed-config-channel-picker-search"
@@ -293,7 +294,7 @@ function FollowingChannelList({
           )}
         </div>
       ) : (
-        followingChannels.length > 0 && (
+        hasChannels && (
           <p className="embed-config-description embed-config-description--indented">
             No channels match your search.
           </p>

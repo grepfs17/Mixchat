@@ -1,0 +1,32 @@
+@import "../vars.css";
+
+.yt-chat-desktop {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: #0f0f0f;
+    color: #aaa;
+    font-size: 12px;
+    text-align: center;
+}
+
+.yt-chat-desktop p {
+    margin: 0;
+}
+
+.yt-chat-desktop-error p {
+    margin-bottom: 8px;
+}
+
+.yt-chat-desktop-action {
+    background: #333;
+    color: #fff;
+    border: none;
+    border-radius: 0;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 12px;
+}

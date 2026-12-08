@@ -899,6 +899,36 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
   }
   if (playability) playabilityErrors.delete(videoId);
 
+  const messages: ChatMessage[] = [];
+  const seenIds = new Set<string>();
+  const authorByChannel = new Map<string, string>();
+  /**
+   * Session-scoped dedupe sets, freed when the session is reaped.
+   */
+  const recentRemovals = new Set<string>();
+  const recentHostHandoffs = new Set<string>();
+  /**
+   * Sticky set of message ids that have been marked deleted (by a moderator
+   * or by the author). Survives the FIFO shift of the bounded `messages`
+   * buffer, so a deleted message is never re-broadcast if InnerTube
+   * re-publishes it after the buffer has cycled past it.
+   */
+  const deletedIds = new Map<string, string>();
+
+  // Guest chat is the only mode. Live chat reads never carry the viewer's
+  // OAuth token, so AutoMod holds are not mirrored here.
+  const innertubeClient = await getInnertube();
+
+  // Another request may have started this video while we awaited the client.
+  // Reuse its session so only one poller is tracked per video.
+  const started = activeLiveChats.get(sessionKey);
+  if (started) {
+    started.lastUpdate = Date.now();
+    return started;
+  }
+
+  // Admission runs after the await so concurrent starts cannot both pass the
+  // capacity check and publish an untracked session.
   if (activeLiveChats.size >= MAX_ACTIVE_SESSIONS) {
     let oldestKey = "";
     let oldestTime = Infinity;
@@ -921,26 +951,6 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
       activeLiveChats.delete(oldestKey);
     }
   }
-
-  const messages: ChatMessage[] = [];
-  const seenIds = new Set<string>();
-  const authorByChannel = new Map<string, string>();
-  /**
-   * Session-scoped dedupe sets, freed when the session is reaped.
-   */
-  const recentRemovals = new Set<string>();
-  const recentHostHandoffs = new Set<string>();
-  /**
-   * Sticky set of message ids that have been marked deleted (by a moderator
-   * or by the author). Survives the FIFO shift of the bounded `messages`
-   * buffer, so a deleted message is never re-broadcast if InnerTube
-   * re-publishes it after the buffer has cycled past it.
-   */
-  const deletedIds = new Map<string, string>();
-
-  // Guest chat is the only mode. Live chat reads never carry the viewer's
-  // OAuth token, so AutoMod holds are not mirrored here.
-  const innertubeClient = await getInnertube();
 
   session = {
     key: sessionKey,
@@ -1614,7 +1624,9 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
     try {
       sessionRef.chat?.stop();
     } catch {}
-    activeLiveChats.delete(sessionKey);
+    if (activeLiveChats.get(sessionKey) === sessionRef) {
+      activeLiveChats.delete(sessionKey);
+    }
     throw err;
   }
 
@@ -1745,7 +1757,7 @@ export const GET: APIRoute = async ({ request, url }) => {
         );
         session.destroyTimer = setTimeout(() => {
           const s = activeLiveChats.get(session.key);
-          if (s && s.clients.size === 0) {
+          if (s === session && s.clients.size === 0) {
             console.log(
               `[YouTube Chat] Grace period expired for ${videoId}: stopping chat session`,
             );

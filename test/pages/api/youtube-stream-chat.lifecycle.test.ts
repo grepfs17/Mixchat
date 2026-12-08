@@ -110,3 +110,27 @@ describe("guest chat with a non-transient error", () => {
     expect(eventsNamed(chunks, "notice")).toContainEqual({ status: "reconnecting" });
   });
 });
+
+describe("concurrent session startup", () => {
+  it("shares one session when two requests start the same video", async () => {
+    const chats: FakeChat[] = [];
+    const client = fakeClient(chats);
+    let release!: (value: unknown) => void;
+    mocks.getInnertube.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+
+    const first = openStream("CONCURRENT1");
+    const second = openStream("CONCURRENT1");
+    release(client);
+    const [firstRes, secondRes] = await Promise.all([first, second]);
+    collectSse(firstRes);
+    collectSse(secondRes);
+    await settle();
+
+    expect(client.getInfo).toHaveBeenCalledTimes(1);
+    expect(chats).toHaveLength(1);
+  });
+});

@@ -10,6 +10,7 @@ import {
 import YouTubeMessageInput, {
   type YouTubeMessageInputHandle,
 } from "./YouTubeMessageInput";
+import "../../../styles/chat/YouTubePanel.css";
 import type {
   PlatformSession,
   ChatFont,
@@ -57,17 +58,6 @@ interface YouTubePanelProps {
   markFirstMessages?: boolean;
   streamStartedAt?: Date | null;
 }
-
-const toolbarButtonStyle: CSSProperties = {
-  background: "#333",
-  color: "#fff",
-  border: "none",
-  borderRadius: "0px",
-  padding: "2px 6px",
-  fontSize: "10px",
-  cursor: "pointer",
-  flexShrink: 0,
-};
 
 function ManualVideoForm({
   initialValue = "",
@@ -252,27 +242,8 @@ export default function YouTubePanel({
         <>
           {desktopOfficial ? (
             <>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  padding: "4px 6px",
-                  background: "#141414",
-                  borderBottom: "1px solid #333",
-                  flexShrink: 0,
-                }}
-              >
-                <span
-                  style={{
-                    flex: 1,
-                    color: "#888",
-                    fontSize: "10px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
+              <div className="yt-panel-official-bar">
+                <span className="yt-panel-official-label">
                   Official YouTube chat
                 </span>
                 <button
@@ -280,21 +251,21 @@ export default function YouTubePanel({
                   onClick={() =>
                     void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))
                   }
-                  style={toolbarButtonStyle}
+                  className="yt-panel-toolbar-btn"
                 >
                   Open in browser
                 </button>
                 <button
                   type="button"
                   onClick={() => setPickerOpen((open) => !open)}
-                  style={toolbarButtonStyle}
+                  className="yt-panel-toolbar-btn"
                 >
                   Change Video
                 </button>
                 <button
                   type="button"
                   onClick={() => onSetShowYoutubeSection(false)}
-                  style={toolbarButtonStyle}
+                  className="yt-panel-toolbar-btn"
                   title="Hide YouTube chat"
                 >
                   Remove Chat
