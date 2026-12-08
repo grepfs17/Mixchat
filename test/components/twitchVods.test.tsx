@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TwitchVods from "../../src/components/TwitchVods";
@@ -337,7 +337,7 @@ describe("TwitchVods", () => {
     expect(onSelectMedia).toHaveBeenCalledWith({ type: "vod", id: "v111" });
   });
 
-  it("renders only the player when media is active", async () => {
+  it("hides the browse pane while media is active", async () => {
     vi.stubGlobal("fetch", mockFetch({ videos }));
 
     render(
@@ -349,9 +349,50 @@ describe("TwitchVods", () => {
       />,
     );
 
-    await waitFor(() => {
-      expect(screen.queryByText("Second VOD")).not.toBeInTheDocument();
-    });
+    expect(await screen.findByText("Second VOD")).not.toBeVisible();
+  });
+
+  it("restores the browse scroll position after returning from a VOD", async () => {
+    const fetchMock = mockFetch({ videos });
+    vi.stubGlobal("fetch", fetchMock);
+    const onSelectMedia = vi.fn();
+
+    const renderVods = (activeMedia: { type: "vod"; id: string } | null) => (
+      <TwitchVods
+        channelName="somechannel"
+        channelIsLive={false}
+        activeMedia={activeMedia}
+        onSelectMedia={onSelectMedia}
+      />
+    );
+
+    const { container, rerender } = render(renderVods(null));
+    await screen.findByText("First VOD");
+
+    const scroll = container.querySelector(".twitch-vods__scroll");
+    expect(scroll).not.toBeNull();
+    scroll!.scrollTop = 420;
+    fireEvent.scroll(scroll!);
+
+    await userEvent.click(screen.getByText("First VOD"));
+    rerender(renderVods({ type: "vod", id: "v111" }));
+    expect(screen.getByText("First VOD")).not.toBeVisible();
+
+    // Some browsers clear scrollTop when the subtree becomes hidden.
+    scroll!.scrollTop = 0;
+
+    rerender(renderVods(null));
+
+    expect(screen.getByText("First VOD")).toBeVisible();
+    expect(
+      container.querySelector(".twitch-vods__scroll")?.scrollTop,
+    ).toBe(420);
+    // The list stays mounted, so returning must not fetch the first page again.
+    expect(
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).includes("/api/twitch-videos"),
+      ),
+    ).toHaveLength(1);
   });
 
   it("renders the Twitch clip iframe for an active clip", async () => {

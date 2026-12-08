@@ -8,6 +8,18 @@
     background: var(--color-bg-primary);
 }
 
+/* Kept mounted behind the player so loaded pages and scroll survive. */
+.twitch-vods__browse {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.twitch-vods__browse[hidden] {
+    display: none;
+}
+
 .twitch-vods__header {
     display: flex;
     align-items: center;

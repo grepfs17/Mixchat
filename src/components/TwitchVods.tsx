@@ -610,6 +610,17 @@ export default function TwitchVods({
   const [clipPeriod, setClipPeriod] = useState<ClipPeriod>("month");
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [parentDomain, setParentDomain] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollTopRef = useRef(0);
+
+  // The browse pane stays mounted behind the player so its loaded pages and
+  // scroll offset survive the round trip. Restoring explicitly also covers
+  // browsers that reset scrollTop when a subtree becomes hidden.
+  useEffect(() => {
+    if (activeMedia) return;
+    const node = scrollRef.current;
+    if (node) node.scrollTop = scrollTopRef.current;
+  }, [activeMedia]);
 
   useEffect(() => {
     let cancelled = false;
@@ -636,9 +647,96 @@ export default function TwitchVods({
     };
   }, []);
 
-  if (activeMedia) {
-    return (
-      <div className="twitch-vods">
+  const tabs: Array<{ id: OfflineTab; label: string }> = [
+    { id: "vods", label: "Latest VODs" },
+    { id: "clips", label: "Featured Clips" },
+  ];
+
+  return (
+    <div className="twitch-vods">
+      <div className="twitch-vods__browse" hidden={!!activeMedia}>
+        <div className="twitch-vods__header">
+          {channelIsLive === false && (
+            <span className="twitch-vods__offline">OFFLINE</span>
+          )}
+          {channelIsLive === true && (
+            <span className="twitch-vods__online">LIVE</span>
+          )}
+          <div
+            className="twitch-vods__tabs"
+            role="tablist"
+            aria-label="Offline channel content"
+          >
+            {tabs.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                role="tab"
+                aria-selected={tab === item.id}
+                className={`twitch-vods__tab${
+                  tab === item.id ? " twitch-vods__tab--active" : ""
+                }`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <span className="twitch-vods__channel">{channelName}</span>
+        </div>
+
+        {tab === "clips" && (
+          <div className="twitch-vods__filters">
+            <label className="twitch-vods__featured">
+              <input
+                type="checkbox"
+                checked={featuredOnly}
+                onChange={(e) => setFeaturedOnly(e.target.checked)}
+              />
+              Featured only
+            </label>
+            <label className="twitch-vods__filter">
+              Filter by:
+              <select
+                className="twitch-vods__select"
+                value={clipPeriod}
+                onChange={(e) => setClipPeriod(e.target.value as ClipPeriod)}
+              >
+                <option value="day">Last 24 hours</option>
+                <option value="week">Last 7 days</option>
+                <option value="month">Last 30 days</option>
+                <option value="all">All time</option>
+              </select>
+            </label>
+          </div>
+        )}
+
+        <div
+          ref={scrollRef}
+          className="twitch-vods__scroll"
+          onScroll={(event) => {
+            scrollTopRef.current = event.currentTarget.scrollTop;
+          }}
+        >
+          {tab === "vods" ? (
+            <VodList
+              channelName={channelName}
+              onSelectVideo={(id) => onSelectMedia({ type: "vod", id })}
+            />
+          ) : (
+            <ClipList
+              channelName={channelName}
+              period={clipPeriod}
+              featuredOnly={featuredOnly}
+              onSelectClip={(id, url) =>
+                onSelectMedia({ type: "clip", id, url })
+              }
+            />
+          )}
+        </div>
+      </div>
+
+      {activeMedia && (
         <div className="twitch-vods__player">
           {parentDomain ? (
             activeMedia.type === "clip" ? (
@@ -660,90 +758,7 @@ export default function TwitchVods({
             <div className="twitch-vods__player-loading">Loading player…</div>
           )}
         </div>
-      </div>
-    );
-  }
-
-  const tabs: Array<{ id: OfflineTab; label: string }> = [
-    { id: "vods", label: "Latest VODs" },
-    { id: "clips", label: "Featured Clips" },
-  ];
-
-  return (
-    <div className="twitch-vods">
-      <div className="twitch-vods__header">
-        {channelIsLive === false && (
-          <span className="twitch-vods__offline">OFFLINE</span>
-        )}
-        {channelIsLive === true && (
-          <span className="twitch-vods__online">LIVE</span>
-        )}
-        <div
-          className="twitch-vods__tabs"
-          role="tablist"
-          aria-label="Offline channel content"
-        >
-          {tabs.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              role="tab"
-              aria-selected={tab === item.id}
-              className={`twitch-vods__tab${
-                tab === item.id ? " twitch-vods__tab--active" : ""
-              }`}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <span className="twitch-vods__channel">{channelName}</span>
-      </div>
-
-      {tab === "clips" && (
-        <div className="twitch-vods__filters">
-          <label className="twitch-vods__featured">
-            <input
-              type="checkbox"
-              checked={featuredOnly}
-              onChange={(e) => setFeaturedOnly(e.target.checked)}
-            />
-            Featured only
-          </label>
-          <label className="twitch-vods__filter">
-            Filter by:
-            <select
-              className="twitch-vods__select"
-              value={clipPeriod}
-              onChange={(e) => setClipPeriod(e.target.value as ClipPeriod)}
-            >
-              <option value="day">Last 24 hours</option>
-              <option value="week">Last 7 days</option>
-              <option value="month">Last 30 days</option>
-              <option value="all">All time</option>
-            </select>
-          </label>
-        </div>
       )}
-
-      <div className="twitch-vods__scroll">
-        {tab === "vods" ? (
-          <VodList
-            channelName={channelName}
-            onSelectVideo={(id) => onSelectMedia({ type: "vod", id })}
-          />
-        ) : (
-          <ClipList
-            channelName={channelName}
-            period={clipPeriod}
-            featuredOnly={featuredOnly}
-            onSelectClip={(id, url) =>
-              onSelectMedia({ type: "clip", id, url })
-            }
-          />
-        )}
-      </div>
     </div>
   );
 }
