@@ -321,6 +321,7 @@ export default function AppContainer() {
           sortedChannels={sortedChannels}
           allTwitchChannels={allTwitchChannels}
           moderatedChannels={moderatedChannels}
+          channelsLoading={channelsLoading}
           selectedTwitchChannel={selectedTwitchChannel}
           favoriteChannels={favoriteChannels}
           linkedYoutubeChannelIds={linkedYoutubeChannelIds}

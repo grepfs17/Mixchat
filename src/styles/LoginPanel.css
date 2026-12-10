@@ -341,6 +341,35 @@
     padding-right: 4px;
 }
 
+.channel-list-empty {
+    padding: 12px;
+    border: 1px dashed var(--color-border-medium);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.channel-list--loading {
+    pointer-events: none;
+}
+
+.channel-item--skeleton {
+    pointer-events: none;
+}
+
+.channel-item--skeleton .channel-item-info {
+    cursor: default;
+}
+
+.channel-item--skeleton .skeleton-circle {
+    display: block;
+    width: 32px;
+    height: 32px;
+    border: none;
+}
+
 /*
  * .channel-item is a layout-only flex row that hosts:
  *   - .channel-item-info   (the select-channel <button>)

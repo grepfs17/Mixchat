@@ -20,6 +20,44 @@ function renderLoginPanel(overrides: Partial<Parameters<typeof LoginPanel>[0]> =
   );
 }
 
+describe("LoginPanel: channel list loading feedback", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    noop.mockClear();
+  });
+
+  it("renders skeleton rows while the followed channels are loading", () => {
+    renderLoginPanel({
+      twitchConnected: true,
+      twitchUser: "Streamer",
+      channelsLoading: true,
+    });
+
+    expect(
+      screen.getByRole("status", { name: "Loading followed channels" }),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll(".channel-item--skeleton")).toHaveLength(
+      5,
+    );
+    expect(
+      screen.queryByText("No followed channels are live right now"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the empty state once loading finishes with no live channels", () => {
+    renderLoginPanel({
+      twitchConnected: true,
+      twitchUser: "Streamer",
+      channelsLoading: false,
+    });
+
+    expect(
+      screen.getByText("No followed channels are live right now"),
+    ).toBeInTheDocument();
+    expect(document.querySelector(".channel-item--skeleton")).toBeNull();
+  });
+});
+
 describe("LoginPanel: YouTube UI gated by IS_TWITCH_ONLY", () => {
   beforeEach(() => {
     localStorage.clear();
