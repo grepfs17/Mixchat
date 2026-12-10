@@ -7,8 +7,10 @@ import {
   getPinnedTwitchMessageId,
   createTwitchPoll,
   endTwitchPoll,
+  getActiveTwitchPoll,
   createTwitchPrediction,
   updateTwitchPrediction,
+  getActiveTwitchPrediction,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
   type TwitchAdSchedule,
@@ -307,6 +309,71 @@ describe("twitch poll API", () => {
       status: "TERMINATED",
     });
   });
+
+  it("getActiveTwitchPoll returns the active poll", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: "poll-1",
+            title: "Pick one",
+            status: "ACTIVE",
+            started_at: "2026-01-01T00:00:00Z",
+            ends_at: "2026-01-01T00:05:00Z",
+            choices: [
+              { id: "a", title: "A", votes: 2 },
+              { id: "b", title: "B", votes: 1 },
+            ],
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const poll = await getActiveTwitchPoll("123");
+
+    expect(poll?.id).toBe("poll-1");
+    expect(poll?.status).toBe("active");
+    expect(poll?.totalVotes).toBe(3);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/polls&broadcaster_id=123&first=1",
+    );
+  });
+
+  it("getActiveTwitchPoll ignores a finished poll", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: "poll-1",
+              title: "Pick one",
+              status: "COMPLETED",
+              choices: [{ id: "a", title: "A", votes: 2 }],
+            },
+          ],
+        }),
+      }),
+    );
+
+    expect(await getActiveTwitchPoll("123")).toBeNull();
+  });
+
+  it("getActiveTwitchPoll fails soft when unauthorized", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 401 }),
+    );
+
+    expect(await getActiveTwitchPoll("123")).toBeNull();
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining("channel:read:polls"),
+    );
+  });
 });
 
 describe("twitch prediction API", () => {
@@ -413,6 +480,59 @@ describe("twitch prediction API", () => {
       updateTwitchPrediction("123", "pred-1", "RESOLVED"),
     ).rejects.toThrow(/winning outcome is required/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("getActiveTwitchPrediction resumes an active prediction", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(predictionResponse("ACTIVE"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const prediction = await getActiveTwitchPrediction("123");
+
+    expect(prediction?.id).toBe("pred-1");
+    expect(prediction?.status).toBe("active");
+    expect(prediction?.totalPoints).toBe(10);
+    expect(prediction?.endsAt).toEqual(new Date("2026-01-01T00:02:00Z"));
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/predictions&broadcaster_id=123&first=1",
+    );
+  });
+
+  it("getActiveTwitchPrediction resumes a locked prediction", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        predictionResponse("LOCKED", { locked_at: "2026-01-01T00:01:00Z" }),
+      ),
+    );
+
+    const prediction = await getActiveTwitchPrediction("123");
+
+    expect(prediction?.status).toBe("locked");
+    expect(prediction?.lockedAt).toEqual(new Date("2026-01-01T00:01:00Z"));
+  });
+
+  it("getActiveTwitchPrediction ignores a resolved prediction", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        predictionResponse("RESOLVED", { winning_outcome_id: "a" }),
+      ),
+    );
+
+    expect(await getActiveTwitchPrediction("123")).toBeNull();
+  });
+
+  it("getActiveTwitchPrediction logs and returns null on a server error", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 500 }),
+    );
+
+    expect(await getActiveTwitchPrediction("123")).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("getActiveTwitchPrediction failed: 500"),
+    );
   });
 
   it("getTwitchAdSchedule converts Unix-second timestamps and zero sentinels", async () => {

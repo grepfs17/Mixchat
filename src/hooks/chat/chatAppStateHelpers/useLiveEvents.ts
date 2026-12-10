@@ -20,6 +20,7 @@ import type { PredictionState } from "../../../components/chat/shared/Prediction
 import { useBitsPowerUpEventSub } from "../eventSubHelpers/useBitsPowerUpEventSub";
 import type { CelebrationState } from "../../../components/chat/shared/CelebrationBanner";
 import type { HypeTrainState } from "../../../components/chat/shared/HypeTrainBanner";
+import { useLiveEventHydration } from "./useLiveEventHydration";
 import { saveMessage } from "../../../lib/chatHistoryStorage";
 import { getMaxDisplayedMessages } from "../../../lib/types";
 import type { TwitchMessage } from "../../../lib/types";
@@ -555,6 +556,16 @@ export function useLiveEvents({
     onPredictionLock: handlePredictionLock,
     onPredictionEnd: handlePredictionEnd,
     onScopeError: onPredictionScopeError,
+  });
+
+  // --- Poll / prediction hydration ---
+  // EventSub stops at the join boundary, so a poll or prediction that began
+  // before the broadcaster opened Mixchat would otherwise stay invisible.
+  useLiveEventHydration({
+    enabled: allTruthy(accessToken, channelId, isOnOwnChannel),
+    channelId,
+    setPoll,
+    setPrediction,
   });
 
   // --- Celebration (Bits Power-Up) ---

@@ -67,6 +67,17 @@ vi.mock(
   }),
 );
 
+vi.mock("../../../src/lib/twitch", async () => {
+  const actual = await vi.importActual<typeof import("../../../src/lib/twitch")>(
+    "../../../src/lib/twitch",
+  );
+  return {
+    ...actual,
+    getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
+    getActiveTwitchPrediction: vi.fn().mockResolvedValue(null),
+  };
+});
+
 // Must import after mocks are set up
 import { useLiveEvents } from "../../../src/hooks/chat/chatAppStateHelpers/useLiveEvents";
 

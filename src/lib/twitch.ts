@@ -11,6 +11,10 @@ import {
   type PredictionConfig,
   type TwitchPredictionResponse,
 } from "./streamerTools/prediction.js";
+import type {
+  PollState,
+  PredictionState,
+} from "../components/chat/shared/bannerTypes.js";
 
 const TWITCH_API_BASE = "https://api.twitch.tv/helix";
 const TWITCH_AUTH_BASE = "https://id.twitch.tv/oauth2";
@@ -1687,6 +1691,45 @@ export const endTwitchPoll = async (
 };
 
 /**
+ * Fetch the broadcaster's newest poll so the banner survives a reload or a
+ * join that happened after the poll began. Returns null unless that newest
+ * poll is still active. Requires channel:read:polls and a broadcaster token,
+ * so this is streamer-only.
+ */
+export const getActiveTwitchPoll = async (
+  broadcasterId: string,
+): Promise<PollState | null> => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/polls&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&first=1`,
+      { credentials: "same-origin" },
+    );
+
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        console.info(
+          "[getActiveTwitchPoll] Twitch rejected the request: reconnect Twitch to grant the channel:read:polls scope.",
+        );
+        return null;
+      }
+      console.warn(`getActiveTwitchPoll failed: ${res.status}`);
+      return null;
+    }
+
+    const data = await res.json();
+    const poll = data?.data?.[0] as TwitchPollResponse | undefined;
+    if (!poll || poll.status?.toUpperCase() !== "ACTIVE") return null;
+    return mapTwitchPoll(poll);
+  } catch (error) {
+    console.error("getActiveTwitchPoll failed:", error);
+    return null;
+  }
+};
+
+/**
  * Create a Channel Points prediction on the broadcaster's channel.
  * Requires channel:manage:predictions, Channel Points enabled, and a
  * broadcaster token.
@@ -1780,6 +1823,55 @@ export const updateTwitchPrediction = async (
   } catch (error) {
     console.error("updateTwitchPrediction failed:", error);
     throw error;
+  }
+};
+
+/** Prediction states that still need a banner after a reload. */
+const RESUME_PREDICTION_STATUSES = new Set(["ACTIVE", "LOCKED"]);
+
+/**
+ * Fetch the broadcaster's newest prediction so the banner survives a reload
+ * or a join that happened after the prediction began. Returns null unless
+ * that newest prediction is active or locked. Requires channel:read:predictions
+ * and a broadcaster token, so this is streamer-only.
+ */
+export const getActiveTwitchPrediction = async (
+  broadcasterId: string,
+): Promise<PredictionState | null> => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/predictions&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&first=1`,
+      { credentials: "same-origin" },
+    );
+
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        console.info(
+          "[getActiveTwitchPrediction] Twitch rejected the request: reconnect Twitch to grant the channel:read:predictions scope.",
+        );
+        return null;
+      }
+      console.warn(`getActiveTwitchPrediction failed: ${res.status}`);
+      return null;
+    }
+
+    const data = await res.json();
+    const prediction = data?.data?.[0] as
+      | TwitchPredictionResponse
+      | undefined;
+    if (
+      !prediction ||
+      !RESUME_PREDICTION_STATUSES.has(prediction.status?.toUpperCase() ?? "")
+    ) {
+      return null;
+    }
+    return mapTwitchPrediction(prediction);
+  } catch (error) {
+    console.error("getActiveTwitchPrediction failed:", error);
+    return null;
   }
 };
 

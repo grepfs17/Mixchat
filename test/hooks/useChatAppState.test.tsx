@@ -47,6 +47,8 @@ vi.mock("../../src/lib/twitch", () => ({
   searchCategories: vi.fn().mockResolvedValue([]),
   isFollowingChannel: vi.fn().mockResolvedValue(false),
   getAllFollowedChannels: vi.fn().mockResolvedValue([]),
+  getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
+  getActiveTwitchPrediction: vi.fn().mockResolvedValue(null),
 }));
 
 const createTwitchSession = (
