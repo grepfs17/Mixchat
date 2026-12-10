@@ -154,7 +154,7 @@ function AutoBackupStatusLine({ enabled }: { enabled: boolean }) {
         role="status"
       >
         {status.unchanged
-          ? `No changes since the last auto-save (${formatStatusTime(status.at)})`
+          ? `No changes; last checked at ${formatStatusTime(status.at)}`
           : `Auto-saved to Drive at ${formatStatusTime(status.at)}`}
       </p>
     );

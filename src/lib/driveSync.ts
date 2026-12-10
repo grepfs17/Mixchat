@@ -82,6 +82,18 @@ function hasAutoBackupConsent(): boolean {
   return localStorage.getItem("mixchat_auto_backup_drive") === "true";
 }
 
+/** Consent, account, and restore generation can change while reads await. */
+function isAutoDispatchValid(
+  generation: number,
+  boundAccount: string,
+): boolean {
+  return (
+    generation === autoBackupGeneration &&
+    hasAutoBackupConsent() &&
+    getDriveAccountKey() === boundAccount
+  );
+}
+
 let lastUploadedPayload: string | null = null;
 let lastUploadedWebViewLink: string | undefined;
 let lastUploadedAccountKey: string | null = null;
@@ -103,12 +115,7 @@ export async function backupSettingsToDrive(
   return queueDriveOperation(async () => {
     // A queued auto snapshot may predate an opt-out, a restore, or an account
     // switch. Drop it before it can write under the new state.
-    if (
-      isAuto &&
-      (generation !== autoBackupGeneration ||
-        !hasAutoBackupConsent() ||
-        getDriveAccountKey() !== boundAccount)
-    ) {
+    if (isAuto && !isAutoDispatchValid(generation, boundAccount)) {
       return { ok: true, skipped: true };
     }
 
@@ -138,6 +145,11 @@ export async function backupSettingsToDrive(
       }
       if (streamNotes.length > 0) {
         settings["mixchat_stream_notes"] = JSON.stringify(streamNotes);
+      }
+
+      // A restore or opt-out can start while the local reads above await.
+      if (isAuto && !isAutoDispatchValid(generation, boundAccount)) {
+        return { ok: true, skipped: true };
       }
 
       // Compare and upload inside the same queued operation so the cache
@@ -218,7 +230,7 @@ export async function restoreSettingsFromDrive(): Promise<RestoreResult> {
           } catch {
             /* ignore */
           }
-        } else {
+        } else if (SETTINGS_KEYS.includes(key as (typeof SETTINGS_KEYS)[number])) {
           localStorage.setItem(key, value);
           count++;
         }

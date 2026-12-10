@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useTwitchChannels } from "../../../src/hooks/app/useTwitchChannels";
 import * as twitch from "../../../src/lib/twitch";
 import type { PlatformSession } from "../../../src/lib/types";
@@ -48,19 +48,29 @@ describe("useTwitchChannels: followed-channel fetch errors", () => {
     expect(result.current.channelsError).toContain("followed channels");
   });
 
-  it("clears the error after a later successful fetch", async () => {
-    mockGetFollowed.mockRejectedValueOnce(
-      new Error("500 Internal Server Error"),
-    );
-    const { result, rerender } = renderChannels();
+  it("clears the error on the interval retry without restarting the session", async () => {
+    vi.useFakeTimers();
+    try {
+      mockGetFollowed.mockRejectedValueOnce(
+        new Error("500 Internal Server Error"),
+      );
+      const { result } = renderChannels();
 
-    await waitFor(() =>
-      expect(result.current.channelsError).not.toBeNull(),
-    );
+      // Flush the initial failed fetch.
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(result.current.channelsError).not.toBeNull();
 
-    mockGetFollowed.mockResolvedValue([]);
-    rerender({ current: { ...session, accessToken: "token-b" } });
+      mockGetFollowed.mockResolvedValue([]);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120_000);
+      });
 
-    await waitFor(() => expect(result.current.channelsError).toBeNull());
+      expect(result.current.channelsError).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

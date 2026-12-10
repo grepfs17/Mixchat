@@ -546,6 +546,43 @@ describe("driveSync", () => {
       expect(localStorage.getItem("mixchat_font_size")).toBe("12");
     });
 
+    it("drops an auto-save when a restore starts during the local reads", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "43");
+      mockLoad.mockResolvedValue({
+        settings: { mixchat_font_size: "14" },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      let releaseNotes: (() => void) | undefined;
+      let notesStarted: () => void = () => {};
+      const started = new Promise<void>((resolve) => {
+        notesStarted = resolve;
+      });
+      mockLoadNotes.mockImplementation(
+        () =>
+          new Promise<
+            Awaited<ReturnType<typeof notesIdb.loadAllNotesStrict>>
+          >((resolve) => {
+            notesStarted();
+            releaseNotes = () => resolve([]);
+          }),
+      );
+
+      const pendingBackup = backupSettingsToDrive({ skipIfUnchanged: true });
+      await started;
+      const restore = restoreSettingsFromDrive();
+      releaseNotes?.();
+      const backupResult = await pendingBackup;
+      await restore;
+
+      expect(backupResult.ok).toBe(true);
+      if (backupResult.ok) expect(backupResult.skipped).toBe(true);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(localStorage.getItem("mixchat_font_size")).toBe("14");
+    });
+
     it("runs an auto-save queued after a restore against restored settings", async () => {
       localStorage.setItem("mixchat_auto_backup_drive", "true");
       localStorage.setItem("mixchat_font_size", "42");
@@ -562,6 +599,27 @@ describe("driveSync", () => {
       expect(mockSave).toHaveBeenCalledTimes(1);
       const backup = parseBackup(mockSave.mock.calls[0][0]);
       expect(backup.settings["mixchat_font_size"]).toBe("13");
+    });
+
+    it("ignores unknown keys and keeps local consent on restore", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "false");
+      mockLoad.mockResolvedValue({
+        settings: {
+          mixchat_auto_backup_drive: "true",
+          mixchat_font_size: "15",
+          unknown_key: "x",
+        },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      const result = await restoreSettingsFromDrive();
+
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.count).toBe(1);
+      expect(localStorage.getItem("mixchat_font_size")).toBe("15");
+      expect(localStorage.getItem("mixchat_auto_backup_drive")).toBe("false");
+      expect(localStorage.getItem("unknown_key")).toBeNull();
     });
   });
 });
