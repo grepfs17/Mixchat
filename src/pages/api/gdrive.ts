@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { refreshYoutubeToken } from "../../lib/youtube";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
@@ -179,11 +180,7 @@ async function driveFetch(
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  const rateLimitKey = `${clientAddress}:gdrive`;
+  const rateLimitKey = `${clientAddress(request)}:gdrive`;
 
   // More generous rate limit for Drive operations (they're infrequent)
   if (!checkRateLimit(rateLimitKey, 20, 60_000)) {

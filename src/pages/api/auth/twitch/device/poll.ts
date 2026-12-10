@@ -62,7 +62,6 @@ export const GET: APIRoute = async ({ request, cookies }) => {
           profileImageUrl: user.profileImageUrl,
           broadcasterType: user.broadcasterType,
           accessToken: result.accessToken,
-          refreshToken: result.refreshToken ?? "",
           expiresAt: Date.now() + (result.expiresIn ?? 3600) * 1000,
           timestamp: Date.now(),
         },

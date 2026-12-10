@@ -244,12 +244,6 @@ export const GET: APIRoute = async ({ url, cookies, locals }) => {
       displayName: user.displayName,
       profileImageUrl: user.profileImageUrl,
       accessToken: tokenData.access_token,
-      // Only include refreshToken when Google actually returns one.
-      // An empty string would be falsy and cause useTokenRefresh to skip
-      // the httpOnly-cookie-based token refresh on page reload.
-      ...(tokenData.refresh_token
-        ? { refreshToken: tokenData.refresh_token }
-        : {}),
       expiresAt: Date.now() + (tokenData.expires_in ?? 3600) * 1000,
       timestamp: Date.now(),
     });

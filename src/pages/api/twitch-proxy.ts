@@ -1,5 +1,6 @@
-import type { APIRoute } from "astro";
+import type { APIContext, APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 
 /**
  * Allowlist of Twitch Helix API path prefixes this proxy is permitted to call.
@@ -44,13 +45,44 @@ const TWITCH_API_BASE = "https://api.twitch.tv";
  *        GET /api/twitch-proxy?path=/helix/chat/emotes&broadcaster_id=12345
  *        GET /api/twitch-proxy?path=/helix/chat/badges/global
  */
-function isPathAllowed(path: string) {
+function isPathAllowed(pathname: string): boolean {
   return ALLOWED_PATH_PREFIXES.some(
-    (prefix) =>
-      path === prefix ||
-      path.startsWith(prefix + "?") ||
-      path.startsWith(prefix + "/"),
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
   );
+}
+
+/**
+ * Resolve the caller-supplied Helix path into an absolute upstream URL.
+ *
+ * The allowlist is checked against the *normalised* pathname, because the URL
+ * parser rewrites dot segments: `/helix/users/../channels/modify` would pass a
+ * raw-prefix check and then hit `/helix/channels/modify`. Percent-encoded dot
+ * segments, encoded separators and backslashes are rejected outright: they
+ * either normalise into another endpoint or become separators on Windows hosts.
+ */
+function buildTargetUrl(
+  rawPath: string,
+  forwardParams: URLSearchParams,
+): string | null {
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) return null;
+  if (/%(2e|2f|5c)/i.test(rawPath) || rawPath.includes("\\")) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawPath, TWITCH_API_BASE);
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== TWITCH_API_BASE) return null;
+  if (!isPathAllowed(parsed.pathname)) return null;
+
+  // Merge an inline query (path=/helix/x?a=1) with the extra params so the
+  // upstream request always has a single, well-formed query string.
+  const search = new URLSearchParams(parsed.search);
+  forwardParams.forEach((value, key) => search.append(key, value));
+  const query = search.toString();
+
+  return `${TWITCH_API_BASE}${parsed.pathname}${query ? `?${query}` : ""}`;
 }
 
 async function forwardRequest(
@@ -58,7 +90,7 @@ async function forwardRequest(
   targetUrl: string,
   accessToken: string,
   clientId: string,
-  body?: any,
+  body?: unknown,
 ) {
   const headers: Record<string, string> = {
     "Client-Id": clientId,
@@ -66,14 +98,14 @@ async function forwardRequest(
     Accept: "application/json",
   };
 
-  let opts: any = { method, headers };
+  const init: RequestInit = { method, headers };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
-    opts.body = typeof body === "string" ? body : JSON.stringify(body);
+    init.body = typeof body === "string" ? body : JSON.stringify(body);
   }
 
   try {
-    const response = await fetch(targetUrl, opts);
+    const response = await fetch(targetUrl, init);
     const contentType =
       response.headers.get("content-type") || "application/json";
     const responseHeaders: Record<string, string> = {
@@ -97,11 +129,11 @@ async function forwardRequest(
       status: response.status,
       headers: responseHeaders,
     });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error forwarding request to Twitch:", err);
     const bodyText = JSON.stringify({
       error: "Upstream request failed",
-      details: err?.message || String(err),
+      details: err instanceof Error ? err.message : String(err),
     });
     return new Response(bodyText, {
       status: 502,
@@ -110,327 +142,125 @@ async function forwardRequest(
   }
 }
 
-export const GET: APIRoute = async ({ url, cookies, request }) => {
-  const clientAddress = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-proxy`, 120, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
-      status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
-    });
+interface ProxyOptions {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  limit: number;
+  rateKey: string;
+  withBody: boolean;
+}
+
+function jsonError(
+  error: string,
+  status: number,
+  extraHeaders: Record<string, string> = {},
+) {
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "Content-Type": "application/json", ...extraHeaders },
+  });
+}
+
+async function handleProxy(
+  context: APIContext,
+  options: ProxyOptions,
+): Promise<Response> {
+  const { request, url, cookies } = context;
+
+  if (
+    !checkRateLimit(
+      `${clientAddress(request)}:${options.rateKey}`,
+      options.limit,
+      60_000,
+    )
+  ) {
+    return jsonError("Too many requests", 429, { "Retry-After": "60" });
   }
 
   try {
-    const path = url.searchParams.get("path");
-    if (!path) {
-      return new Response(
-        JSON.stringify({ error: "path parameter required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+    const rawPath = url.searchParams.get("path");
+    if (!rawPath) {
+      return jsonError("path parameter required", 400);
     }
 
-    if (!isPathAllowed(path)) {
-      return new Response(
-        JSON.stringify({ error: `Path not permitted: ${path}` }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+    const forwardParams = new URLSearchParams(url.searchParams);
+    forwardParams.delete("path");
+    const targetUrl = buildTargetUrl(rawPath, forwardParams);
+    if (!targetUrl) {
+      return jsonError(`Path not permitted: ${rawPath}`, 400);
     }
 
     // Read the access token from the httpOnly cookie, never from client input.
     const accessToken = cookies.get("twitch_token")?.value;
     if (!accessToken) {
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return jsonError("Not authenticated", 401);
     }
 
     const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
     if (!clientId) {
-      return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
+      return jsonError("Server configuration error", 500);
     }
 
-    // Forward extra query params (broadcaster_id, user_id, after cursor, ...).
-    const forwardParams = new URLSearchParams(url.searchParams);
-    forwardParams.delete("path");
-
-    const targetUrl = `${TWITCH_API_BASE}${path}${
-      forwardParams.size > 0 ? `?${forwardParams}` : ""
-    }`;
-
-    return await forwardRequest("GET", targetUrl, accessToken, clientId);
-  } catch (error) {
-    console.error("Twitch proxy error:", error);
-    return new Response(JSON.stringify({ error: "Proxy request failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-};
-
-export const POST: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-proxy-post`, 60, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
-      status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
-    });
-  }
-
-  try {
-    const path = url.searchParams.get("path");
-    if (!path) {
-      return new Response(
-        JSON.stringify({ error: "path parameter required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    if (!isPathAllowed(path)) {
-      return new Response(
-        JSON.stringify({ error: `Path not permitted: ${path}` }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    const accessToken = cookies.get("twitch_token")?.value;
-    if (!accessToken)
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-
-    const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
-    if (!clientId)
-      return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
-
-    const forwardParams = new URLSearchParams(url.searchParams);
-    forwardParams.delete("path");
-    const targetUrl = `${TWITCH_API_BASE}${path}${forwardParams.size > 0 ? `?${forwardParams}` : ""}`;
-
-    const body = await request.text().catch(() => "");
-    let parsedBody: any;
-    if (body) {
-      try {
-        parsedBody = JSON.parse(body);
-      } catch {
-        return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        });
+    let parsedBody: unknown;
+    if (options.withBody) {
+      const body = await request.text().catch(() => "");
+      if (body) {
+        try {
+          parsedBody = JSON.parse(body);
+        } catch {
+          return jsonError("Invalid JSON body", 400);
+        }
       }
     }
 
     return await forwardRequest(
-      "POST",
+      options.method,
       targetUrl,
       accessToken,
       clientId,
       parsedBody,
     );
   } catch (error) {
-    console.error("Twitch proxy POST error:", error);
-    return new Response(JSON.stringify({ error: "Proxy request failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    console.error(`Twitch proxy ${options.method} error:`, error);
+    return jsonError("Proxy request failed", 500);
   }
-};
+}
 
-export const PUT: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-proxy-put`, 60, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
-      status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
-    });
-  }
+export const GET: APIRoute = (context) =>
+  handleProxy(context, {
+    method: "GET",
+    limit: 120,
+    rateKey: "twitch-proxy",
+    withBody: false,
+  });
 
-  try {
-    const path = url.searchParams.get("path");
-    if (!path) {
-      return new Response(
-        JSON.stringify({ error: "path parameter required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
+export const POST: APIRoute = (context) =>
+  handleProxy(context, {
+    method: "POST",
+    limit: 60,
+    rateKey: "twitch-proxy-post",
+    withBody: true,
+  });
 
-    if (!isPathAllowed(path)) {
-      return new Response(
-        JSON.stringify({ error: `Path not permitted: ${path}` }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
+export const PUT: APIRoute = (context) =>
+  handleProxy(context, {
+    method: "PUT",
+    limit: 60,
+    rateKey: "twitch-proxy-put",
+    withBody: true,
+  });
 
-    const accessToken = cookies.get("twitch_token")?.value;
-    if (!accessToken)
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+export const PATCH: APIRoute = (context) =>
+  handleProxy(context, {
+    method: "PATCH",
+    limit: 60,
+    rateKey: "twitch-proxy-patch",
+    withBody: true,
+  });
 
-    const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
-    if (!clientId)
-      return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
-
-    const forwardParams = new URLSearchParams(url.searchParams);
-    forwardParams.delete("path");
-    const targetUrl = `${TWITCH_API_BASE}${path}${forwardParams.size > 0 ? `?${forwardParams}` : ""}`;
-
-    const body = await request.text().catch(() => "");
-    let parsedBody: any;
-    if (body) {
-      try {
-        parsedBody = JSON.parse(body);
-      } catch {
-        return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" } },
-        );
-      }
-    }
-
-    return await forwardRequest(
-      "PUT",
-      targetUrl,
-      accessToken,
-      clientId,
-      parsedBody,
-    );
-  } catch (error) {
-    console.error("Twitch proxy PUT error:", error);
-    return new Response(JSON.stringify({ error: "Proxy request failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-};
-
-export const PATCH: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-proxy-patch`, 60, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
-      status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
-    });
-  }
-
-  try {
-    const path = url.searchParams.get("path");
-    if (!path)
-      return new Response(
-        JSON.stringify({ error: "path parameter required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    if (!isPathAllowed(path))
-      return new Response(
-        JSON.stringify({ error: `Path not permitted: ${path}` }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    const accessToken = cookies.get("twitch_token")?.value;
-    if (!accessToken)
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-
-    const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
-    if (!clientId)
-      return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
-
-    const forwardParams = new URLSearchParams(url.searchParams);
-    forwardParams.delete("path");
-    const targetUrl = `${TWITCH_API_BASE}${path}${forwardParams.size > 0 ? `?${forwardParams}` : ""}`;
-
-    const body = await request.text().catch(() => "");
-    let parsedBody: any;
-    if (body) {
-      try {
-        parsedBody = JSON.parse(body);
-      } catch {
-        return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-    }
-
-    return await forwardRequest(
-      "PATCH",
-      targetUrl,
-      accessToken,
-      clientId,
-      parsedBody,
-    );
-  } catch (error) {
-    console.error("Twitch proxy PATCH error:", error);
-    return new Response(JSON.stringify({ error: "Proxy request failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-};
-
-export const DELETE: APIRoute = async ({ url, cookies, request }) => {
-  const clientAddress = request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-proxy-delete`, 60, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
-      status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
-    });
-  }
-
-  try {
-    const path = url.searchParams.get("path");
-    if (!path)
-      return new Response(
-        JSON.stringify({ error: "path parameter required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    if (!isPathAllowed(path))
-      return new Response(
-        JSON.stringify({ error: `Path not permitted: ${path}` }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-
-    const accessToken = cookies.get("twitch_token")?.value;
-    if (!accessToken)
-      return new Response(JSON.stringify({ error: "Not authenticated" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-
-    const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
-    if (!clientId)
-      return new Response(
-        JSON.stringify({ error: "Server configuration error" }),
-        { status: 500, headers: { "Content-Type": "application/json" } },
-      );
-
-    const forwardParams = new URLSearchParams(url.searchParams);
-    forwardParams.delete("path");
-    const targetUrl = `${TWITCH_API_BASE}${path}${forwardParams.size > 0 ? `?${forwardParams}` : ""}`;
-
-    return await forwardRequest("DELETE", targetUrl, accessToken, clientId);
-  } catch (error) {
-    console.error("Twitch proxy DELETE error:", error);
-    return new Response(JSON.stringify({ error: "Proxy request failed" }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-};
+export const DELETE: APIRoute = (context) =>
+  handleProxy(context, {
+    method: "DELETE",
+    limit: 60,
+    rateKey: "twitch-proxy-delete",
+    withBody: false,
+  });

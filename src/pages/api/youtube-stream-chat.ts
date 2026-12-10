@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { YTNodes } from "youtubei.js";
 import { getInnertube } from "../../lib/youtube";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { isPlayabilityError } from "./youtube-stream-chat.playability";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
@@ -1663,11 +1664,7 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:youtube-stream-chat`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:youtube-stream-chat`, 60, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "60" },

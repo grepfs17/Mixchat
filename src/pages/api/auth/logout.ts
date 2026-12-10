@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../../lib/rateLimit";
+import { clientAddress } from "../../../lib/clientAddress";
 
 /**
  * Platform id → httpOnly cookie names cleared on logout. Kept module-private
@@ -23,11 +24,7 @@ function isValidPlatform(p: string): p is LogoutPlatform {
 }
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:auth-logout`, 30, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:auth-logout`, 30, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: {

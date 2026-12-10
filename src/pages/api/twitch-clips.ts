@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 
 const TWITCH_HELIX_BASE = "https://api.twitch.tv/helix";
 const CLIPS_LIMIT = 50;
@@ -73,10 +74,7 @@ async function helixGet(path: string, accessToken: string, clientId: string) {
 }
 
 export const GET: APIRoute = async ({ url, cookies, request }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-clips`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:twitch-clips`, 60, 60_000)) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 

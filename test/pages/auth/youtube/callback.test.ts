@@ -46,6 +46,9 @@ describe("YouTube callback route", () => {
     expect(body).toContain("mixchat_sessions:v1");
     expect(body).toContain("user123");
     expect(body).toContain("access123");
+    // The refresh token must never reach JavaScript: it stays in the httpOnly
+    // cookie.
+    expect(body).not.toContain("refresh123");
 
     expect(cookies.set).toHaveBeenCalled();
     expect(cookies.set).toHaveBeenCalledWith(

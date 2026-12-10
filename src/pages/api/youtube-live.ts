@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import {
   findLiveForChannel,
   isValidYouTubeParam,
@@ -37,11 +38,7 @@ const RATE_LIMIT_HEADERS = { "Content-Type": "application/json", "Retry-After": 
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:youtube-live`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:youtube-live`, 60, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: RATE_LIMIT_HEADERS,

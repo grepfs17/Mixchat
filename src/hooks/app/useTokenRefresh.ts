@@ -91,6 +91,12 @@ export const useTokenRefresh = (
       const err = error instanceof Error ? error : new Error("Unknown error");
       console.error("✗ Token refresh failed:", err.message);
 
+      // A 429 is throttling, not a dead session. The Retry-After backoff above
+      // already holds the next attempt, so it must not count toward logout.
+      if (err.message.startsWith("Rate limited")) {
+        return;
+      }
+
       // A 401 from the refresh endpoint means the refresh token itself is
       // invalid/expired. Retrying will never succeed, so log out immediately.
       if (err.message.includes("401")) {

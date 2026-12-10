@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { googleFetch } from "../../lib/google";
 import {
   resolveActiveLiveChatId,
@@ -19,11 +20,7 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:youtube-chat`, 20, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:youtube-chat`, 20, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "60" },

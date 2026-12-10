@@ -225,6 +225,21 @@ describe("readSessionWithToken", () => {
   });
 });
 
+describe("session id validation", () => {
+  it("rejects ids that could escape the store directory", async () => {
+    expect(await getSession({ baseDir }, "../../../etc/passwd")).toBeNull();
+    expect(await getSession({ baseDir }, "not-a-session")).toBeNull();
+  });
+
+  it("rejects mutations for invalid ids", async () => {
+    const res = await mutateSession({ baseDir }, "../x", "token", (s) => ({
+      session: s,
+      result: null,
+    }));
+    expect(res.ok).toBe(false);
+  });
+});
+
 describe("gcSessions", () => {
   it("removes sessions whose lastSeenAt is older than the cutoff", async () => {
     const { sessionId, ownerToken } = await createSession({ baseDir });

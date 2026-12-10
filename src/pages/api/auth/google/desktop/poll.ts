@@ -90,9 +90,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     });
   }
 
+  // The refresh token stays in the httpOnly cookie, so the app never receives
+  // it through JavaScript.
+  const { refreshToken: _refreshToken, ...session } = result.session;
   return json({
     status: "complete",
     flow: "youtube",
-    session: result.session,
+    session,
   });
 };

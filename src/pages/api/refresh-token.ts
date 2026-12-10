@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { refreshTwitchAccessToken } from "../../lib/twitch";
 import { refreshYoutubeToken } from "../../lib/youtube";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { isSecureRequest } from "../../lib/secureRequest";
 import {
   IS_DESKTOP,
@@ -10,11 +11,7 @@ import {
 } from "../../lib/constants";
 
 export const POST: APIRoute = async ({ request, cookies }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:refresh-token`, 10, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:refresh-token`, 10, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "60" },

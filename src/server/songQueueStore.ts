@@ -53,6 +53,16 @@ function sessionPath(baseDir: string, sessionId: string): string {
   return path.join(baseDir, `${sessionId}.json`);
 }
 
+/**
+ * Session ids double as file names, so they must never carry path separators
+ * (encoded or not) or dot segments. Values are minted by `genId`.
+ */
+function isValidSessionId(sessionId: string): boolean {
+  return (
+    sessionId.length === SESSION_ID_LEN && /^[A-Za-z0-9]+$/.test(sessionId)
+  );
+}
+
 // ---- Per-session write mutex ----
 const mutexes = new Map<string, Promise<unknown>>();
 
@@ -85,6 +95,7 @@ async function readSession(
   baseDir: string,
   sessionId: string,
 ): Promise<SongQueueSession | null> {
+  if (!isValidSessionId(sessionId)) return null;
   try {
     const raw = await fs.readFile(sessionPath(baseDir, sessionId), "utf8");
     const parsed = JSON.parse(raw) as SongQueueSession;

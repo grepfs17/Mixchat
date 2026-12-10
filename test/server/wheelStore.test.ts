@@ -214,6 +214,28 @@ describe("delete", () => {
   });
 });
 
+describe("wheel id validation", () => {
+  it("rejects ids that could escape the store directory", async () => {
+    expect(await getWheel({ baseDir }, "../../../etc/passwd")).toBeNull();
+    expect(
+      await readReadableWheel({ baseDir }, "..%2f..%2fetc", null),
+    ).toBeNull();
+    expect(await getWheel({ baseDir }, "short")).toBeNull();
+  });
+
+  it("rejects mutations and deletes for invalid ids", async () => {
+    const res = await deleteWheel({ baseDir }, "../../x", "token");
+    expect(res).toBe("missing");
+    const mutation = await mutateWheel(
+      { baseDir },
+      "../x",
+      "token",
+      (wheel) => ({ wheel, result: null }),
+    );
+    expect(mutation.ok).toBe(false);
+  });
+});
+
 describe("gcWheels", () => {
   it("removes stale wheels and keeps recent ones", async () => {
     const stale = await createWheel({ baseDir });

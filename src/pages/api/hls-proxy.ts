@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { YT_USER_AGENT } from "../../lib/constants";
 
 // Only allow proxying from trusted Twitch CDN domains.
@@ -39,10 +40,6 @@ function isAllowedRedirect(location: string): boolean {
 }
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
   // Require an active session to prevent open-proxy abuse.
   const twitchToken = cookies.get("twitch_token")?.value;
   const youtubeToken = cookies.get("youtube_token")?.value;
@@ -55,7 +52,7 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
 
   // Higher per-minute budget than stream-playlist: live playlists refresh
   // every 1-2 s, and a user may have several streams open simultaneously.
-  if (!checkRateLimit(`${clientAddress}:hls-proxy`, 600, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:hls-proxy`, 600, 60_000)) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "60" },

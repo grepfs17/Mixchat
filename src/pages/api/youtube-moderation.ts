@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { googleFetch } from "../../lib/google";
 import { resolveActiveLiveChatId, resolveLiveChatMessageId, invalidateLiveChatId } from "../../lib/youtubeLiveChat";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
@@ -79,11 +80,7 @@ function mapGoogleError(err: unknown): {
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:youtube-moderation`, 30, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:youtube-moderation`, 30, 60_000)) {
     return jsonResponse(
       { error: "Too many requests" },
       429,

@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 import {
   type TwitchLinkKind,
@@ -273,10 +274,7 @@ function json(data: unknown, init: ResponseInit = {}) {
 export const GET: APIRoute = async ({ url, cookies, request }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-link-preview`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:twitch-link-preview`, 60, 60_000)) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 

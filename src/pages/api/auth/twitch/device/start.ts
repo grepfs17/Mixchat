@@ -5,6 +5,7 @@ import {
   TWITCH_SCOPES,
 } from "../../../../../lib/constants";
 import { checkRateLimit } from "../../../../../lib/rateLimit";
+import { clientAddress } from "../../../../../lib/clientAddress";
 import { isSecureRequest } from "../../../../../lib/secureRequest";
 
 const json = (body: unknown, status = 200) =>
@@ -24,11 +25,7 @@ const json = (body: unknown, status = 200) =>
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (!IS_DESKTOP) return json({ error: "Not found" }, 404);
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:twitch-device-start`, 10, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:twitch-device-start`, 10, 60_000)) {
     return json({ error: "Too many requests" }, 429);
   }
 

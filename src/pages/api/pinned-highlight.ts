@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import {
   fetchPinnedChatHighlight,
   type TwitchPinnedHighlightRaw,
@@ -23,11 +24,6 @@ function jsonError(error: string, status: number): Response {
 }
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-
   // The pinned highlight is a public Twitch property, but we still gate the
   // endpoint behind an authenticated Twitch or YouTube cookie to mirror the
   // other /api/* proxies and avoid casual abuse of our GQL client id.
@@ -39,7 +35,7 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
 
   // Polling is expected to be frequent (every ~60s). Allow a slightly higher
   // rate than the playlist endpoint.
-  if (!checkRateLimit(`${clientAddress}:pinned-highlight`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:pinned-highlight`, 60, 60_000)) {
     return jsonError("Too many requests", 429);
   }
 

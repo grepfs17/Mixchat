@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 
 function qualityRank(label: string): number {
   if (label === "audio_only") return -1;
@@ -312,18 +313,13 @@ function jsonError(error: string, status: number, extra?: Record<string, string>
 }
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-
   const twitchToken = cookies.get("twitch_token")?.value;
   const youtubeToken = cookies.get("youtube_token")?.value;
   if (!twitchToken && !youtubeToken) {
     return jsonError("Authentication required", 401);
   }
 
-  if (!checkRateLimit(`${clientAddress}:stream-playlist`, 30, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:stream-playlist`, 30, 60_000)) {
     return jsonError("Too many requests", 429);
   }
 

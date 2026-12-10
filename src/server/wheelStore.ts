@@ -46,6 +46,14 @@ function wheelPath(baseDir: string, wheelId: string): string {
   return path.join(baseDir, `${wheelId}.json`);
 }
 
+/**
+ * Wheel ids double as file names, so they must never carry path separators
+ * (encoded or not) or dot segments. Values are minted by `genId`.
+ */
+function isValidWheelId(wheelId: string): boolean {
+  return wheelId.length === WHEEL_ID_LENGTH && /^[A-Za-z0-9]+$/.test(wheelId);
+}
+
 function normalizeChannel(name?: string, platform?: string): { name: string; platform: string } {
   return {
     name: (name || "").trim().toLowerCase(),
@@ -92,6 +100,7 @@ async function readWheel(
   baseDir: string,
   wheelId: string,
 ): Promise<WheelRecord | null> {
+  if (!isValidWheelId(wheelId)) return null;
   try {
     const raw = await fs.readFile(wheelPath(baseDir, wheelId), "utf8");
     const parsed = JSON.parse(raw) as WheelRecord & { fileVersion?: number };

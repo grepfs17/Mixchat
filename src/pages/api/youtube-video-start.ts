@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { getInnertube } from "../../lib/youtube";
 import { checkRateLimit } from "../../lib/rateLimit";
+import { clientAddress } from "../../lib/clientAddress";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
 const CACHE_TTL_MS = 10 * 60_000;
@@ -32,11 +33,7 @@ function json(data: unknown, init: ResponseInit = {}) {
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  const clientAddress =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  if (!checkRateLimit(`${clientAddress}:youtube-video-start`, 60, 60_000)) {
+  if (!checkRateLimit(`${clientAddress(request)}:youtube-video-start`, 60, 60_000)) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 
