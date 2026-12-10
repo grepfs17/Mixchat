@@ -240,6 +240,21 @@ describe("EmbedConfigModal Backup tab: Drive auto-save", () => {
     ).toBeDisabled();
   });
 
+  it("keeps the checkbox interactive when auto-save is on but access is missing", () => {
+    const settings = { ...makeSettings(), autoBackupDrive: true };
+    render(
+      <SettingsProvider value={settings}>
+        <EmbedConfigModal {...makeProps()} />
+      </SettingsProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Auto-save to Drive every 5 minutes",
+      }),
+    ).toBeEnabled();
+  });
+
   it("calls setAutoBackupDrive when the checkbox is toggled", () => {
     const setAutoBackupDrive = vi.fn();
     const settings = makeSettings();

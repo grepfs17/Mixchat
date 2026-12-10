@@ -153,8 +153,9 @@ function AutoBackupStatusLine({ enabled }: { enabled: boolean }) {
         className="embed-config-backup-message embed-config-backup-message--success"
         role="status"
       >
-        {status.unchanged ? "Drive backup is up to date" : "Auto-saved to Drive"}{" "}
-        at {formatStatusTime(status.at)}
+        {status.unchanged
+          ? `No changes since the last auto-save (${formatStatusTime(status.at)})`
+          : `Auto-saved to Drive at ${formatStatusTime(status.at)}`}
       </p>
     );
   }
@@ -218,7 +219,7 @@ function GoogleDriveSetting({
           type="checkbox"
           checked={autoBackupDrive}
           onChange={(e) => onAutoBackupDriveChange(e.target.checked)}
-          disabled={!hasYoutubeSession || !hasDriveScope}
+          disabled={!autoBackupDrive && (!hasYoutubeSession || !hasDriveScope)}
           aria-describedby="embed-drive-autosave-description"
         />
         <span>Auto-save to Drive every 5 minutes</span>

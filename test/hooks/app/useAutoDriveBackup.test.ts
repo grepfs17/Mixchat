@@ -6,13 +6,15 @@ import {
   setAutoDriveBackupStatus,
   useAutoDriveBackup,
 } from "../../../src/hooks/app/useAutoDriveBackup";
-import { backupSettingsToDrive } from "../../../src/lib/driveSync";
+import { backupSettingsToDrive, cancelPendingAutoBackups } from "../../../src/lib/driveSync";
 
 vi.mock("../../../src/lib/driveSync", () => ({
   backupSettingsToDrive: vi.fn(),
+  cancelPendingAutoBackups: vi.fn(),
 }));
 
 const mockBackup = vi.mocked(backupSettingsToDrive);
+const mockCancelAutoBackups = vi.mocked(cancelPendingAutoBackups);
 
 function renderAutoBackup(
   options: Partial<Parameters<typeof useAutoDriveBackup>[0]> = {},
@@ -69,6 +71,7 @@ describe("useAutoDriveBackup", () => {
     await advance(AUTO_DRIVE_BACKUP_INTERVAL_MS * 3);
     expect(mockBackup).not.toHaveBeenCalled();
     expect(getAutoDriveBackupStatus()).toEqual({ state: "idle" });
+    expect(mockCancelAutoBackups).toHaveBeenCalled();
   });
 
   it("does not save without a YouTube session", async () => {
@@ -121,11 +124,12 @@ describe("useAutoDriveBackup", () => {
     });
   });
 
-  it("stops the interval on unmount", async () => {
+  it("stops the interval and withdraws queued snapshots on unmount", async () => {
     const { unmount } = renderAutoBackup();
     unmount();
 
     await advance(AUTO_DRIVE_BACKUP_INTERVAL_MS);
     expect(mockBackup).not.toHaveBeenCalled();
+    expect(mockCancelAutoBackups).toHaveBeenCalled();
   });
 });

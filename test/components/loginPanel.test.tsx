@@ -56,6 +56,24 @@ describe("LoginPanel: channel list loading feedback", () => {
     ).toBeInTheDocument();
     expect(document.querySelector(".channel-item--skeleton")).toBeNull();
   });
+
+  it("shows a fetch failure instead of the empty state and keeps manual join", () => {
+    renderLoginPanel({
+      twitchConnected: true,
+      twitchUser: "Streamer",
+      channelsLoading: false,
+      channelsError:
+        "Couldn't load your followed channels. Retrying automatically.",
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn't load your followed channels",
+    );
+    expect(
+      screen.queryByText("No followed channels are live right now"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Or join manually")).toBeInTheDocument();
+  });
 });
 
 describe("LoginPanel: YouTube UI gated by IS_TWITCH_ONLY", () => {

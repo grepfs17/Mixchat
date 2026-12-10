@@ -1,5 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { backupSettingsToDrive } from "../../lib/driveSync";
+import {
+  backupSettingsToDrive,
+  cancelPendingAutoBackups,
+} from "../../lib/driveSync";
 
 /** How often the enabled auto-backup writes to Google Drive. */
 export const AUTO_DRIVE_BACKUP_INTERVAL_MS = 5 * 60 * 1000;
@@ -64,6 +67,7 @@ export function useAutoDriveBackup({
 
   useEffect(() => {
     if (!enabled || !hasYoutubeSession || !hasDriveScope) {
+      cancelPendingAutoBackups();
       setAutoDriveBackupStatus(IDLE_STATUS);
       return;
     }
@@ -79,6 +83,10 @@ export function useAutoDriveBackup({
         const result = await backupSettingsToDrive({ skipIfUnchanged: true });
         if (cancelled) return;
         if (result.ok) {
+          if (result.skipped) {
+            setAutoDriveBackupStatus(IDLE_STATUS);
+            return;
+          }
           setAutoDriveBackupStatus({
             state: "saved",
             at: Date.now(),
@@ -100,6 +108,7 @@ export function useAutoDriveBackup({
     return () => {
       cancelled = true;
       clearInterval(interval);
+      cancelPendingAutoBackups();
     };
   }, [enabled, hasYoutubeSession, hasDriveScope, intervalMs]);
 }

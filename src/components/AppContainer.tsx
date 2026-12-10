@@ -120,6 +120,7 @@ export default function AppContainer() {
     selectedTwitchChannelName,
     selectedTwitchChannelDisplayName,
     channelsLoading,
+    channelsError,
     channelsReady,
     favoriteChannels,
     setChannelData,
@@ -322,6 +323,7 @@ export default function AppContainer() {
           allTwitchChannels={allTwitchChannels}
           moderatedChannels={moderatedChannels}
           channelsLoading={channelsLoading}
+          channelsError={channelsError}
           selectedTwitchChannel={selectedTwitchChannel}
           favoriteChannels={favoriteChannels}
           linkedYoutubeChannelIds={linkedYoutubeChannelIds}

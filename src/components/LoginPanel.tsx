@@ -42,6 +42,8 @@ interface LoginPanelProps {
   moderatedChannels?: TwitchChannel[];
   /** True while the followed-channel fetch for the current account is pending. */
   channelsLoading?: boolean;
+  /** User-facing failure for the followed-channel fetch. */
+  channelsError?: string | null;
   selectedTwitchChannel?: string;
   favoriteChannels?: string[];
   onChannelChange?: (channelId: string) => void;
@@ -248,18 +250,28 @@ function ChannelListSkeleton() {
 
 interface ChannelListContentProps extends ChannelListProps {
   loading: boolean;
+  error: string | null;
   hasChannels: boolean;
   searchQuery: string;
 }
 
 function ChannelListContent({
   loading,
+  error,
   hasChannels,
   searchQuery,
   ...listProps
 }: ChannelListContentProps) {
   if (loading && !hasChannels) {
     return <ChannelListSkeleton />;
+  }
+
+  if (error && listProps.channels.length === 0) {
+    return (
+      <p className="channel-list-empty" role="alert">
+        {error}
+      </p>
+    );
   }
 
   if (listProps.channels.length === 0) {
@@ -389,6 +401,7 @@ function LoginPanel({
   allTwitchChannels = EMPTY_CHANNELS,
   moderatedChannels = EMPTY_CHANNELS,
   channelsLoading = false,
+  channelsError = null,
   selectedTwitchChannel = "",
   favoriteChannels = EMPTY_STRING_ARRAY,
   onChannelChange,
@@ -593,6 +606,7 @@ function LoginPanel({
                   </div>
                   <ChannelListContent
                     loading={channelsLoading}
+                    error={channelsError}
                     hasChannels={twitchChannels.length > 0}
                     searchQuery={searchQuery}
                     channels={filteredChannels}
