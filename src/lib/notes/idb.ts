@@ -102,22 +102,31 @@ export async function loadChannelNotes(
 
 /** Every note across channels, used by settings backup/restore. */
 export async function loadAllNotes(): Promise<StreamNote[]> {
-  if (!isIDBAvailable()) return [];
   try {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const store = tx.objectStore(STORE_NAME);
-    const all = await reqAsPromise<StreamNote[]>(
-      store.getAll() as IDBRequest<StreamNote[]>,
-    );
-    await txAsPromise(tx);
-    return all
-      .map(normalizeNote)
-      .filter((note): note is StreamNote => note !== null);
+    return await loadAllNotesStrict();
   } catch (err) {
     console.warn("[stream-notes] failed to load all notes", err);
     return [];
   }
+}
+
+/**
+ * Backup-safe notes read: an unavailable IndexedDB means there are no notes
+ * on this device, but an open or read failure throws so callers can avoid
+ * uploading a snapshot that silently drops them.
+ */
+export async function loadAllNotesStrict(): Promise<StreamNote[]> {
+  if (!isIDBAvailable()) return [];
+  const db = await openDB();
+  const tx = db.transaction(STORE_NAME, "readonly");
+  const store = tx.objectStore(STORE_NAME);
+  const all = await reqAsPromise<StreamNote[]>(
+    store.getAll() as IDBRequest<StreamNote[]>,
+  );
+  await txAsPromise(tx);
+  return all
+    .map(normalizeNote)
+    .filter((note): note is StreamNote => note !== null);
 }
 
 /** Insert or replace a note, then trim the channel to its newest cap. */

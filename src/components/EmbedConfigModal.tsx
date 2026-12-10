@@ -220,6 +220,8 @@ export default function EmbedConfigModal({
         hasDriveScope,
         onReauthYoutube,
         onYoutubeDriveLogin,
+        autoBackupDrive: s.autoBackupDrive,
+        onAutoBackupDriveChange: s.setAutoBackupDrive,
       }),
       ...getHelpSettings(),
     ],
@@ -302,6 +304,8 @@ export default function EmbedConfigModal({
       hasDriveScope,
       onReauthYoutube,
       onYoutubeDriveLogin,
+      s.autoBackupDrive,
+      s.setAutoBackupDrive,
     ],
   );
 

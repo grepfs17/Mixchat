@@ -265,6 +265,17 @@ describe("settingsBackup lib", () => {
       expect(localStorage.getItem("mixchat_auto_fold_sidebar")).toBe("true");
     });
 
+    it("does not restore recurring-upload consent from a backup", async () => {
+      const file = makeBackupFile({
+        mixchat_auto_backup_drive: "true",
+      });
+
+      const count = await importSettings(file);
+
+      expect(count).toBe(0);
+      expect(localStorage.getItem("mixchat_auto_backup_drive")).toBeNull();
+    });
+
     it("restores event sounds from backup into localStorage fallback", async () => {
       const file = makeBackupFile({
         mixchat_event_sounds: JSON.stringify({

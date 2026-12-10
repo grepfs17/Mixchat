@@ -12,6 +12,8 @@ interface AppSidebarProps {
   sortedChannels: TwitchChannel[];
   allTwitchChannels: TwitchChannel[];
   moderatedChannels: TwitchChannel[];
+  channelsLoading: boolean;
+  channelsError: string | null;
   selectedTwitchChannel: string;
   favoriteChannels: string[];
   linkedYoutubeChannelIds: string[];
@@ -34,6 +36,8 @@ export default function AppSidebar({
   sortedChannels,
   allTwitchChannels,
   moderatedChannels,
+  channelsLoading,
+  channelsError,
   selectedTwitchChannel,
   favoriteChannels,
   linkedYoutubeChannelIds,
@@ -101,6 +105,8 @@ export default function AppSidebar({
         twitchChannels={sortedChannels}
         allTwitchChannels={allTwitchChannels}
         moderatedChannels={moderatedChannels}
+        channelsLoading={channelsLoading}
+        channelsError={channelsError}
         selectedTwitchChannel={selectedTwitchChannel}
         favoriteChannels={favoriteChannels}
         onToggleFavorite={onToggleFavorite}

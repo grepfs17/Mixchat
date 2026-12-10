@@ -27,6 +27,8 @@ export type UseTwitchChannelsResult = {
   selectedTwitchChannelName: string;
   selectedTwitchChannelDisplayName: string;
   channelsLoading: boolean;
+  /** User-facing failure for the followed-channel fetch, cleared on success. */
+  channelsError: string | null;
   /** True once the followed-channel fetch for the current account settles.
    * Gates the initial app render so the loading screen can report real
    * progress instead of disappearing before the channel list arrives. */
@@ -70,6 +72,7 @@ export function useTwitchChannels(
   ] = useState<string>("");
   const [hasLoadedChannel, setHasLoadedChannel] = useState(false);
   const [channelsLoading, setChannelsLoading] = useState(true);
+  const [channelsError, setChannelsError] = useState<string | null>(null);
   const [channelsReady, setChannelsReady] = useState(false);
   const [favoriteChannels, setFavoriteChannels] = useState<string[]>([]);
   const loadedForUserRef = useRef<string | null>(null);
@@ -106,6 +109,7 @@ export function useTwitchChannels(
     if (isNewAccount) {
       setChannelsLoading(true);
       setChannelsReady(false);
+      setChannelsError(null);
       setModeratedChannels([]);
     }
 
@@ -149,9 +153,15 @@ export function useTwitchChannels(
         setAllTwitchChannels(allChannels);
         setTwitchChannels(allChannels.filter((ch) => ch.viewerCount > 0));
         setHasLoadedChannel(false);
+        setChannelsError(null);
         loadedForUserRef.current = userId;
       } catch (error) {
         handleError("Twitch channels", error);
+        if (!cancelled) {
+          setChannelsError(
+            "Couldn't load your followed channels. Retrying automatically.",
+          );
+        }
       } finally {
         if (!cancelled) {
           setChannelsLoading(false);
@@ -280,6 +290,7 @@ export function useTwitchChannels(
     setHasLoadedChannel(false);
     setChannelsLoading(true);
     setChannelsReady(false);
+    setChannelsError(null);
     loadedForUserRef.current = null;
     setFavoriteChannels([]);
   }, []);
@@ -305,6 +316,7 @@ export function useTwitchChannels(
     selectedTwitchChannelName,
     selectedTwitchChannelDisplayName,
     channelsLoading,
+    channelsError,
     channelsReady,
     favoriteChannels,
     setChannelData,

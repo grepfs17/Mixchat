@@ -78,6 +78,8 @@ function makeSettings(
     setAutoFoldSidebar: noop,
     emoteAutocompleteMode: "default",
     setEmoteAutocompleteMode: noop,
+    autoBackupDrive: false,
+    setAutoBackupDrive: noop,
     ...overrides,
   };
 }

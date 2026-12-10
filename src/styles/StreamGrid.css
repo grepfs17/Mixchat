@@ -830,11 +830,14 @@ StreamGrid stream cards list
         gap: 6px;
         width: 100%;
         justify-content: flex-end;
+        flex-wrap: wrap;
     }
 
     .your-channel-btn {
         padding: 6px 12px;
         font-size: 11px;
+        flex: 1 1 auto;
+        justify-content: center;
     }
 
     .sidebar-toggle-button--home {

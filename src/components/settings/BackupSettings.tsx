@@ -9,6 +9,7 @@ import {
 } from "react-icons/fa";
 import { exportSettings } from "../../lib/settingsBackup";
 import { IS_TWITCH_ONLY } from "../../lib/constants";
+import { useAutoDriveBackupStatus } from "../../hooks/app/useAutoDriveBackup";
 import type { SettingsItemDef } from "./types";
 
 export interface BackupSettingsProps {
@@ -26,6 +27,8 @@ export interface BackupSettingsProps {
   hasDriveScope: boolean;
   onReauthYoutube: () => void;
   onYoutubeDriveLogin: () => void;
+  autoBackupDrive: boolean;
+  onAutoBackupDriveChange: (v: boolean) => void;
 }
 
 
@@ -90,6 +93,13 @@ function getDriveDescription(
   return "Sign in with Google to save and load settings from Google Drive.";
 }
 
+function formatStatusTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function DriveButton({
   onClick,
   disabled,
@@ -125,6 +135,41 @@ function DriveButton({
   );
 }
 
+function AutoBackupStatusLine({ enabled }: { enabled: boolean }) {
+  const status = useAutoDriveBackupStatus();
+  if (!enabled || status.state === "idle") return null;
+
+  if (status.state === "saving") {
+    return (
+      <p className="embed-config-backup-message" role="status">
+        Saving settings to Drive...
+      </p>
+    );
+  }
+
+  if (status.state === "saved") {
+    return (
+      <p
+        className="embed-config-backup-message embed-config-backup-message--success"
+        role="status"
+      >
+        {status.unchanged
+          ? `No changes; last checked at ${formatStatusTime(status.at)}`
+          : `Auto-saved to Drive at ${formatStatusTime(status.at)}`}
+      </p>
+    );
+  }
+
+  return (
+    <p
+      className="embed-config-backup-message embed-config-backup-message--error"
+      role="status"
+    >
+      Auto-save failed: {status.message}
+    </p>
+  );
+}
+
 function GoogleDriveSetting({
   hasYoutubeSession,
   hasDriveScope,
@@ -137,6 +182,8 @@ function GoogleDriveSetting({
   driveMessage,
   shareLink,
   linkCopied,
+  autoBackupDrive,
+  onAutoBackupDriveChange,
 }: Omit<BackupSettingsProps, "fileInputRef" | "handleImport" | "importMessage">) {
   const driveDisabled =
     driveLoading !== null || !hasYoutubeSession || !hasDriveScope;
@@ -167,6 +214,24 @@ function GoogleDriveSetting({
           label="Load from Drive"
         />
       </div>
+      <label className="embed-config-checkbox-label embed-config-backup-autosave">
+        <input
+          type="checkbox"
+          checked={autoBackupDrive}
+          onChange={(e) => onAutoBackupDriveChange(e.target.checked)}
+          disabled={!autoBackupDrive && (!hasYoutubeSession || !hasDriveScope)}
+          aria-describedby="embed-drive-autosave-description"
+        />
+        <span>Auto-save to Drive every 5 minutes</span>
+      </label>
+      <p
+        id="embed-drive-autosave-description"
+        className="embed-config-description embed-config-description--indented"
+      >
+        Saves your settings to Google Drive automatically every 5 minutes while
+        Drive access is available.
+      </p>
+      <AutoBackupStatusLine enabled={autoBackupDrive} />
       {driveMessage && (
         <p
           className={`embed-config-backup-message ${driveMessageIsSuccess ? "embed-config-backup-message--success" : "embed-config-backup-message--error"}`}
@@ -254,6 +319,8 @@ export function getBackupSettings(
                 driveMessage={props.driveMessage}
                 shareLink={props.shareLink}
                 linkCopied={props.linkCopied}
+                autoBackupDrive={props.autoBackupDrive}
+                onAutoBackupDriveChange={props.onAutoBackupDriveChange}
               />
             ),
           },

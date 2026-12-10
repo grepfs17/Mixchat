@@ -725,6 +725,15 @@
     gap: 8px;
 }
 
+.embed-config-backup-autosave {
+    margin-top: 12px;
+}
+
+.embed-config-backup-autosave:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 .embed-config-backup-btn {
     flex: 1;
     padding: 8px 12px;

@@ -40,6 +40,10 @@ interface LoginPanelProps {
   allTwitchChannels?: TwitchChannel[];
   /** Channels where the logged-in user is a moderator, online and offline. */
   moderatedChannels?: TwitchChannel[];
+  /** True while the followed-channel fetch for the current account is pending. */
+  channelsLoading?: boolean;
+  /** User-facing failure for the followed-channel fetch. */
+  channelsError?: string | null;
   selectedTwitchChannel?: string;
   favoriteChannels?: string[];
   onChannelChange?: (channelId: string) => void;
@@ -216,6 +220,73 @@ function ChannelList({
   );
 }
 
+function ChannelListSkeleton() {
+  return (
+    <div
+      className="channel-list channel-list--loading"
+      role="status"
+      aria-label="Loading followed channels"
+    >
+      {Array.from({ length: 5 }, (_, index) => (
+        <div
+          key={index}
+          className="channel-item channel-item--skeleton"
+          aria-hidden="true"
+        >
+          <div className="channel-item-info">
+            <span className="channel-item-avatar-wrap">
+              <span className="channel-item-image skeleton-circle" />
+            </span>
+            <div className="channel-item-details">
+              <div className="skeleton-bar skeleton-bar--name" />
+              <div className="skeleton-bar skeleton-bar--game" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface ChannelListContentProps extends ChannelListProps {
+  loading: boolean;
+  error: string | null;
+  hasChannels: boolean;
+  searchQuery: string;
+}
+
+function ChannelListContent({
+  loading,
+  error,
+  hasChannels,
+  searchQuery,
+  ...listProps
+}: ChannelListContentProps) {
+  if (loading && !hasChannels) {
+    return <ChannelListSkeleton />;
+  }
+
+  if (error && listProps.channels.length === 0) {
+    return (
+      <p className="channel-list-empty" role="alert">
+        {error}
+      </p>
+    );
+  }
+
+  if (listProps.channels.length === 0) {
+    return (
+      <p className="channel-list-empty" role="status">
+        {searchQuery.trim()
+          ? `No channels match "${searchQuery}"`
+          : "No followed channels are live right now"}
+      </p>
+    );
+  }
+
+  return <ChannelList {...listProps} />;
+}
+
 interface ManualJoinSectionProps {
   manualChannel: string;
   onManualChannelChange: (value: string) => void;
@@ -329,6 +400,8 @@ function LoginPanel({
   twitchChannels = EMPTY_CHANNELS,
   allTwitchChannels = EMPTY_CHANNELS,
   moderatedChannels = EMPTY_CHANNELS,
+  channelsLoading = false,
+  channelsError = null,
   selectedTwitchChannel = "",
   favoriteChannels = EMPTY_STRING_ARRAY,
   onChannelChange,
@@ -499,53 +572,58 @@ function LoginPanel({
                   </div>
                 </div>
 
-                {twitchChannels && twitchChannels.length > 0 && (
-                  <div className="channels-section">
-                    <label
-                      className="section-label"
-                      htmlFor="login-channel-search"
-                    >
-                      Channels ({filteredChannels.length})
-                    </label>
-                    <div className="channel-search-wrapper">
-                      <input
-                        id="login-channel-search"
-                        type="text"
-                        placeholder="Search channels..."
-                        aria-label="Search channels"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="channel-search-input"
-                      />
-                      {searchQuery && (
-                        <button
-                          type="button"
-                          className="channel-search-clear"
-                          onClick={() => setSearchQuery("")}
-                          title="Clear search"
-                          aria-label="Clear search"
-                        >
-                          <FaTimes size={12} />
-                        </button>
-                      )}
-                    </div>
-                    <ChannelList
-                      channels={filteredChannels}
-                      selectedTwitchChannel={selectedTwitchChannel}
-                      linkedYoutubeChannelIds={linkedYoutubeChannelIds}
-                      favoriteChannels={favoriteChannels}
-                      onChannelChange={onChannelChange}
-                      onToggleFavorite={onToggleFavorite}
-                      onRequestClose={onRequestClose}
+                <div className="channels-section" aria-busy={channelsLoading}>
+                  <label
+                    className="section-label"
+                    htmlFor="login-channel-search"
+                  >
+                    Channels
+                    {!channelsLoading || filteredChannels.length > 0
+                      ? ` (${filteredChannels.length})`
+                      : ""}
+                  </label>
+                  <div className="channel-search-wrapper">
+                    <input
+                      id="login-channel-search"
+                      type="text"
+                      placeholder="Search channels..."
+                      aria-label="Search channels"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="channel-search-input"
                     />
-
-                    <ManualJoinSection
-                      manualChannel={manualChannel}
-                      onManualChannelChange={setManualChannel}
-                      onSubmit={handleManualJoin}
-                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className="channel-search-clear"
+                        onClick={() => setSearchQuery("")}
+                        title="Clear search"
+                        aria-label="Clear search"
+                      >
+                        <FaTimes size={12} />
+                      </button>
+                    )}
                   </div>
-                )}
+                  <ChannelListContent
+                    loading={channelsLoading}
+                    error={channelsError}
+                    hasChannels={twitchChannels.length > 0}
+                    searchQuery={searchQuery}
+                    channels={filteredChannels}
+                    selectedTwitchChannel={selectedTwitchChannel}
+                    linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+                    favoriteChannels={favoriteChannels}
+                    onChannelChange={onChannelChange}
+                    onToggleFavorite={onToggleFavorite}
+                    onRequestClose={onRequestClose}
+                  />
+
+                  <ManualJoinSection
+                    manualChannel={manualChannel}
+                    onManualChannelChange={setManualChannel}
+                    onSubmit={handleManualJoin}
+                  />
+                </div>
 
                 {visibleModeratedChannels.length > 0 && (
                   <div className="moderated-section">

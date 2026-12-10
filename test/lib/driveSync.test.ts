@@ -5,6 +5,7 @@ import {
 } from "../../src/lib/driveSync";
 import * as googleDrive from "../../src/lib/googleDrive";
 import * as eventSoundStorage from "../../src/lib/eventSoundStorage";
+import * as notesIdb from "../../src/lib/notes/idb";
 
 vi.mock("../../src/lib/googleDrive", () => ({
   saveSettingsToDrive: vi.fn(),
@@ -16,10 +17,19 @@ vi.mock("../../src/lib/eventSoundStorage", () => ({
   saveEventSounds: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../../src/lib/notes/idb", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/lib/notes/idb")>();
+  return {
+    ...actual,
+    loadAllNotesStrict: vi.fn().mockResolvedValue([]),
+  };
+});
+
 const mockSave = vi.mocked(googleDrive.saveSettingsToDrive);
 const mockLoad = vi.mocked(googleDrive.loadSettingsFromDrive);
 const mockLoadSounds = vi.mocked(eventSoundStorage.loadEventSounds);
 const mockSaveSounds = vi.mocked(eventSoundStorage.saveEventSounds);
+const mockLoadNotes = vi.mocked(notesIdb.loadAllNotesStrict);
 
 // Helper: parse the JSON that backupSettingsToDrive passes to saveSettingsToDrive
 function parseBackup(json: string) {
@@ -37,6 +47,7 @@ describe("driveSync", () => {
     vi.clearAllMocks();
     mockSave.mockResolvedValue({ fileId: "abc" });
     mockSaveSounds.mockResolvedValue(undefined);
+    mockLoadNotes.mockResolvedValue([]);
   });
 
   // ─── backupSettingsToDrive ──────────────────────────────────────────────
@@ -393,6 +404,222 @@ describe("driveSync", () => {
       expect(localStorage.getItem("mixchat_favorite_channels:v1")).toBe(
         JSON.stringify(["from_new"]),
       );
+    });
+  });
+
+  describe("backupSettingsToDrive dedupe and upload queue", () => {
+    it("skips the upload when the payload is unchanged", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "31");
+
+      const first = await backupSettingsToDrive({ skipIfUnchanged: true });
+      const second = await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(first.ok).toBe(true);
+      if (first.ok) expect(first.unchanged).toBeUndefined();
+      expect(second.ok).toBe(true);
+      if (second.ok) expect(second.unchanged).toBe(true);
+      expect(mockSave).toHaveBeenCalledTimes(1);
+    });
+
+    it("uploads again when the payload changes", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "32");
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      localStorage.setItem("mixchat_font_size", "33");
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+
+    it("skips automatic uploads when the opt-in is off", async () => {
+      localStorage.setItem("mixchat_font_size", "36");
+
+      const result = await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.skipped).toBe(true);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it("re-uploads when the Google account changes", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "37");
+      localStorage.setItem(
+        "mixchat_sessions:v1",
+        JSON.stringify({ youtube: { userId: "account-a" } }),
+      );
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      localStorage.setItem(
+        "mixchat_sessions:v1",
+        JSON.stringify({ youtube: { userId: "account-b" } }),
+      );
+      const second = await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(second.ok).toBe(true);
+      if (second.ok) expect(second.unchanged).toBeUndefined();
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps dedupe within the same Google account", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "38");
+      localStorage.setItem(
+        "mixchat_sessions:v1",
+        JSON.stringify({ youtube: { userId: "account-c" } }),
+      );
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+      const second = await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(second.ok).toBe(true);
+      if (second.ok) expect(second.unchanged).toBe(true);
+      expect(mockSave).toHaveBeenCalledTimes(1);
+    });
+
+    it("never skips an explicit manual save", async () => {
+      localStorage.setItem("mixchat_font_size", "34");
+
+      await backupSettingsToDrive();
+      await backupSettingsToDrive();
+
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+
+    it("aborts before uploading when notes cannot be read", async () => {
+      localStorage.setItem("mixchat_font_size", "39");
+      mockLoadNotes.mockRejectedValue(new Error("IndexedDB blocked"));
+
+      const result = await backupSettingsToDrive();
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.message).toContain("local notes");
+      }
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it("serializes concurrent uploads", async () => {
+      localStorage.setItem("mixchat_font_size", "35");
+      let active = 0;
+      let maxActive = 0;
+      mockSave.mockImplementation(async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        active--;
+        return { fileId: "abc" };
+      });
+
+      await Promise.all([
+        backupSettingsToDrive(),
+        backupSettingsToDrive(),
+      ]);
+
+      expect(maxActive).toBe(1);
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("backup and restore coordination", () => {
+    it("drops auto-save snapshots queued before a restore starts", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "41");
+      mockLoad.mockResolvedValue({
+        settings: { mixchat_font_size: "12" },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      const pendingBackup = backupSettingsToDrive({ skipIfUnchanged: true });
+      const restore = restoreSettingsFromDrive();
+      const [backupResult, restoreResult] = await Promise.all([
+        pendingBackup,
+        restore,
+      ]);
+
+      expect(backupResult.ok).toBe(true);
+      if (backupResult.ok) expect(backupResult.skipped).toBe(true);
+      expect(restoreResult.ok).toBe(true);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(localStorage.getItem("mixchat_font_size")).toBe("12");
+    });
+
+    it("drops an auto-save when a restore starts during the local reads", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "43");
+      mockLoad.mockResolvedValue({
+        settings: { mixchat_font_size: "14" },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      let releaseNotes: (() => void) | undefined;
+      let notesStarted: () => void = () => {};
+      const started = new Promise<void>((resolve) => {
+        notesStarted = resolve;
+      });
+      mockLoadNotes.mockImplementation(
+        () =>
+          new Promise<
+            Awaited<ReturnType<typeof notesIdb.loadAllNotesStrict>>
+          >((resolve) => {
+            notesStarted();
+            releaseNotes = () => resolve([]);
+          }),
+      );
+
+      const pendingBackup = backupSettingsToDrive({ skipIfUnchanged: true });
+      await started;
+      const restore = restoreSettingsFromDrive();
+      releaseNotes?.();
+      const backupResult = await pendingBackup;
+      await restore;
+
+      expect(backupResult.ok).toBe(true);
+      if (backupResult.ok) expect(backupResult.skipped).toBe(true);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(localStorage.getItem("mixchat_font_size")).toBe("14");
+    });
+
+    it("runs an auto-save queued after a restore against restored settings", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "true");
+      localStorage.setItem("mixchat_font_size", "42");
+      mockLoad.mockResolvedValue({
+        settings: { mixchat_font_size: "13" },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      const restore = restoreSettingsFromDrive();
+      const pendingBackup = backupSettingsToDrive({ skipIfUnchanged: true });
+      await Promise.all([restore, pendingBackup]);
+
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      const backup = parseBackup(mockSave.mock.calls[0][0]);
+      expect(backup.settings["mixchat_font_size"]).toBe("13");
+    });
+
+    it("ignores unknown keys and keeps local consent on restore", async () => {
+      localStorage.setItem("mixchat_auto_backup_drive", "false");
+      mockLoad.mockResolvedValue({
+        settings: {
+          mixchat_auto_backup_drive: "true",
+          mixchat_font_size: "15",
+          unknown_key: "x",
+        },
+        exportedAt: new Date().toISOString(),
+        version: 1,
+      });
+
+      const result = await restoreSettingsFromDrive();
+
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.count).toBe(1);
+      expect(localStorage.getItem("mixchat_font_size")).toBe("15");
+      expect(localStorage.getItem("mixchat_auto_backup_drive")).toBe("false");
+      expect(localStorage.getItem("unknown_key")).toBeNull();
     });
   });
 });
