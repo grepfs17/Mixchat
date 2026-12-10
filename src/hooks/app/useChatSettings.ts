@@ -158,6 +158,8 @@ export type UseChatSettingsResult = {
   setEmoteAutocompleteMode: React.Dispatch<
     React.SetStateAction<EmoteAutocompleteMode>
   >;
+  autoBackupDrive: boolean;
+  setAutoBackupDrive: React.Dispatch<React.SetStateAction<boolean>>;
 };
 
 export function useChatSettings(): UseChatSettingsResult {
@@ -350,6 +352,10 @@ export function useChatSettings(): UseChatSettingsResult {
       "mixchat_emote_autocomplete",
       "default",
     );
+  const [autoBackupDrive, setAutoBackupDrive] = useLocalStorageState<boolean>(
+    "mixchat_auto_backup_drive",
+    false,
+  );
 
   useEffect(() => {
     applyTheme(chatTheme);
@@ -455,6 +461,8 @@ export function useChatSettings(): UseChatSettingsResult {
     setAutoFoldSidebar,
     emoteAutocompleteMode,
     setEmoteAutocompleteMode,
+    autoBackupDrive,
+    setAutoBackupDrive,
     }),
     [
       embedDefaultOpen,
@@ -523,6 +531,8 @@ export function useChatSettings(): UseChatSettingsResult {
       setAutoFoldSidebar,
       emoteAutocompleteMode,
       setEmoteAutocompleteMode,
+      autoBackupDrive,
+      setAutoBackupDrive,
     ],
   );
 }

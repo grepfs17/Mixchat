@@ -395,4 +395,59 @@ describe("driveSync", () => {
       );
     });
   });
+
+  describe("backupSettingsToDrive dedupe and upload queue", () => {
+    it("skips the upload when the payload is unchanged", async () => {
+      localStorage.setItem("mixchat_font_size", "31");
+
+      const first = await backupSettingsToDrive({ skipIfUnchanged: true });
+      const second = await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(first.ok).toBe(true);
+      if (first.ok) expect(first.unchanged).toBeUndefined();
+      expect(second.ok).toBe(true);
+      if (second.ok) expect(second.unchanged).toBe(true);
+      expect(mockSave).toHaveBeenCalledTimes(1);
+    });
+
+    it("uploads again when the payload changes", async () => {
+      localStorage.setItem("mixchat_font_size", "32");
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      localStorage.setItem("mixchat_font_size", "33");
+      await backupSettingsToDrive({ skipIfUnchanged: true });
+
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+
+    it("never skips an explicit manual save", async () => {
+      localStorage.setItem("mixchat_font_size", "34");
+
+      await backupSettingsToDrive();
+      await backupSettingsToDrive();
+
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+
+    it("serializes concurrent uploads", async () => {
+      localStorage.setItem("mixchat_font_size", "35");
+      let active = 0;
+      let maxActive = 0;
+      mockSave.mockImplementation(async () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        active--;
+        return { fileId: "abc" };
+      });
+
+      await Promise.all([
+        backupSettingsToDrive(),
+        backupSettingsToDrive(),
+      ]);
+
+      expect(maxActive).toBe(1);
+      expect(mockSave).toHaveBeenCalledTimes(2);
+    });
+  });
 });

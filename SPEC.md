@@ -310,7 +310,7 @@ mixchat/
 ### Storage
 - **localStorage keys** are versioned: `mixchat_{key}:v{number}`
 - **Storage migration** handled in `src/lib/storageMigration.ts`.
-- Settings are backed up to Google Drive via `src/lib/driveSync.ts`.
+- Settings are backed up to Google Drive via `src/lib/driveSync.ts`. The Backup & Restore tab can auto-save them every 5 minutes (`useAutoDriveBackup`, localStorage `mixchat_auto_backup_drive`), only while the Google session has Drive access. Auto-save skips unchanged payloads, shares a serialized upload queue with manual saves, and reports the last result next to the checkbox.
 
 ### Auth Flow
 

@@ -24,12 +24,36 @@ function driveErrorMessage(err: unknown, fallback: string): string {
 }
 
 export type BackupResult =
-  { ok: true; webViewLink?: string } | { ok: false; message: string };
+  | { ok: true; webViewLink?: string; unchanged?: boolean }
+  | { ok: false; message: string };
 
 export type RestoreResult =
   { ok: true; count: number } | { ok: false; message: string };
 
-export async function backupSettingsToDrive(): Promise<BackupResult> {
+export interface BackupOptions {
+  /** Auto-save passes this to avoid re-uploading an unchanged payload. */
+  skipIfUnchanged?: boolean;
+}
+
+/** Serializes Drive uploads so a manual save can't race the auto-save timer
+ * into creating two settings files on the first-ever save. */
+let uploadQueue: Promise<unknown> = Promise.resolve();
+
+function queueUpload<T>(task: () => Promise<T>): Promise<T> {
+  const result = uploadQueue.then(task, task);
+  uploadQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
+let lastUploadedPayload: string | null = null;
+let lastUploadedWebViewLink: string | undefined;
+
+export async function backupSettingsToDrive(
+  options: BackupOptions = {},
+): Promise<BackupResult> {
   try {
     const eventSoundsData = await loadEventSounds();
     const settings: Record<string, string> = {};
@@ -48,6 +72,15 @@ export async function backupSettingsToDrive(): Promise<BackupResult> {
       settings["mixchat_stream_notes"] = JSON.stringify(streamNotes);
     }
 
+    const payload = JSON.stringify(settings);
+    if (options.skipIfUnchanged && payload === lastUploadedPayload) {
+      return {
+        ok: true,
+        webViewLink: lastUploadedWebViewLink,
+        unchanged: true,
+      };
+    }
+
     const backup = {
       _version: 1,
       _app: "mixchat",
@@ -55,7 +88,11 @@ export async function backupSettingsToDrive(): Promise<BackupResult> {
       settings,
     };
 
-    const result = await saveSettingsToDrive(JSON.stringify(backup, null, 2));
+    const result = await queueUpload(() =>
+      saveSettingsToDrive(JSON.stringify(backup, null, 2)),
+    );
+    lastUploadedPayload = payload;
+    lastUploadedWebViewLink = result.webViewLink;
     return { ok: true, webViewLink: result.webViewLink };
   } catch (err) {
     return {

@@ -4,6 +4,7 @@ import EmbedConfigModal from "../../src/components/EmbedConfigModal";
 import MobileTouchHintModal from "../../src/components/chat/shared/MobileTouchHintModal";
 import { SettingsProvider } from "../../src/contexts/SettingsContext";
 import type { UseChatSettingsResult } from "../../src/hooks/app/useChatSettings";
+import { setAutoDriveBackupStatus } from "../../src/hooks/app/useAutoDriveBackup";
 
 vi.mock("../../src/lib/driveSync", () => ({
   backupSettingsToDrive: vi.fn(),
@@ -84,6 +85,8 @@ function makeSettings(): UseChatSettingsResult {
     setAutoFoldSidebar: noop,
     emoteAutocompleteMode: "default",
     setEmoteAutocompleteMode: noop,
+    autoBackupDrive: false,
+    setAutoBackupDrive: noop,
   };
 }
 
@@ -205,5 +208,99 @@ describe("EmbedConfigModal Layout tab: auto-fold sidebar", () => {
     );
     fireEvent.click(checkbox);
     expect(setAutoFoldSidebar).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("EmbedConfigModal Backup tab: Drive auto-save", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("enables the auto-save checkbox when Drive access is available", () => {
+    render(
+      <SettingsProvider value={makeSettings()}>
+        <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
+      </SettingsProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Auto-save to Drive every 5 minutes",
+      }),
+    ).toBeEnabled();
+  });
+
+  it("disables the auto-save checkbox without Drive access", () => {
+    renderModal();
+    fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Auto-save to Drive every 5 minutes",
+      }),
+    ).toBeDisabled();
+  });
+
+  it("calls setAutoBackupDrive when the checkbox is toggled", () => {
+    const setAutoBackupDrive = vi.fn();
+    const settings = makeSettings();
+    render(
+      <SettingsProvider value={{ ...settings, setAutoBackupDrive }}>
+        <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
+      </SettingsProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Auto-save to Drive every 5 minutes",
+      }),
+    );
+    expect(setAutoBackupDrive).toHaveBeenCalledWith(true);
+  });
+
+  it("shows an auto-save failure next to the checkbox", () => {
+    setAutoDriveBackupStatus({
+      state: "error",
+      message: "Quota exceeded",
+    });
+    const settings = { ...makeSettings(), autoBackupDrive: true };
+    try {
+      render(
+        <SettingsProvider value={settings}>
+          <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
+        </SettingsProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Backup & Restore" }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Auto-save failed: Quota exceeded",
+      );
+    } finally {
+      setAutoDriveBackupStatus({ state: "idle" });
+    }
+  });
+
+  it("shows the last auto-save time next to the checkbox", () => {
+    setAutoDriveBackupStatus({
+      state: "saved",
+      at: Date.now(),
+      unchanged: false,
+    });
+    const settings = { ...makeSettings(), autoBackupDrive: true };
+    try {
+      render(
+        <SettingsProvider value={settings}>
+          <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
+        </SettingsProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Backup & Restore" }),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Auto-saved to Drive at",
+      );
+    } finally {
+      setAutoDriveBackupStatus({ state: "idle" });
+    }
   });
 });

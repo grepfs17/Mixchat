@@ -11,6 +11,7 @@ import { useStreamMonitor } from "../hooks/app/useStreamMonitor";
 import { useAuthSessions } from "../hooks/app/useAuthSessions";
 import { useTwitchChannels } from "../hooks/app/useTwitchChannels";
 import { useChatSettings } from "../hooks/app/useChatSettings";
+import { useAutoDriveBackup } from "../hooks/app/useAutoDriveBackup";
 import { useYoutubeLink } from "../hooks/app/useYoutubeLink";
 import { useYoutubeStreams } from "../hooks/app/useYoutubeStreams";
 import { useEmbedState } from "../hooks/app/useEmbedState";
@@ -133,6 +134,11 @@ export default function AppContainer() {
   });
   const chatSettings = useChatSettings();
   const { showStreamEmbed, hideChatTimestamps, autoFoldSidebar } = chatSettings;
+  useAutoDriveBackup({
+    enabled: !IS_TWITCH_ONLY && chatSettings.autoBackupDrive,
+    hasYoutubeSession: !!sessions.youtube,
+    hasDriveScope: !!sessions.youtube?.hasDriveScope,
+  });
   const {
     linkedYoutubeUrl,
     linkedYoutubeChannelIds,
