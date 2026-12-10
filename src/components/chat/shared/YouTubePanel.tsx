@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import YouTubeChat from "./YouTubeChat";
 import DesktopYouTubeChat from "./DesktopYouTubeChat";
 import {
@@ -150,6 +150,326 @@ function ManualVideoForm({
   );
 }
 
+/** Stable subscribe for the client-only snapshot below. */
+const subscribeNoop = () => () => {};
+
+function PanelNotice({ notice }: { notice: string | null }) {
+  if (!notice) return null;
+  return (
+    <div
+      role="status"
+      style={{
+        padding: "4px 8px",
+        background: "#2a1f10",
+        color: "#fbbf24",
+        fontSize: "11px",
+        borderBottom: "1px solid #333",
+        flexShrink: 0,
+      }}
+    >
+      {notice}
+    </div>
+  );
+}
+
+function OfficialChatBar({
+  youtubeVideoId,
+  onTogglePicker,
+  onRemove,
+}: {
+  youtubeVideoId: string;
+  onTogglePicker: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="yt-panel-official-bar">
+      <span className="yt-panel-official-label">Official YouTube chat</span>
+      <button
+        type="button"
+        onClick={() => void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))}
+        className="yt-panel-toolbar-btn"
+      >
+        Open in browser
+      </button>
+      <button
+        type="button"
+        onClick={onTogglePicker}
+        className="yt-panel-toolbar-btn"
+      >
+        Change Video
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="yt-panel-toolbar-btn"
+        title="Hide YouTube chat"
+      >
+        Remove Chat
+      </button>
+    </div>
+  );
+}
+
+function ChatSurface({
+  useYoutubeEmbed,
+  isClient,
+  youtubeVideoId,
+  channel,
+  authUserId,
+  ytMessages,
+  ytOptimisticMessages,
+  fontSize,
+  chatFont,
+  splitChatEnabled,
+  showDeletedMessages,
+  onYtMessages,
+  onConnectionChange,
+  onUsernameClick,
+  renderThirdPartyEmotes,
+  markFirstMessages,
+  streamStartedAt,
+  onTogglePicker,
+  onRemove,
+}: {
+  useYoutubeEmbed: boolean;
+  isClient: boolean;
+  youtubeVideoId: string;
+  channel?: string;
+  authUserId?: string;
+  ytMessages: YTMessage[];
+  ytOptimisticMessages: YTMessage[];
+  fontSize: number;
+  chatFont: ChatFont;
+  splitChatEnabled: boolean;
+  showDeletedMessages: boolean;
+  onYtMessages: (msgs: YTMessage[]) => void;
+  onConnectionChange?: YouTubePanelProps["onConnectionChange"];
+  onUsernameClick: (
+    e: React.MouseEvent,
+    author: string,
+    avatar?: string,
+  ) => void;
+  renderThirdPartyEmotes?: boolean;
+  markFirstMessages: boolean;
+  streamStartedAt: Date | null;
+  onTogglePicker: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+      {useYoutubeEmbed ? (
+        isClient ? (
+          <iframe
+            src={`https://www.youtube.com/live_chat?v=${youtubeVideoId}&embed_domain=${window.location.hostname}&dark_theme=1`}
+            style={{ width: "100%", height: "100%", border: "none" }}
+            title="YouTube Live Chat"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="origin"
+          />
+        ) : (
+          <div style={{ flex: 1, background: "#0f0f0f" }} />
+        )
+      ) : (
+        <YouTubeChat
+          videoId={youtubeVideoId}
+          channel={channel}
+          authUserId={authUserId}
+          onMessages={onYtMessages}
+          optimisticMessages={ytOptimisticMessages}
+          fontSize={fontSize}
+          chatFont={chatFont}
+          splitChatEnabled={splitChatEnabled}
+          showDeletedMessages={showDeletedMessages}
+          onConnectionChange={onConnectionChange}
+          onUsernameClick={onUsernameClick}
+          renderThirdPartyEmotes={renderThirdPartyEmotes}
+          markFirstMessages={markFirstMessages}
+          streamStartedAt={streamStartedAt}
+        />
+      )}
+      <div
+        style={{
+          position: "absolute",
+          top: "4px",
+          right: "4px",
+          display: "flex",
+          gap: "4px",
+        }}
+      >
+        <button
+          type="button"
+          onClick={onTogglePicker}
+          style={{
+            background: "rgba(0,0,0,0.6)",
+            color: "#fff",
+            border: "none",
+            borderRadius: "0px",
+            padding: "2px 6px",
+            fontSize: "10px",
+            cursor: "pointer",
+          }}
+        >
+          Change Video
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          style={{
+            background: "rgba(0,0,0,0.6)",
+            color: "#fff",
+            border: "none",
+            borderRadius: "0px",
+            padding: "2px 6px",
+            fontSize: "10px",
+            cursor: "pointer",
+          }}
+          title="Hide YouTube chat"
+        >
+          Remove Chat
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Composer({
+  useYoutubeEmbed,
+  youtubeVideoId,
+  youtubeSession,
+  ytMessages,
+  onOptimisticMessage,
+  onOptimisticFailed,
+  onError,
+  showEmoteAutocomplete,
+  emoteAutocompleteMode,
+  inputRef,
+}: {
+  useYoutubeEmbed: boolean;
+  youtubeVideoId: string;
+  youtubeSession?: PlatformSession;
+  ytMessages: YTMessage[];
+  onOptimisticMessage: (id: string, text: string) => void;
+  onOptimisticFailed: (id: string) => void;
+  onError: (msg: string) => void;
+  showEmoteAutocomplete: boolean;
+  emoteAutocompleteMode?: EmoteAutocompleteMode;
+  inputRef: React.RefObject<YouTubeMessageInputHandle | null>;
+}) {
+  if (useYoutubeEmbed) return null;
+  if (youtubeSession) {
+    return (
+      <YouTubeMessageInput
+        ref={inputRef}
+        youtubeVideoId={youtubeVideoId}
+        chatMessages={ytMessages}
+        onOptimisticMessage={onOptimisticMessage}
+        onOptimisticFailed={onOptimisticFailed}
+        onError={onError}
+        showEmoteAutocomplete={showEmoteAutocomplete}
+        emoteAutocompleteMode={emoteAutocompleteMode}
+      />
+    );
+  }
+  return (
+    <div
+      style={{
+        padding: "8px 12px",
+        fontSize: "12px",
+        color: "#aaa",
+        textAlign: "center",
+        backgroundColor: "#0f0f0f",
+      }}
+    >
+      <button
+        type="button"
+        onClick={() =>
+          (
+            document.querySelector<HTMLElement>(
+              ".login-btn.youtube-btn",
+            ) as HTMLElement | null
+          )?.click()
+        }
+        style={{
+          color: "#ff6b6b",
+          background: "none",
+          border: "none",
+          padding: 0,
+          cursor: "pointer",
+          fontSize: "inherit",
+        }}
+      >
+        Login with YouTube
+      </button>{" "}
+      to send messages
+    </div>
+  );
+}
+
+function EmptyState({
+  ytLoading,
+  ytError,
+  linkedYoutubeUrl,
+  onSetManualVideoId,
+  onSetShowYoutubeSection,
+}: {
+  ytLoading: boolean;
+  ytError: string | null;
+  linkedYoutubeUrl: string;
+  onSetManualVideoId: (id: string) => void;
+  onSetShowYoutubeSection: (show: boolean) => void;
+}) {
+  return (
+    <div
+      style={{
+        flex: 1,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "#0f0f0f",
+        padding: "20px",
+        gap: "10px",
+      }}
+    >
+      {ytLoading ? (
+        <p style={{ color: "#aaa", fontSize: "13px", textAlign: "center" }}>
+          🔍 Looking for live stream on YouTube…
+        </p>
+      ) : (
+        <>
+          <p style={{ color: "#aaa", fontSize: "13px", textAlign: "center" }}>
+            YouTube linked: {linkedYoutubeUrl}
+            <br />
+            {ytError ? (
+              <span style={{ color: "#f87171" }}>
+                {ytError}. You can enter a video ID manually:
+              </span>
+            ) : (
+              <span>No live stream detected. Enter a video ID manually:</span>
+            )}
+          </p>
+          <ManualVideoForm onSubmit={onSetManualVideoId} />
+          <button
+            type="button"
+            onClick={() => onSetShowYoutubeSection(false)}
+            style={{
+              background: "#333",
+              color: "#fff",
+              border: "none",
+              borderRadius: "0px",
+              padding: "6px 12px",
+              cursor: "pointer",
+              fontSize: "13px",
+            }}
+          >
+            Remove
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function YouTubePanel({
   linkedYoutubeUrl,
   youtubeVideoId,
@@ -182,25 +502,36 @@ export default function YouTubePanel({
 }: YouTubePanelProps) {
   const messageInputRef = useRef<YouTubeMessageInputHandle>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Nothing that can navigate is rendered until after hydration. Rendering the
+  // The desktop shell swaps the iframe for its own chat window. Rendering the
   // iframe first lets YouTube open the embed URL in the system browser before
-  // the desktop shell branch takes over.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-  const desktopOfficial = mounted && useYoutubeEmbed && isTauriShell();
+  // that branch takes over. The client snapshot keeps the first render
+  // identical to the server output, so the iframe never mounts early.
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const desktopOfficial = isClient && useYoutubeEmbed && isTauriShell();
 
-  const handleUsernameClick = (
-    e: React.MouseEvent,
-    author: string,
-    avatar?: string,
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-    messageInputRef.current?.insertMention(author);
-    onUsernameClick?.(e, author, avatar);
-  };
+  const handleUsernameClick = useCallback(
+    (e: React.MouseEvent, author: string, avatar?: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      messageInputRef.current?.insertMention(author);
+      onUsernameClick?.(e, author, avatar);
+    },
+    [onUsernameClick],
+  );
+
+  const handleTogglePicker = useCallback(
+    () => setPickerOpen((open) => !open),
+    [],
+  );
+
+  const handleRemoveChat = useCallback(
+    () => onSetShowYoutubeSection(false),
+    [onSetShowYoutubeSection],
+  );
 
   return (
     <div
@@ -212,21 +543,7 @@ export default function YouTubePanel({
         ...style,
       }}
     >
-      {ytNotice ? (
-        <div
-          role="status"
-          style={{
-            padding: "4px 8px",
-            background: "#2a1f10",
-            color: "#fbbf24",
-            fontSize: "11px",
-            borderBottom: "1px solid #333",
-            flexShrink: 0,
-          }}
-        >
-          {ytNotice}
-        </div>
-      ) : null}
+      <PanelNotice notice={ytNotice} />
 
       {pickerOpen && youtubeVideoId ? (
         <ManualVideoForm
@@ -242,211 +559,57 @@ export default function YouTubePanel({
         <>
           {desktopOfficial ? (
             <>
-              <div className="yt-panel-official-bar">
-                <span className="yt-panel-official-label">
-                  Official YouTube chat
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))
-                  }
-                  className="yt-panel-toolbar-btn"
-                >
-                  Open in browser
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen((open) => !open)}
-                  className="yt-panel-toolbar-btn"
-                >
-                  Change Video
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSetShowYoutubeSection(false)}
-                  className="yt-panel-toolbar-btn"
-                  title="Hide YouTube chat"
-                >
-                  Remove Chat
-                </button>
-              </div>
+              <OfficialChatBar
+                youtubeVideoId={youtubeVideoId}
+                onTogglePicker={handleTogglePicker}
+                onRemove={handleRemoveChat}
+              />
               <DesktopYouTubeChat videoId={youtubeVideoId} />
             </>
           ) : (
-            <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-              {useYoutubeEmbed ? (
-                mounted ? (
-                  <iframe
-                    src={`https://www.youtube.com/live_chat?v=${youtubeVideoId}&embed_domain=${window.location.hostname}&dark_theme=1`}
-                    style={{ width: "100%", height: "100%", border: "none" }}
-                    title="YouTube Live Chat"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="origin"
-                  />
-                ) : (
-                  <div style={{ flex: 1, background: "#0f0f0f" }} />
-                )
-              ) : (
-                <YouTubeChat
-                  videoId={youtubeVideoId}
-                  channel={channel}
-                  authUserId={youtubeSession?.userId}
-                  onMessages={onYtMessages}
-                  optimisticMessages={ytOptimisticMessages}
-                  fontSize={fontSize}
-                  chatFont={chatFont}
-                  splitChatEnabled={splitChatEnabled}
-                  showDeletedMessages={showDeletedMessages}
-                  onConnectionChange={onConnectionChange}
-                  onUsernameClick={handleUsernameClick}
-                  renderThirdPartyEmotes={renderThirdPartyEmotes}
-                  markFirstMessages={markFirstMessages}
-                  streamStartedAt={streamStartedAt}
-                />
-              )}
-              <div
-                style={{
-                  position: "absolute",
-                  top: "4px",
-                  right: "4px",
-                  display: "flex",
-                  gap: "4px",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen((open) => !open)}
-                  style={{
-                    background: "rgba(0,0,0,0.6)",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "0px",
-                    padding: "2px 6px",
-                    fontSize: "10px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Change Video
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSetShowYoutubeSection(false)}
-                  style={{
-                    background: "rgba(0,0,0,0.6)",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "0px",
-                    padding: "2px 6px",
-                    fontSize: "10px",
-                    cursor: "pointer",
-                  }}
-                  title="Hide YouTube chat"
-                >
-                  Remove Chat
-                </button>
-              </div>
-            </div>
+            <ChatSurface
+              useYoutubeEmbed={useYoutubeEmbed}
+              isClient={isClient}
+              youtubeVideoId={youtubeVideoId}
+              channel={channel}
+              authUserId={youtubeSession?.userId}
+              ytMessages={ytMessages}
+              ytOptimisticMessages={ytOptimisticMessages}
+              fontSize={fontSize}
+              chatFont={chatFont}
+              splitChatEnabled={splitChatEnabled}
+              showDeletedMessages={showDeletedMessages}
+              onYtMessages={onYtMessages}
+              onConnectionChange={onConnectionChange}
+              onUsernameClick={handleUsernameClick}
+              renderThirdPartyEmotes={renderThirdPartyEmotes}
+              markFirstMessages={markFirstMessages}
+              streamStartedAt={streamStartedAt}
+              onTogglePicker={handleTogglePicker}
+              onRemove={handleRemoveChat}
+            />
           )}
-          {!useYoutubeEmbed &&
-            (youtubeSession ? (
-              <YouTubeMessageInput
-                ref={messageInputRef}
-                youtubeVideoId={youtubeVideoId}
-                chatMessages={ytMessages}
-                onOptimisticMessage={onOptimisticMessage}
-                onOptimisticFailed={onOptimisticFailed}
-                onError={onError}
-                showEmoteAutocomplete={showEmoteAutocomplete}
-                emoteAutocompleteMode={emoteAutocompleteMode}
-              />
-            ) : (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  fontSize: "12px",
-                  color: "#aaa",
-                  textAlign: "center",
-                  backgroundColor: "#0f0f0f",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    (
-                      document.querySelector<HTMLElement>(
-                        ".login-btn.youtube-btn",
-                      ) as HTMLElement | null
-                    )?.click()
-                  }
-                  style={{
-                    color: "#ff6b6b",
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    cursor: "pointer",
-                    fontSize: "inherit",
-                  }}
-                >
-                  Login with YouTube
-                </button>{" "}
-                to send messages
-              </div>
-            ))}
+          <Composer
+            useYoutubeEmbed={useYoutubeEmbed}
+            youtubeVideoId={youtubeVideoId}
+            youtubeSession={youtubeSession}
+            ytMessages={ytMessages}
+            onOptimisticMessage={onOptimisticMessage}
+            onOptimisticFailed={onOptimisticFailed}
+            onError={onError}
+            showEmoteAutocomplete={showEmoteAutocomplete}
+            emoteAutocompleteMode={emoteAutocompleteMode}
+            inputRef={messageInputRef}
+          />
         </>
       ) : (
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: "#0f0f0f",
-            padding: "20px",
-            gap: "10px",
-          }}
-        >
-          {ytLoading ? (
-            <p style={{ color: "#aaa", fontSize: "13px", textAlign: "center" }}>
-              🔍 Looking for live stream on YouTube…
-            </p>
-          ) : (
-            <>
-              <p
-                style={{ color: "#aaa", fontSize: "13px", textAlign: "center" }}
-              >
-                YouTube linked: {linkedYoutubeUrl}
-                <br />
-                {ytError ? (
-                  <span style={{ color: "#f87171" }}>
-                    {ytError}. You can enter a video ID manually:
-                  </span>
-                ) : (
-                  <span>
-                    No live stream detected. Enter a video ID manually:
-                  </span>
-                )}
-              </p>
-              <ManualVideoForm onSubmit={onSetManualVideoId} />
-              <button
-                type="button"
-                onClick={() => onSetShowYoutubeSection(false)}
-                style={{
-                  background: "#333",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "0px",
-                  padding: "6px 12px",
-                  cursor: "pointer",
-                  fontSize: "13px",
-                }}
-              >
-                Remove
-              </button>
-            </>
-          )}
-        </div>
+        <EmptyState
+          ytLoading={ytLoading}
+          ytError={ytError}
+          linkedYoutubeUrl={linkedYoutubeUrl}
+          onSetManualVideoId={onSetManualVideoId}
+          onSetShowYoutubeSection={onSetShowYoutubeSection}
+        />
       )}
     </div>
   );

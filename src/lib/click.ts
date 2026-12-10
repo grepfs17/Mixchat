@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 /**
  * Clicks that should trigger the element's default in-app action: a plain left
  * click with no modifier. Modified and middle clicks keep their fallback
@@ -19,4 +21,20 @@ export function isPlainLeftClick(event: PlainLeftClickLike): boolean {
     !event.shiftKey &&
     !event.altKey
   );
+}
+
+/**
+ * Anchor handler that upgrades a plain left click to an in-app action while
+ * keeping the element's real href for modified, middle, and context-menu
+ * clicks. Use it when the action is unconditional. A handler that decides per
+ * click (for example, only when navigation succeeds) should stay inline.
+ */
+export function inAppAnchorClick(
+  action: () => void,
+): (event: MouseEvent<HTMLAnchorElement>) => void {
+  return (event) => {
+    if (!isPlainLeftClick(event)) return;
+    event.preventDefault();
+    action();
+  };
 }

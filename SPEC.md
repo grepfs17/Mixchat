@@ -74,7 +74,7 @@ mixchat/
 │   │   ├── streamTools/     # Shared stream-tools state, relay types + client API
 │   │   ├── wheel/           # Wheel Spin (types, client API, canvas draw, IDB owner tokens)
 │   │   ├── settings/        # Settings types
-│   │   ├── click.ts         # Plain-left-click predicate shared by the notes link handlers
+│   │   ├── click.ts         # Plain-left-click predicate + in-app anchor click helper for notes links
 │   │   ├── openVodEvent.ts  # Cancelable "open this VOD in the viewer" request
 │   │   ├── chatLayout.ts    # Per-channel unified/split chat layout resolution
 │   │   ├── themes.ts        # Chat themes (CSS variable definitions)
