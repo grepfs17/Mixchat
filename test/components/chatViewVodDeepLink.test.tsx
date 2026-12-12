@@ -6,7 +6,16 @@ import type { MixchatVodDeepLink } from "../../src/lib/notes/types";
 import { dispatchOpenVodEvent } from "../../src/lib/openVodEvent";
 
 vi.mock("../../src/components/chat/ChatApp", () => ({
-  default: () => <div data-testid="chat-app" />,
+  default: (props: {
+    unifyChatEnabled?: boolean;
+    useYoutubeEmbed?: boolean;
+  }) => (
+    <div
+      data-testid="chat-app"
+      data-unify-chat={String(props.unifyChatEnabled)}
+      data-use-youtube-embed={String(props.useYoutubeEmbed)}
+    />
+  ),
 }));
 vi.mock("../../src/components/chat/shared/YoutubeStreamSelect", () => ({
   default: () => null,
@@ -97,11 +106,32 @@ function makeProps(overrides: Partial<ChatViewProps> = {}): ChatViewProps {
     onTwitchLogin: vi.fn(),
     onYoutubeLogin: vi.fn(),
     onChannelSelect: vi.fn(),
-    chatSettings: { unifyChatChannelOverrides: {} },
+    chatSettings: { chatLayoutChannelOverrides: {} },
     initialVod: null,
     ...overrides,
   } as ChatViewProps;
 }
+
+describe("ChatView per-channel layout", () => {
+  it("passes the resolved layout and official embed flags to ChatApp", () => {
+    render(
+      <ChatView
+        {...makeProps({
+          selectedTwitchChannelName: "foochannel",
+          chatSettings: {
+            chatLayoutChannelOverrides: { foochannel: "embed" },
+            unifyChatEnabled: true,
+            useYoutubeEmbed: false,
+          } as unknown as ChatViewProps["chatSettings"],
+        })}
+      />,
+    );
+
+    const chatApp = screen.getByTestId("chat-app");
+    expect(chatApp).toHaveAttribute("data-unify-chat", "false");
+    expect(chatApp).toHaveAttribute("data-use-youtube-embed", "true");
+  });
+});
 
 describe("ChatView deep-linked VOD", () => {
   it("applies the link once and never again after a remount", async () => {

@@ -2,7 +2,10 @@ import React from "react";
 import type { SettingsItemDef } from "./types";
 import type { EmoteAutocompleteMode } from "../../lib/types";
 import { EMOTE_AUTOCOMPLETE_OPTIONS } from "../../lib/types";
-import type { UnifyChatChannelOverrides } from "../../lib/chatLayout";
+import type {
+  ChatLayoutChannelOverride,
+  ChatLayoutChannelOverrides,
+} from "../../lib/chatLayout";
 
 /**
  * Minimal projection of a followed channel (structurally satisfied by the
@@ -16,10 +19,10 @@ export interface FollowingChannelOption {
 export interface ChatSettingsProps {
   unifyChatEnabled: boolean;
   onUnifyChatEnabledChange: (v: boolean) => void;
-  unifyChatChannelOverrides: UnifyChatChannelOverrides;
-  onUnifyChatChannelOverrideChange: (
+  chatLayoutChannelOverrides: ChatLayoutChannelOverrides;
+  onChatLayoutChannelOverrideChange: (
     channelName: string,
-    enabled: boolean | null,
+    layout: ChatLayoutChannelOverride | null,
   ) => void;
   useYoutubeEmbed: boolean;
   onUseYoutubeEmbedChange: (v: boolean) => void;
@@ -52,18 +55,20 @@ export interface ChatSettingsProps {
 function UnifyChatsSetting({
   unifyChatEnabled,
   onUnifyChatEnabledChange,
-  unifyChatChannelOverrides,
-  onUnifyChatChannelOverrideChange,
+  chatLayoutChannelOverrides,
+  onChatLayoutChannelOverrideChange,
+  useYoutubeEmbed,
   followingChannels,
 }: Pick<
   ChatSettingsProps,
   | "unifyChatEnabled"
   | "onUnifyChatEnabledChange"
-  | "unifyChatChannelOverrides"
-  | "onUnifyChatChannelOverrideChange"
+  | "chatLayoutChannelOverrides"
+  | "onChatLayoutChannelOverrideChange"
+  | "useYoutubeEmbed"
   | "followingChannels"
 >) {
-  const hasOverrides = Object.keys(unifyChatChannelOverrides).length > 0;
+  const hasOverrides = Object.keys(chatLayoutChannelOverrides).length > 0;
   return (
     <div className="embed-config-section">
       <label className="embed-config-checkbox-label">
@@ -82,24 +87,25 @@ function UnifyChatsSetting({
         <div className="embed-config-channel-picker">
           <p className="embed-config-description">
             Override the layout for individual channels. Channels left on
-            "Default" follow the setting above.
+            "Default" follow the settings above.
           </p>
           <FollowingChannelList
             followingChannels={followingChannels}
-            extraChannels={Object.keys(unifyChatChannelOverrides)}
+            extraChannels={Object.keys(chatLayoutChannelOverrides)}
             searchPlaceholder="Search by name or login..."
             searchLabel="Search followed channels for chat layout"
             listLabel="Per-channel chat layout overrides"
             emptyFollowingMessage="No followed channels found. Log in with Twitch to load your following list."
             renderRow={(name, label, staleRow) => (
-              <UnifyChatChannelRow
+              <ChatLayoutChannelRow
                 key={name}
                 name={name}
                 label={label}
                 stale={staleRow}
                 defaultEnabled={unifyChatEnabled}
-                override={unifyChatChannelOverrides[name.toLowerCase()]}
-                onChange={onUnifyChatChannelOverrideChange}
+                defaultUseYoutubeEmbed={useYoutubeEmbed}
+                override={chatLayoutChannelOverrides[name.toLowerCase()]}
+                onChange={onChatLayoutChannelOverrideChange}
               />
             )}
           />
@@ -109,11 +115,12 @@ function UnifyChatsSetting({
   );
 }
 
-function UnifyChatChannelRow({
+function ChatLayoutChannelRow({
   name,
   label,
   stale,
   defaultEnabled,
+  defaultUseYoutubeEmbed,
   override,
   onChange,
 }: {
@@ -121,10 +128,19 @@ function UnifyChatChannelRow({
   label: string;
   stale: boolean;
   defaultEnabled: boolean;
-  override: boolean | undefined;
-  onChange: (channelName: string, enabled: boolean | null) => void;
+  defaultUseYoutubeEmbed: boolean;
+  override: ChatLayoutChannelOverride | undefined;
+  onChange: (
+    channelName: string,
+    layout: ChatLayoutChannelOverride | null,
+  ) => void;
 }) {
-  const value = override === undefined ? "" : override ? "unified" : "split";
+  const value = override ?? "";
+  const defaultLabel = defaultEnabled
+    ? "Unified"
+    : defaultUseYoutubeEmbed
+      ? "Official embed"
+      : "Split";
   return (
     <div
       className={`embed-config-channel-option embed-config-channel-option--layout${stale ? " embed-config-channel-option--stale" : ""}`}
@@ -144,14 +160,16 @@ function UnifyChatChannelRow({
         value={value}
         onChange={(e) => {
           const next = e.target.value;
-          onChange(name, next === "" ? null : next === "unified");
+          onChange(
+            name,
+            next === "" ? null : (next as ChatLayoutChannelOverride),
+          );
         }}
       >
-        <option value="">
-          Default ({defaultEnabled ? "Unified" : "Split"})
-        </option>
+        <option value="">Default ({defaultLabel})</option>
         <option value="unified">Unified</option>
-        <option value="split">Split</option>
+        <option value="split">Split (custom YouTube chat)</option>
+        <option value="embed">Official YouTube embed</option>
       </select>
     </div>
   );
@@ -654,10 +672,11 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
         <UnifyChatsSetting
           unifyChatEnabled={props.unifyChatEnabled}
           onUnifyChatEnabledChange={props.onUnifyChatEnabledChange}
-          unifyChatChannelOverrides={props.unifyChatChannelOverrides}
-          onUnifyChatChannelOverrideChange={
-            props.onUnifyChatChannelOverrideChange
+          chatLayoutChannelOverrides={props.chatLayoutChannelOverrides}
+          onChatLayoutChannelOverrideChange={
+            props.onChatLayoutChannelOverrideChange
           }
+          useYoutubeEmbed={props.useYoutubeEmbed}
           followingChannels={props.followingChannels}
         />
       ),

@@ -31,8 +31,8 @@ function makeSettings(
     setShowStreamEmbed: noop,
     unifyChatEnabled: true,
     setUnifyChatEnabled: noop,
-    unifyChatChannelOverrides: {},
-    setUnifyChatChannelOverride: noop,
+    chatLayoutChannelOverrides: {},
+    setChatLayoutChannelOverride: noop,
     useYoutubeEmbed: false,
     setUseYoutubeEmbed: noop,
     fontSize: 14,
@@ -226,12 +226,24 @@ describe("Per-channel unify chat layout", () => {
     ).toBeInTheDocument();
   });
 
+  it("labels the default option with the global official embed mode", () => {
+    renderModal(
+      makeSettings({ unifyChatEnabled: false, useYoutubeEmbed: true }),
+      FOLLOWING,
+      "Unify chats",
+    );
+    const foo = screen.getByLabelText("Chat layout for FooChannel");
+    expect(
+      within(foo).getByRole("option", { name: "Default (Official embed)" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows a saved override and passes the chosen layout to the setter", () => {
-    const setUnifyChatChannelOverride = vi.fn();
+    const setChatLayoutChannelOverride = vi.fn();
     renderModal(
       makeSettings({
-        unifyChatChannelOverrides: { foochannel: false },
-        setUnifyChatChannelOverride,
+        chatLayoutChannelOverrides: { foochannel: "split" },
+        setChatLayoutChannelOverride,
       }),
       FOLLOWING,
       "Unify chats",
@@ -240,11 +252,20 @@ describe("Per-channel unify chat layout", () => {
     const foo = screen.getByLabelText("Chat layout for FooChannel");
     expect(foo).toHaveValue("split");
 
+    fireEvent.change(foo, { target: { value: "embed" } });
+    expect(setChatLayoutChannelOverride).toHaveBeenCalledWith(
+      "foochannel",
+      "embed",
+    );
+
     fireEvent.change(foo, { target: { value: "unified" } });
-    expect(setUnifyChatChannelOverride).toHaveBeenCalledWith("foochannel", true);
+    expect(setChatLayoutChannelOverride).toHaveBeenCalledWith(
+      "foochannel",
+      "unified",
+    );
 
     fireEvent.change(foo, { target: { value: "" } });
-    expect(setUnifyChatChannelOverride).toHaveBeenCalledWith(
+    expect(setChatLayoutChannelOverride).toHaveBeenCalledWith(
       "foochannel",
       null,
     );
@@ -272,7 +293,7 @@ describe("Per-channel unify chat layout", () => {
 
   it("keeps saved overrides for channels that are no longer followed", () => {
     renderModal(
-      makeSettings({ unifyChatChannelOverrides: { oldchannel: true } }),
+      makeSettings({ chatLayoutChannelOverrides: { oldchannel: "unified" } }),
       [],
       "Unify chats",
     );
@@ -284,7 +305,7 @@ describe("Per-channel unify chat layout", () => {
 
   it("searches saved overrides when the following list is empty", () => {
     renderModal(
-      makeSettings({ unifyChatChannelOverrides: { oldchannel: true } }),
+      makeSettings({ chatLayoutChannelOverrides: { oldchannel: "unified" } }),
       [],
       "Unify chats",
     );

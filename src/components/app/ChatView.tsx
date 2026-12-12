@@ -24,7 +24,7 @@ import type { UseChatSettingsResult } from "../../hooks/app/useChatSettings";
 import type { YoutubeStreamsState } from "../../hooks/app/useYoutubeStreams";
 import type { HlsQuality, PlayerType } from "../../hooks/app/useEmbedState";
 import type { VodChatPlayerLike } from "../../hooks/chat/useVodChat";
-import { resolveUnifyChatEnabled } from "../../lib/chatLayout";
+import { resolveChatLayout } from "../../lib/chatLayout";
 import type { MixchatVodDeepLink } from "../../lib/notes/types";
 import { listenToOpenVodEvents } from "../../lib/openVodEvent";
 
@@ -162,9 +162,9 @@ export default function ChatView({
   onInitialVodConsumed,
 }: ChatViewProps) {
   const {
-    unifyChatEnabled,
-    unifyChatChannelOverrides,
-    useYoutubeEmbed,
+    unifyChatEnabled: defaultUnifyChatEnabled,
+    chatLayoutChannelOverrides,
+    useYoutubeEmbed: defaultUseYoutubeEmbed,
     fontSize,
     chatFont,
     mentionSoundEnabled,
@@ -199,11 +199,14 @@ export default function ChatView({
     hideViewerCount,
   );
 
-  const unifyChatForChannel = resolveUnifyChatEnabled(
-    unifyChatEnabled,
-    unifyChatChannelOverrides,
+  const {
+    unifyChatEnabled: unifyChatForChannel,
+    useYoutubeEmbed: useYoutubeEmbedForChannel,
+  } = resolveChatLayout(
+    defaultUnifyChatEnabled,
+    defaultUseYoutubeEmbed,
+    chatLayoutChannelOverrides,
     selectedTwitchChannelName,
-    useYoutubeEmbed,
   );
 
   const [activeMediaState, setActiveMediaState] = useState<{
@@ -439,7 +442,7 @@ export default function ChatView({
           youtubeStreams={youtubeStreams}
           youtubeSession={youtubeSession}
           unifyChatEnabled={unifyChatForChannel}
-          useYoutubeEmbed={useYoutubeEmbed}
+          useYoutubeEmbed={useYoutubeEmbedForChannel}
           fontSize={fontSize}
           chatFont={chatFont}
           mentionSoundEnabled={mentionSoundEnabled}

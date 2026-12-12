@@ -9,8 +9,9 @@ import { loadEventSounds, saveEventSounds } from "../../lib/eventSoundStorage";
 import type { MentionSoundType } from "../chat/useTwitchChat";
 import type { ModModeTarget } from "../../contexts/ModerationContext";
 import {
-  normalizeUnifyChatChannelOverrides,
-  type UnifyChatChannelOverrides,
+  normalizeChatLayoutChannelOverrides,
+  type ChatLayoutChannelOverride,
+  type ChatLayoutChannelOverrides,
 } from "../../lib/chatLayout";
 
 function useLocalStorageState<T>(
@@ -84,10 +85,10 @@ export type UseChatSettingsResult = {
   setShowStreamEmbed: React.Dispatch<React.SetStateAction<boolean>>;
   unifyChatEnabled: boolean;
   setUnifyChatEnabled: (value: boolean) => void;
-  unifyChatChannelOverrides: UnifyChatChannelOverrides;
-  setUnifyChatChannelOverride: (
+  chatLayoutChannelOverrides: ChatLayoutChannelOverrides;
+  setChatLayoutChannelOverride: (
     channelName: string,
-    enabled: boolean | null,
+    layout: ChatLayoutChannelOverride | null,
   ) => void;
   useYoutubeEmbed: boolean;
   setUseYoutubeEmbed: (value: boolean) => void;
@@ -173,11 +174,11 @@ export function useChatSettings(): UseChatSettingsResult {
 
   const [unifyChatEnabled, setUnifyChatEnabledRaw] =
     useLocalStorageState<boolean>("mixchat_unify_chat", true);
-  const [unifyChatChannelOverrides, setUnifyChatChannelOverrides] =
-    useLocalStorageState<UnifyChatChannelOverrides>(
+  const [chatLayoutChannelOverrides, setChatLayoutChannelOverrides] =
+    useLocalStorageState<ChatLayoutChannelOverrides>(
       "mixchat_unify_chat_channels",
       {},
-      normalizeUnifyChatChannelOverrides,
+      normalizeChatLayoutChannelOverrides,
     );
   const [useYoutubeEmbed, setUseYoutubeEmbedRaw] =
     useLocalStorageState<boolean>("mixchat_use_youtube_embed", true);
@@ -193,22 +194,22 @@ export function useChatSettings(): UseChatSettingsResult {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-  const setUnifyChatChannelOverride = useCallback(
-    (channelName: string, enabled: boolean | null) => {
+  const setChatLayoutChannelOverride = useCallback(
+    (channelName: string, layout: ChatLayoutChannelOverride | null) => {
       const key = channelName.trim().toLowerCase();
       if (!key) return;
-      setUnifyChatChannelOverrides((prev) => {
-        if (enabled === null) {
+      setChatLayoutChannelOverrides((prev) => {
+        if (layout === null) {
           if (!(key in prev)) return prev;
           const next = { ...prev };
           delete next[key];
           return next;
         }
-        if (prev[key] === enabled) return prev;
-        return { ...prev, [key]: enabled };
+        if (prev[key] === layout) return prev;
+        return { ...prev, [key]: layout };
       });
     },
-    [setUnifyChatChannelOverrides],
+    [setChatLayoutChannelOverrides],
   );
 
   const [fontSize, setFontSize] = useLocalStorageState<number>(
@@ -401,8 +402,8 @@ export function useChatSettings(): UseChatSettingsResult {
     setShowStreamEmbed,
     unifyChatEnabled,
     setUnifyChatEnabled,
-    unifyChatChannelOverrides,
-    setUnifyChatChannelOverride,
+    chatLayoutChannelOverrides,
+    setChatLayoutChannelOverride,
     useYoutubeEmbed,
     setUseYoutubeEmbed,
     fontSize,
@@ -471,8 +472,8 @@ export function useChatSettings(): UseChatSettingsResult {
       setShowStreamEmbed,
       unifyChatEnabled,
       setUnifyChatEnabled,
-      unifyChatChannelOverrides,
-      setUnifyChatChannelOverride,
+      chatLayoutChannelOverrides,
+      setChatLayoutChannelOverride,
       useYoutubeEmbed,
       setUseYoutubeEmbed,
       fontSize,
