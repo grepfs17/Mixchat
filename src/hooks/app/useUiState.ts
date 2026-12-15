@@ -20,15 +20,23 @@ export function useUiState(): UseUiStateResult {
   const [showWatchlistManager, setShowWatchlistManager] = useState(false);
   const [showYoutubeLinker, setShowYoutubeLinker] = useState(false);
 
-  // Initialise and re-evaluate on resize. We only ever force the sidebar
-  // open on wide screens. On narrow screens the user is left in whatever
-  // state they chose (so the mobile hamburger button keeps working and the
-  // virtual-keyboard resize doesn't slam the sidebar shut).
+  // Initialise and only force the sidebar open when the viewport crosses from
+  // narrow to wide. Minimizing reports a zero width and restoring returns to
+  // the same width, so only reacting to that crossing keeps a collapsed
+  // sidebar collapsed across minimize/restore. On narrow screens the user is
+  // left in whatever state they chose (so the mobile hamburger button keeps
+  // working and the virtual-keyboard resize doesn't slam the sidebar shut).
   useEffect(() => {
-    setLeftColumnVisible(window.innerWidth >= WIDE_SCREEN_MIN_WIDTH);
+    let lastWidth = window.innerWidth;
+    setLeftColumnVisible(lastWidth >= WIDE_SCREEN_MIN_WIDTH);
 
     const handleResize = () => {
-      if (window.innerWidth >= WIDE_SCREEN_MIN_WIDTH) {
+      const width = window.innerWidth;
+      if (width === 0) return;
+      const wasWide = lastWidth >= WIDE_SCREEN_MIN_WIDTH;
+      const isWide = width >= WIDE_SCREEN_MIN_WIDTH;
+      lastWidth = width;
+      if (isWide && !wasWide) {
         setLeftColumnVisible(true);
       }
     };
