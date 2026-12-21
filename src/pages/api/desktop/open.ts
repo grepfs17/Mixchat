@@ -22,7 +22,7 @@ function json(body: unknown, status = 200): Response {
 export const POST: APIRoute = async ({ request }) => {
   // The Tauri shell can also run against the web dev server, where it still
   // needs the system browser for Google sign-in and external links. That mode
-  // is opt-in so a normal `pnpm dev` does not expose this route.
+  // is opt-in so a normal `bun run dev` does not expose this route.
   if (!IS_DESKTOP && !IS_DESKTOP_DEV) {
     return json({ error: "Not found" }, 404);
   }

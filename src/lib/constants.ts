@@ -16,7 +16,7 @@ export const IS_DESKTOP = import.meta.env.PUBLIC_APP_PLATFORM === "desktop";
 /**
  * Development-only desktop routes. The Tauri shell can run against the web dev
  * server, but those routes (`/api/desktop/open` and the Google handoff) must
- * not be live in every `pnpm dev` session. Set `MIXCHAT_DESKTOP_DEV=1` in the
+ * not be live in every `bun run dev` session. Set `MIXCHAT_DESKTOP_DEV=1` in the
  * Mixchat dev server only when the shell is using it.
  */
 export const IS_DESKTOP_DEV =

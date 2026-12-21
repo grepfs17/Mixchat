@@ -16,10 +16,10 @@
 - Add comments only when necessary. Keep them concise and easy to read, and explain non-obvious intent instead of restating the code.
 
 ## Comand execution
-- Use always pnpm, avoid npm commands. In case of using npx use pnpx or pnpm dlx instead.
+- Use always bun, avoid npm commands. In case of using npx use bunx or bun x instead.
 - Prefer running code, tests, linters, and type checks over guessing.
 - Read complete errors, logs, and stack traces before fixing them.
-- Execute pnpx react-doctor@latest at the end to assure the code is healthy and there is no regressions.
+- Execute bunx react-doctor@latest at the end to assure the code is healthy and there is no regressions.
 - Update SPEC.md if some file was added or removed, if the file structure or tech specs have changed or a dependency was added or removed.
 
 
@@ -50,10 +50,10 @@
 
 | Command | Purpose |
 |---------|---------|
-| `pnpm dev` | Start dev server (localhost:3000) |
-| `pnpm build` | Production build (Astro SSR) |
-| `pnpm preview` | Preview production build |
-| `pnpm test` | Run Vitest test suite |
-| `pnpm type-check` | Run TypeScript type checker (`tsc --noEmit`) |
-| `pnpm astro` | Astro CLI |
-| `pnpm doctor` | Run react-doctor for code quality |
+| `bun run dev` | Start dev server (localhost:3000) |
+| `bun run build` | Production build (Astro SSR) |
+| `bun run preview` | Preview production build |
+| `bun run test` | Run Vitest test suite |
+| `bun run type-check` | Run TypeScript type checker (`tsc --noEmit`) |
+| `bun run astro` | Astro CLI |
+| `bun run doctor` | Run react-doctor for code quality |

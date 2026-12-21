@@ -1,6 +1,6 @@
 {
   "name": "mixchat",
-  "version": "1.0.6",
+  "version": "1.1.0",
   "license": "AGPL-3.0",
   "description": "Advanced Twitch and YouTube chat client with support for 7TV, BTTV, and FFZ emotes without browser extensions.",
   "type": "module",
@@ -11,7 +11,17 @@
     "preview": "astro preview",
     "astro": "astro",
     "type-check": "tsc --noEmit",
-    "doctor": "pnpx react-doctor@latest --no-lint"
+    "doctor": "bunx react-doctor@latest --no-lint"
+  },
+  "trustedDependencies": [
+    "@parcel/watcher",
+    "esbuild",
+    "sharp"
+  ],
+  "overrides": {
+    "esbuild": "0.25.0",
+    "sharp": "0.35.5",
+    "source-map-js": "1.2.2"
   },
   "dependencies": {
     "@twurple/auth": "^8.2.0",

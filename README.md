@@ -23,12 +23,12 @@ Advanced Twitch and YouTube chat client with support for 7TV, BTTV, and FFZ emot
 ### Prerequisites
 
 - Node.js (LTS version)
-- pnpm (Recommended package manager)
+- bun (Recommended package manager)
 
 ### Installation
 
 ```bash
-pnpm install
+bun install
 ```
 
 ### Environment Configuration
@@ -41,7 +41,7 @@ pnpm install
 Start the development server:
 
 ```bash
-pnpm dev
+bun run dev
 ```
 
 The application will be accessible at `http://localhost:3000`.
@@ -51,7 +51,7 @@ The application will be accessible at `http://localhost:3000`.
 Create an optimized build:
 
 ```bash
-pnpm build
+bun run build
 ```
 
 The production server uses the Astro Node adapter.

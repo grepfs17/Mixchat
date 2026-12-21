@@ -25,7 +25,7 @@ function json(body: unknown, status = 200): Response {
  * /api/auth/google/desktop/poll with the handoff id.
  */
 export const POST: APIRoute = async ({ request }) => {
-  // `pnpm dev` runs the web build, but the Tauri shell still signs in through
+  // `bun run dev` runs the web build, but the Tauri shell still signs in through
   // the system-browser handoff. The dev server enables it only when
   // MIXCHAT_DESKTOP_DEV=1.
   if (!IS_DESKTOP && !IS_DESKTOP_DEV) {

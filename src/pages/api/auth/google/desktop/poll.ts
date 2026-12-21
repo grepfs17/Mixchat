@@ -22,7 +22,7 @@ function json(body: unknown, status = 200): Response {
  * returns the session. The handoff is single use.
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
-  // `pnpm dev` runs the web build, but the Tauri shell still signs in through
+  // `bun run dev` runs the web build, but the Tauri shell still signs in through
   // the system-browser handoff. The dev server enables it only when
   // MIXCHAT_DESKTOP_DEV=1.
   if (!IS_DESKTOP && !IS_DESKTOP_DEV) {

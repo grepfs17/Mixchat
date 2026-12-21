@@ -6,7 +6,7 @@
 | UI Library | React 19.x + React DOM |
 | Language | TypeScript (7.x) with strict mode |
 | Bundler | Vite 7.x (via Astro) |
-| Package Mgr | pnpm (workspace monorepo-ready) |
+| Package Mgr | Bun |
 | Testing | Vitest 4.x + jsdom + Testing Library |
 | CSS | Plain CSS files with CSS custom properties (themes) |
 | Icons | react-icons (FA icons) |
@@ -305,7 +305,7 @@ mixchat/
 - **Framework**: Vitest with jsdom environment.
 - **Setup**: `test/setup.ts` (global mocks for dialogs, crypto, etc.).
 - **Pattern**: Tests mirror the source tree under `test/`.
-- **Commands**: `pnpm test`, `pnpm type-check`.
+- **Commands**: `bun run test`, `bun run type-check`.
 
 ### Storage
 - **localStorage keys** are versioned: `mixchat_{key}:v{number}`
@@ -325,7 +325,7 @@ mixchat/
 - `src/lib/constants.ts` exposes `IS_DESKTOP` (from `PUBLIC_APP_PLATFORM`) and the shared `TWITCH_SCOPES`.
 - Twitch uses the OAuth **Device Code Grant** via `/api/auth/twitch/device/start` (returns the user code) and `/api/auth/twitch/device/poll` (sets the auth cookies on approval). A Public Twitch app is used, so no client secret. UI: `src/components/TwitchDeviceLoginModal.tsx`.
 - Google/YouTube uses **PKCE** with a Google "Desktop app" OAuth client. The desktop build has two delivery modes:
-  - **Tauri (`?mixchat-shell=tauri` or `window.__MIXCHAT_SHELL__ === "tauri"`)**: `POST /api/auth/google/desktop/start` creates a pending handoff (`src/server/googleHandoff.ts`) and returns the Google URL. The app opens it with `POST /api/desktop/open`, which spawns the system browser from the local server. The callback recognizes the handoff state, exchanges the code with the stored PKCE verifier, and stores the result in the handoff. The app polls `POST /api/auth/google/desktop/poll`, which sets the httpOnly auth cookies in the app's own cookie jar and returns the session. This avoids the embedded-webview block, the missing `window.opener`, and the page reload caused by navigating the WebView2 window. When `pnpm dev` runs the web bundle against the Tauri shell, these routes and `/api/desktop/open` are enabled only if the dev server is started with `MIXCHAT_DESKTOP_DEV=1`. A normal dev server returns 404. Twitch remains on the web flow in that mode. The legacy Google popup path is disabled in desktop builds so a baked client ID is never paired with a runtime client secret.
+  - **Tauri (`?mixchat-shell=tauri` or `window.__MIXCHAT_SHELL__ === "tauri"`)**: `POST /api/auth/google/desktop/start` creates a pending handoff (`src/server/googleHandoff.ts`) and returns the Google URL. The app opens it with `POST /api/desktop/open`, which spawns the system browser from the local server. The callback recognizes the handoff state, exchanges the code with the stored PKCE verifier, and stores the result in the handoff. The app polls `POST /api/auth/google/desktop/poll`, which sets the httpOnly auth cookies in the app's own cookie jar and returns the session. This avoids the embedded-webview block, the missing `window.opener`, and the page reload caused by navigating the WebView2 window. When `bun run dev` runs the web bundle against the Tauri shell, these routes and `/api/desktop/open` are enabled only if the dev server is started with `MIXCHAT_DESKTOP_DEV=1`. A normal dev server returns 404. Twitch remains on the web flow in that mode. The legacy Google popup path is disabled in desktop builds so a baked client ID is never paired with a runtime client secret.
   - **Legacy popup**: `/api/auth/google/pkce` issues the challenge and stores the verifier cookie, and the popup callback posts the session through `window.opener`.
 - Handoff records live for 10 minutes, are capped at 20, and are single use. Drive-only grants use the same flow with `flow: "drive"`.
 - `astro.config.mjs` sets `ssr.noExternal: true` and keeps `jsdom` external in desktop builds. `jsdom` reads a stylesheet relative to `__dirname`, which breaks when bundled into ESM, so the Tauri prepare step installs only `jsdom` next to the server bundle. Everything else is bundled and needs no `node_modules`.
