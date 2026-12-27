@@ -16,7 +16,10 @@ import {
   unpinTwitchMessage,
   getPinnedTwitchMessageId,
 } from "../../../lib/twitch";
-import { hasModeratorBadge } from "../../../lib/twitchChatMessages";
+import {
+  hasLeadModeratorBadge,
+  hasModeratorBadge,
+} from "../../../lib/twitchChatMessages";
 import type {
   TwitchMessage,
   PlatformSession,
@@ -47,6 +50,7 @@ export interface UseModerationOptions {
 
 export interface UseModerationReturn {
   isModerator: boolean;
+  isLeadModerator: boolean;
   modModeActive: boolean;
   setIsModerator: (v: boolean) => void;
   handleDelete: (messageId: string) => Promise<void>;
@@ -278,11 +282,13 @@ export function useModeration({
   setIsRaidInitiator,
 }: UseModerationOptions): UseModerationReturn {
   const [isModerator, setIsModerator] = useState(false);
+  const [isLeadModerator, setIsLeadModerator] = useState(false);
 
   // Moderator status is channel-scoped. Clear the previous channel's result
   // before the name/API/badge checks run again for the new channel.
   useEffect(() => {
     setIsModerator(false);
+    setIsLeadModerator(false);
   }, [twitchSession?.userId, selectedTwitchChannel, selectedTwitchChannelName]);
 
   const modModeActive =
@@ -350,6 +356,7 @@ export function useModeration({
       const isOwner = isOwnerByName || isOwnerById;
       const isMod =
         hasModeratorBadge(badges) || Boolean(badges && badges["broadcaster"]);
+      setIsLeadModerator(hasLeadModeratorBadge(badges));
       setIsModerator(isMod || isOwner);
     },
     [
@@ -675,6 +682,7 @@ export function useModeration({
 
   return {
     isModerator,
+    isLeadModerator,
     modModeActive,
     setIsModerator,
     handleDelete,

@@ -165,7 +165,9 @@ function buildTwitchModerationItems(
       chatMsg &&
       !chatMsg.badges?.["broadcaster"] &&
       !chatMsg.isCurrentUser &&
-      (moderation.isBroadcaster || !hasModeratorBadge(chatMsg.badges)),
+      (moderation.isBroadcaster ||
+        moderation.isLeadModerator ||
+        !hasModeratorBadge(chatMsg.badges)),
   );
   const inlineActionsVisible =
     canModerate && (isMobile || !compactActions || keepModActionsVisible);

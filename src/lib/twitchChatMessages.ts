@@ -6,10 +6,16 @@ import { getCachedAvatar } from "./twitchChatCache";
  * Twitch gives Lead Moderators a `lead_moderator` badge by default, which
  * replaces the regular `moderator` badge in IRC and EventSub.
  */
+export function hasLeadModeratorBadge(
+  badges?: Record<string, unknown>,
+): boolean {
+  return Boolean(badges?.["lead_moderator"]);
+}
+
 export function hasModeratorBadge(
   badges?: Record<string, unknown>,
 ): boolean {
-  return Boolean(badges?.["moderator"] || badges?.["lead_moderator"]);
+  return Boolean(badges?.["moderator"]) || hasLeadModeratorBadge(badges);
 }
 
 export function extractBadges(userInfo: { badges: Map<string, string> }): {

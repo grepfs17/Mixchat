@@ -440,6 +440,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     ytOptimisticMessages,
     youtubeVideoId,
     isModerator,
+    isLeadModerator,
     modModeActive,
     isYouTubeModerator,
     youtubeModModeActive,
@@ -775,6 +776,7 @@ export default function ChatApp(props: ChatAppStateProps) {
   const moderationValue = useMemo(
     () => ({
       isModerator: isModerator && !isVodPlayback,
+      isLeadModerator: isLeadModerator && !isVodPlayback,
       isBroadcaster: isOnOwnChannel && !isVodPlayback,
       modModeActive: modModeActive && !isVodPlayback,
       compactActions,
@@ -799,6 +801,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     }),
     [
       isModerator,
+      isLeadModerator,
       isVodPlayback,
       isOnOwnChannel,
       modModeActive,

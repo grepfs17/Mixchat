@@ -107,7 +107,7 @@ function computeIdentity(
   previousMsg: TwitchMessage | null,
   currentUserDisplayName: string | undefined,
   firstMessageMark: boolean,
-  isBroadcasterViewer: boolean,
+  canModerateModerators: boolean,
 ): {
   isFirstLive: boolean;
   messageClasses: string;
@@ -131,7 +131,7 @@ function computeIdentity(
   const isUnmoderatable = Boolean(
     msg.isCurrentUser ||
       isBroadcaster ||
-      (isModeratorMsg && !isBroadcasterViewer),
+      (isModeratorMsg && !canModerateModerators),
   );
   return { isFirstLive, messageClasses, isUnmoderatable };
 }
@@ -550,6 +550,7 @@ function TwitchMessageContentBase({
 }: TwitchMessageContentProps) {
   const {
     isModerator,
+    isLeadModerator,
     isBroadcaster,
     modModeActive,
     compactActions,
@@ -570,7 +571,7 @@ function TwitchMessageContentBase({
     previousMsg,
     currentUserDisplayName,
     firstMessageMark,
-    Boolean(isBroadcaster),
+    Boolean(isBroadcaster || isLeadModerator),
   );
   const eventStyle = computeEventStyle(msg, showFirstMessage);
 

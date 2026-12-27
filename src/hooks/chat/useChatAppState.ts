@@ -264,6 +264,7 @@ export function useChatAppState({
 
   const {
     isModerator,
+    isLeadModerator,
     modModeActive,
     handleDelete,
     handleBan,
@@ -821,6 +822,7 @@ export function useChatAppState({
     ytChannelId,
     badgesReady,
     isModerator,
+    isLeadModerator,
     subscriptionStatuses,
     redemptionPubSubStatus,
     modModeActive,

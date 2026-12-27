@@ -186,6 +186,7 @@ describe("useModeration - own badge moderation status", () => {
     });
 
     expect(result.current.isModerator).toBe(true);
+    expect(result.current.isLeadModerator).toBe(true);
   });
 
   it("keeps moderator status when the own badge is moderator", () => {
@@ -204,5 +205,6 @@ describe("useModeration - own badge moderation status", () => {
     });
 
     expect(result.current.isModerator).toBe(true);
+    expect(result.current.isLeadModerator).toBe(false);
   });
 });

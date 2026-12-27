@@ -406,6 +406,56 @@ describe("Moderator Mode", () => {
       expect(screen.getByTitle("Warn user")).toBeInTheDocument();
     });
 
+    it("shows mod actions for moderator messages when the viewer is a lead moderator", () => {
+      render(
+        withModeration(
+          <ChatDisplay
+            messages={[moderatorMessage]}
+            isLoading={false}
+            selectedPlatforms={["twitch"]}
+          />,
+          {
+            isModerator: true,
+            isLeadModerator: true,
+            modModeActive: true,
+            onDeleteMessage: vi.fn(),
+            onTimeoutUser: vi.fn(),
+            onBanUser: vi.fn(),
+            onWarnUser: vi.fn(),
+          },
+        ),
+      );
+      expect(screen.getByTitle("Delete message")).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
+      expect(screen.getByTitle("Ban user")).toBeInTheDocument();
+      expect(screen.getByTitle("Warn user")).toBeInTheDocument();
+    });
+
+    it("allows a lead moderator to moderate another lead moderator's message", () => {
+      render(
+        withModeration(
+          <ChatDisplay
+            messages={[leadModeratorMessage]}
+            isLoading={false}
+            selectedPlatforms={["twitch"]}
+          />,
+          {
+            isModerator: true,
+            isLeadModerator: true,
+            modModeActive: true,
+            onDeleteMessage: vi.fn(),
+            onTimeoutUser: vi.fn(),
+            onBanUser: vi.fn(),
+            onWarnUser: vi.fn(),
+          },
+        ),
+      );
+      expect(screen.getByTitle("Delete message")).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
+      expect(screen.getByTitle("Ban user")).toBeInTheDocument();
+      expect(screen.getByTitle("Warn user")).toBeInTheDocument();
+    });
+
     it("shows delete but not timeout/ban/warn for current user messages", () => {
       render(
         withModeration(
@@ -666,6 +716,38 @@ describe("Moderator Mode", () => {
           {
             isModerator: true,
             isBroadcaster: true,
+            modModeActive: true,
+            compactActions: true,
+            keepModActionsVisible: false,
+            onDeleteMessage: vi.fn(),
+            onTimeoutUser: vi.fn(),
+            onBanUser: vi.fn(),
+            onWarnUser: vi.fn(),
+          },
+        ),
+      );
+
+      const messageEl = container.querySelector('[data-message-id="msg-mod"]');
+      expect(messageEl).toBeTruthy();
+      fireEvent.contextMenu(messageEl!);
+
+      expect(screen.getByText("Delete")).toBeInTheDocument();
+      expect(screen.getByText("Timeout...")).toBeInTheDocument();
+      expect(screen.getByText("Ban")).toBeInTheDocument();
+      expect(screen.getByText("Warn")).toBeInTheDocument();
+    });
+
+    it("shows mod actions in context menu for moderator messages when the viewer is a lead moderator", () => {
+      const { container } = render(
+        withModeration(
+          <ChatDisplay
+            messages={[moderatorMessage]}
+            isLoading={false}
+            selectedPlatforms={["twitch"]}
+          />,
+          {
+            isModerator: true,
+            isLeadModerator: true,
             modModeActive: true,
             compactActions: true,
             keepModActionsVisible: false,

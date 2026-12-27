@@ -4,6 +4,8 @@ export type ModModeTarget = "off" | "twitch" | "youtube" | "both";
 
 export interface ModerationContextValue {
   isModerator: boolean;
+  /** True when the viewer has the Twitch Lead Moderator badge. */
+  isLeadModerator?: boolean;
   /** True when the signed-in viewer owns the selected Twitch channel. */
   isBroadcaster?: boolean;
   modModeActive: boolean;
@@ -38,6 +40,7 @@ export interface ModerationContextValue {
 
 export const ModerationContext = createContext<ModerationContextValue>({
   isModerator: false,
+  isLeadModerator: false,
   isBroadcaster: false,
   modModeActive: false,
   compactActions: false,
