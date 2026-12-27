@@ -1,6 +1,7 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useChatAppState } from "../../src/hooks/chat/useChatAppState";
+import { useModeration } from "../../src/hooks/chat/chatAppStateHelpers/useModeration";
 import type { PlatformSession } from "../../src/lib/types";
 
 vi.mock("../../src/hooks/chat/useTwitchChat", () => ({
@@ -152,5 +153,56 @@ describe("useChatAppState - auto moderator mode", () => {
     await waitFor(() => {
       expect(result.current.modModeActive).toBe(false);
     });
+  });
+});
+
+describe("useModeration - own badge moderation status", () => {
+  function moderationOptions() {
+    return {
+      twitchSession: createTwitchSession(),
+      selectedTwitchChannel: "broadcaster-123",
+      selectedTwitchChannelName: "somechannel",
+      setMessages: vi.fn(),
+      setNotification: vi.fn(),
+      notificationIdRef: { current: 0 },
+      setPendingRaid: vi.fn(),
+      setIsRaidInitiator: vi.fn(),
+    };
+  }
+
+  it("keeps moderator status when the own badge is lead_moderator", () => {
+    const { result } = renderHook(() => useModeration(moderationOptions()));
+
+    act(() => {
+      result.current.handleOwnBadgesLoaded(
+        { lead_moderator: "https://example.com/lead.png" },
+        {
+          lead_moderator: {
+            url: "https://example.com/lead.png",
+            title: "Lead Moderator",
+          },
+        },
+      );
+    });
+
+    expect(result.current.isModerator).toBe(true);
+  });
+
+  it("keeps moderator status when the own badge is moderator", () => {
+    const { result } = renderHook(() => useModeration(moderationOptions()));
+
+    act(() => {
+      result.current.handleOwnBadgesLoaded(
+        { moderator: "https://example.com/mod.png" },
+        {
+          moderator: {
+            url: "https://example.com/mod.png",
+            title: "Moderator",
+          },
+        },
+      );
+    });
+
+    expect(result.current.isModerator).toBe(true);
   });
 });

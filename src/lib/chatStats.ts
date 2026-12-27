@@ -1,4 +1,5 @@
 import type { Platform, TwitchMessage } from "./types";
+import { hasModeratorBadge } from "./twitchChatMessages";
 
 export const CHAT_STATS_MAX_RESULTS = 50;
 
@@ -179,7 +180,10 @@ export function accumulateChatStats(
       }
       record.count++;
       record.timestamps.push(timestamp);
-      if (msg.badges?.["moderator"] || msg.badgeDetails?.["moderator"]) {
+      if (
+        hasModeratorBadge(msg.badges) ||
+        hasModeratorBadge(msg.badgeDetails)
+      ) {
         record.isMod = true;
       }
     }

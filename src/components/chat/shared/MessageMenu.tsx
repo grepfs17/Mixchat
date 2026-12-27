@@ -6,6 +6,7 @@ import {
   type ModerationContextValue,
 } from "../../../contexts/ModerationContext";
 import { isMobileDevice } from "../../../lib/device";
+import { hasModeratorBadge } from "../../../lib/twitchChatMessages";
 import { ContextMenuShell } from "./ContextMenuShell";
 
 interface MessageMenuProps {
@@ -164,7 +165,7 @@ function buildTwitchModerationItems(
       chatMsg &&
       !chatMsg.badges?.["broadcaster"] &&
       !chatMsg.isCurrentUser &&
-      (moderation.isBroadcaster || !chatMsg.badges?.["moderator"]),
+      (moderation.isBroadcaster || !hasModeratorBadge(chatMsg.badges)),
   );
   const inlineActionsVisible =
     canModerate && (isMobile || !compactActions || keepModActionsVisible);

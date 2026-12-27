@@ -11,6 +11,7 @@ import TwitchLinkPreview from "../TwitchLinkPreview";
 import { rebaseEmotesForSegment, splitByTwitchLinks } from "../../../lib/twitchLink";
 import { splitMessageByGifs, type TwitchGif } from "../../../lib/twitchGifs";
 import { stripReplyMention } from "../../../lib/twitchReply";
+import { hasModeratorBadge } from "../../../lib/twitchChatMessages";
 import { MessageModActions } from "./MessageModActions";
 import TwitchEventIcon, { EVENT_CONFIG } from "../../TwitchEventIcon";
 import type { TwitchMessage } from "../../../lib/types";
@@ -126,7 +127,7 @@ function computeIdentity(
     firstMessageMark,
   );
   const isBroadcaster = Boolean(msg.badges && msg.badges["broadcaster"]);
-  const isModeratorMsg = Boolean(msg.badges && msg.badges["moderator"]);
+  const isModeratorMsg = hasModeratorBadge(msg.badges);
   const isUnmoderatable = Boolean(
     msg.isCurrentUser ||
       isBroadcaster ||

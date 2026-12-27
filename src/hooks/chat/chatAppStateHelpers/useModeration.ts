@@ -16,6 +16,7 @@ import {
   unpinTwitchMessage,
   getPinnedTwitchMessageId,
 } from "../../../lib/twitch";
+import { hasModeratorBadge } from "../../../lib/twitchChatMessages";
 import type {
   TwitchMessage,
   PlatformSession,
@@ -347,9 +348,8 @@ export function useModeration({
           ? twitchSession.userId === selectedTwitchChannel
           : false;
       const isOwner = isOwnerByName || isOwnerById;
-      const isMod = Boolean(
-        badges && (badges["moderator"] || badges["broadcaster"]),
-      );
+      const isMod =
+        hasModeratorBadge(badges) || Boolean(badges && badges["broadcaster"]);
       setIsModerator(isMod || isOwner);
     },
     [

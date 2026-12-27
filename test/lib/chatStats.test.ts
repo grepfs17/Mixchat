@@ -120,6 +120,18 @@ describe("chatStats", () => {
     expect(result.mods[0].count).toBe(2);
   });
 
+  it("counts lead moderators with the lead_moderator badge", () => {
+    const store = createChatStatsStore();
+    accumulateChatStats(store, [
+      msg("LeadMod", "focus", { badges: { lead_moderator: "1" } }),
+      msg("LeadMod", "stay on topic", { badges: { lead_moderator: "1" } }),
+    ]);
+
+    const result = buildChatStats(store);
+    expect(result.mods.map((m) => m.author)).toEqual(["LeadMod"]);
+    expect(result.mods[0].count).toBe(2);
+  });
+
   it("does not double-count chatters across overlapping windows", () => {
     const store = createChatStatsStore();
     const a = msg("Alice", "hi");

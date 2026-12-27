@@ -99,6 +99,13 @@ const moderatorMessage: TwitchMessage = {
   badges: { moderator: "1" },
 };
 
+const leadModeratorMessage: TwitchMessage = {
+  ...baseMessage,
+  id: "msg-lead-mod",
+  author: "LeadModUser",
+  badges: { lead_moderator: "1" },
+};
+
 const ownMessage: TwitchMessage = {
   ...baseMessage,
   id: "msg-self",
@@ -327,6 +334,32 @@ describe("Moderator Mode", () => {
         withModeration(
           <ChatDisplay
             messages={[moderatorMessage]}
+            isLoading={false}
+            selectedPlatforms={["twitch"]}
+          />,
+          {
+            isModerator: true,
+            modModeActive: true,
+            onDeleteMessage: vi.fn(),
+            onTimeoutUser: vi.fn(),
+            onBanUser: vi.fn(),
+            onWarnUser: vi.fn(),
+          },
+        ),
+      );
+      expect(screen.getByTitle("Delete message")).toBeInTheDocument();
+      expect(
+        screen.queryByTitle("Timeout"),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
+    });
+
+    it("shows delete but not timeout/ban/warn for lead moderator messages", () => {
+      render(
+        withModeration(
+          <ChatDisplay
+            messages={[leadModeratorMessage]}
             isLoading={false}
             selectedPlatforms={["twitch"]}
           />,
