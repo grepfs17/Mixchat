@@ -51,14 +51,24 @@ jobs:
             echo "No reviewable changes after exclusions"
             exit 0
           fi
+          set +e
           opencode run --standalone --auto --archived --format json \
             --model opencode-go/glm-5.3-flash \
             --file "$RUNNER_TEMP/pr.diff" \
-            "Review the attached pull request diff. Focus on bugs, security, and code quality. Open other files only if needed for context. Return only actionable findings as concise GitHub-flavored Markdown suitable for a PR comment, and skip style nits." \
-            > "$RUNNER_TEMP/review.jsonl"
+            "Review the attached pull request diff. Focus on bugs, security, and code quality. Open other files only if needed for context, but do not run linters, type checks, or tests. Return only actionable findings as concise GitHub-flavored Markdown suitable for a PR comment, and skip style nits." \
+            > "$RUNNER_TEMP/review.jsonl" 2> "$RUNNER_TEMP/opencode.err"
+          OPENCODE_STATUS=$?
+          set -e
+          if [ "$OPENCODE_STATUS" -ne 0 ]; then
+            echo "OpenCode failed with exit code $OPENCODE_STATUS"
+            cat "$RUNNER_TEMP/opencode.err"
+            tail -n 50 "$RUNNER_TEMP/review.jsonl"
+            exit "$OPENCODE_STATUS"
+          fi
           jq -r 'select(.type == "text") | .part.text' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review.md"
           if [ ! -s "$RUNNER_TEMP/review.md" ]; then
             echo "OpenCode produced no review output"
+            tail -n 50 "$RUNNER_TEMP/review.jsonl"
             exit 1
           fi
           head -c 60000 "$RUNNER_TEMP/review.md" > "$RUNNER_TEMP/review-post.md"
