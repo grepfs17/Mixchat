@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@v6
@@ -51,11 +51,12 @@ jobs:
             echo "No reviewable changes after exclusions"
             exit 0
           fi
-          opencode run --standalone --auto --archived \
+          opencode run --standalone --auto --archived --format json \
             --model opencode-go/glm-5.3-flash \
             --file "$RUNNER_TEMP/pr.diff" \
             "Review the attached pull request diff. Focus on bugs, security, and code quality. Open other files only if needed for context. Return only actionable findings as concise GitHub-flavored Markdown suitable for a PR comment, and skip style nits." \
-            > "$RUNNER_TEMP/review.md"
+            > "$RUNNER_TEMP/review.jsonl"
+          jq -r 'select(.type == "text") | .part.text' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review.md"
           if [ ! -s "$RUNNER_TEMP/review.md" ]; then
             echo "OpenCode produced no review output"
             exit 1
