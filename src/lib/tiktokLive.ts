@@ -11,10 +11,17 @@ interface TikTokConnectionOptions {
   forSend?: boolean;
 }
 
+export function getTikTokOwnerTwitch(): string | null {
+  const login = process.env.TIKTOK_OWNER_TWITCH?.trim().toLowerCase();
+  if (!login || !/^[a-z0-9_]{1,25}$/.test(login)) return null;
+  return login;
+}
+
 export function tiktokSendConfigured(): boolean {
   return Boolean(
     process.env.TIKTOK_API_KEY?.trim() &&
-      process.env.TIKTOK_SESSION_ID?.trim(),
+      process.env.TIKTOK_SESSION_ID?.trim() &&
+      getTikTokOwnerTwitch(),
   );
 }
 
@@ -87,22 +94,30 @@ function firstNumber(...values: unknown[]): number | undefined {
   return undefined;
 }
 
+function joinTextPieces(pieces: unknown): string {
+  if (!Array.isArray(pieces)) return "";
+  return pieces
+    .map((piece) => {
+      if (typeof piece === "string") return piece;
+      if (piece && typeof piece === "object") {
+        const value = (piece as { stringValue?: unknown }).stringValue;
+        return typeof value === "string" ? value : "";
+      }
+      return "";
+    })
+    .join("")
+    .trim();
+}
+
 /** Extract the human-readable text from a TikTok protobuf `Text` node. */
 export function extractProtoText(text: unknown): string {
   if (!text || typeof text !== "object") return "";
   const node = text as {
-    pieces?: Array<{ stringValue?: string }>;
+    pieces?: unknown;
     defaultPattern?: string;
   };
-  if (Array.isArray(node.pieces)) {
-    const joined = node.pieces
-      .map((piece) =>
-        typeof piece?.stringValue === "string" ? piece.stringValue : "",
-      )
-      .join("")
-      .trim();
-    if (joined) return joined;
-  }
+  const joined = joinTextPieces(node.pieces);
+  if (joined) return joined;
   const pattern =
     typeof node.defaultPattern === "string" ? node.defaultPattern.trim() : "";
   if (pattern && !/\{[0-9]+\}/.test(pattern)) return pattern;
@@ -140,12 +155,10 @@ function extractBadgeStructText(badge: any): string {
   const value = firstString(
     badge?.str?.str,
     badge?.text?.defaultPattern,
-    Array.isArray(badge?.text?.pieces) ? badge.text.pieces.join("") : undefined,
+    joinTextPieces(badge?.text?.pieces),
     badge?.combine?.str,
     badge?.combine?.text?.defaultPattern,
-    Array.isArray(badge?.combine?.text?.pieces)
-      ? badge.combine.text.pieces.join("")
-      : undefined,
+    joinTextPieces(badge?.combine?.text?.pieces),
   );
   if (!value) return "";
   if (value.length > 28) return "";

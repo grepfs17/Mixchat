@@ -47,10 +47,8 @@ type MenuEntry = MenuItem | MenuDivider;
 interface NormalizedEntry {
   isTwitch: boolean;
   isYouTube: boolean;
-  isTikTok: boolean;
   chatMsg: TwitchMessage | null;
   ytMsg: YTMessage | null;
-  ttMsg: TikTokMessage | null;
   isSystemMessage: boolean | "" | undefined;
   author: string;
   authorAvatar?: string;
@@ -62,18 +60,15 @@ function normalizeEntry(entry: MessageMenuProps["entry"]): NormalizedEntry {
   const msg = isUnified ? entry.msg : entry;
   const isTwitch = source === "twitch";
   const isYouTube = source === "youtube";
-  const isTikTok = source === "tiktok";
   const chatMsg = isTwitch ? (msg as TwitchMessage) : null;
   const ytMsg = isYouTube ? (msg as YTMessage) : null;
-  const ttMsg = isTikTok ? (msg as TikTokMessage) : null;
+  const ttMsg = source === "tiktok" ? (msg as TikTokMessage) : null;
 
   return {
     isTwitch,
     isYouTube,
-    isTikTok,
     chatMsg,
     ytMsg,
-    ttMsg,
     isSystemMessage:
       chatMsg?.messageType && chatMsg.messageType !== "chat",
     author: chatMsg

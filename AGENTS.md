@@ -47,6 +47,7 @@
 | `TIKTOK_API_KEY` | Euler Stream API key for TikTok Live (signing, sending) |
 | `TIKTOK_SESSION_ID` | TikTok `sessionid` cookie for authenticated sending |
 | `TIKTOK_TT_TARGET_IDC` | TikTok `tt-target-idc` cookie value (default `useast1a`) |
+| `TIKTOK_OWNER_TWITCH` | Twitch login permitted to send messages as the configured TikTok session |
 | `TIKTOK_MAX_SESSIONS` | Max concurrent TikTok live chat sessions (default 200) |
 | `MIXCHAT_DESKTOP_DEV` | Set to `"1"` on the dev server when the Tauri shell uses it, enabling `/api/desktop/open` and the Google handoff routes |
 

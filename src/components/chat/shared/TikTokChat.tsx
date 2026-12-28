@@ -77,7 +77,6 @@ function parseSseMessage(msg: any): TikTokMessage {
     authorIsModerator: msg.authorIsModerator,
     authorIsOwner: msg.authorIsOwner,
     authorIsMember: msg.authorIsMember,
-    targetUsername: msg.targetUsername,
     optimistic: msg.optimistic === true,
   };
 }
@@ -115,26 +114,22 @@ function TikTokChatErrorState({
 
 function TikTokChatBanners({
   error,
-  isEnded,
   onReload,
 }: {
   error: string | null;
-  isEnded: boolean;
   onReload: () => void;
 }) {
   if (!error) return null;
   return (
     <div className="tt-chat-error-banner">
       <span>⚠️ {error}</span>
-      {!isEnded && (
-        <button
-          type="button"
-          className="tt-chat-reload-btn"
-          onClick={onReload}
-        >
-          Reload
-        </button>
-      )}
+      <button
+        type="button"
+        className="tt-chat-reload-btn"
+        onClick={onReload}
+      >
+        Reload
+      </button>
     </div>
   );
 }
@@ -278,7 +273,6 @@ export default function TikTokChat({
         authorIsModerator: stored.authorIsModerator as boolean | undefined,
         authorIsOwner: stored.authorIsOwner as boolean | undefined,
         authorIsMember: stored.authorIsMember as boolean | undefined,
-        targetUsername: stored.targetUsername as string | undefined,
       };
     },
     maxHistory: getMaxDisplayedMessages(),
@@ -311,15 +305,20 @@ export default function TikTokChat({
     streamStartMs,
   );
 
-  const prevUsernameRef = useRef<string | null>(null);
+  const prevSessionRef = useRef<{
+    username: string | null;
+    channel: string | undefined;
+  } | null>(null);
 
   useEffect(() => {
     if (!username) return () => {};
 
     let isMounted = true;
     const probeAbort = new AbortController();
-    const sessionChanged = prevUsernameRef.current !== username;
-    prevUsernameRef.current = username;
+    const sessionChanged =
+      prevSessionRef.current?.username !== username ||
+      prevSessionRef.current?.channel !== channel;
+    prevSessionRef.current = { username, channel };
     retryCountRef.current = 0;
     errorRef.current = null;
     setIsLoading(true);
@@ -353,6 +352,11 @@ export default function TikTokChat({
           setIsLoading(false);
           setError(errorMsg);
           errorRef.current = errorMsg;
+          const isPermanentClientError =
+            probeRes.status >= 400 &&
+            probeRes.status < 500 &&
+            probeRes.status !== 429;
+          if (isPermanentClientError) return;
           const delay = Math.min(5000 + retryCountRef.current * 5000, 60000);
           retryCountRef.current++;
           reconnectTimerRef.current = setTimeout(() => {
@@ -467,7 +471,7 @@ export default function TikTokChat({
         });
       });
 
-      es.addEventListener("error", (e: Event) => {
+      es.addEventListener("stream-error", (e: Event) => {
         if (!isMounted) return;
         let errorMsg: string;
         try {
@@ -546,7 +550,7 @@ export default function TikTokChat({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username, reloadKey]);
+  }, [username, channel, reloadKey]);
 
   useEffect(() => {
     const el = messagesContainerRef.current;
@@ -584,7 +588,6 @@ export default function TikTokChat({
     }
   }, [isConnected, isLoading, error, onConnectionChange]);
 
-  const isEnded = error === "Live stream has ended";
   const handleReload = () => setReloadKey((k) => k + 1);
 
   if (isLoading && messages.length === 0) return <TikTokChatLoadingState />;
@@ -594,11 +597,7 @@ export default function TikTokChat({
 
   return (
     <div ref={containerRef} className="tt-chat-outer">
-      <TikTokChatBanners
-        error={error}
-        isEnded={isEnded}
-        onReload={handleReload}
-      />
+      <TikTokChatBanners error={error} onReload={handleReload} />
       <TikTokChatMessageList
         containerRef={messagesContainerRef}
         splitChatEnabled={splitChatEnabled}

@@ -129,6 +129,7 @@ export default function TikTokPanel({
         <TikTokMessageInput
           ref={messageInputRef}
           username={tiktokUsername}
+          channelName={channel ?? ""}
           onOptimisticMessage={onOptimisticMessage}
           onOptimisticFailed={onOptimisticFailed}
           onError={onError}

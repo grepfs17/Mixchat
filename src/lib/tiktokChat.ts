@@ -8,11 +8,12 @@
 export async function sendTikTokChatMessage(
   username: string,
   message: string,
+  channelName: string,
 ): Promise<void> {
   const res = await fetch("/api/tiktok-send", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, message }),
+    body: JSON.stringify({ username, message, channelName }),
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

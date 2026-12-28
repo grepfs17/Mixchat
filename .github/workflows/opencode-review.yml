@@ -65,7 +65,12 @@ jobs:
             tail -n 50 "$RUNNER_TEMP/review.jsonl"
             exit "$OPENCODE_STATUS"
           fi
-          jq -r 'select(.type == "text") | .part.text' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review.md"
+          jq -rs '
+            [.[] | select(.type == "text")]
+            | (.[-1].part.messageID) as $last
+            | map(select(.part.messageID == $last) | .part.text)
+            | join("\n")
+          ' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review.md"
           if [ ! -s "$RUNNER_TEMP/review.md" ]; then
             echo "OpenCode produced no review output"
             tail -n 50 "$RUNNER_TEMP/review.jsonl"

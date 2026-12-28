@@ -9,6 +9,7 @@ import { sendTikTokChatMessage } from "../../../lib/tiktokChat";
 
 interface TikTokMessageInputProps {
   username: string;
+  channelName: string;
   onOptimisticMessage?: (id: string, text: string) => void;
   onOptimisticFailed?: (id: string) => void;
   onError?: (message: string) => void;
@@ -21,6 +22,7 @@ export interface TikTokMessageInputHandle {
 
 const TikTokMessageInput = ({
   username,
+  channelName,
   onOptimisticMessage,
   onOptimisticFailed,
   onError,
@@ -49,7 +51,7 @@ const TikTokMessageInput = ({
     setMessage("");
     setSending(true);
     try {
-      await sendTikTokChatMessage(username, text);
+      await sendTikTokChatMessage(username, text, channelName);
     } catch (err) {
       console.error("Failed to send TikTok message:", err);
       onOptimisticFailed?.(optimisticId);
@@ -62,7 +64,14 @@ const TikTokMessageInput = ({
     } finally {
       setSending(false);
     }
-  }, [message, username, onOptimisticMessage, onOptimisticFailed, onError]);
+  }, [
+    message,
+    username,
+    channelName,
+    onOptimisticMessage,
+    onOptimisticFailed,
+    onError,
+  ]);
 
   return (
     <div className="message-input">

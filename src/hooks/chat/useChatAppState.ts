@@ -235,7 +235,6 @@ export function useChatAppState({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    removeTtMessage,
     getTtMessageText,
   } = useTikTokSync({
     linkedTikTokUsername,
@@ -895,7 +894,6 @@ export function useChatAppState({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    removeTtMessage,
     handleYtDelete,
     handleYtBan,
     handleYtTimeout,

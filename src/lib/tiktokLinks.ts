@@ -21,10 +21,14 @@ export function normalizeTikTokUsername(input: string): string | null {
   if (!trimmed) return null;
 
   let candidate = trimmed;
-  const urlMatch = candidate.match(
-    /^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/@?([^/?#\s]+)/i,
+  const isUrlForm = /^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\//i.test(
+    candidate,
   );
-  if (urlMatch) {
+  if (isUrlForm) {
+    const urlMatch = candidate.match(
+      /^(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/@([^/?#\s]+)/i,
+    );
+    if (!urlMatch) return null;
     candidate = urlMatch[1];
   }
 

@@ -113,7 +113,7 @@ function endSession(session: TikTokSession) {
 
 function failSession(session: TikTokSession, error: string) {
   if (session.stopping) return;
-  closeClients(session, "error", { error });
+  closeClients(session, "stream-error", { error });
   stopSession(session);
 }
 
@@ -158,17 +158,20 @@ function shutdownActiveSessions() {
 process.on("SIGTERM", shutdownActiveSessions);
 process.on("SIGINT", shutdownActiveSessions);
 
-function evictOldestSessionIfNeeded(): void {
+function evictOldestIdleSessionIfNeeded(): void {
   if (activeSessions.size < MAX_ACTIVE_SESSIONS) return;
   let oldestKey = "";
   let oldestTime = Infinity;
   for (const [key, session] of activeSessions) {
+    if (session.clients.size > 0) continue;
     if (session.lastUpdate < oldestTime) {
       oldestTime = session.lastUpdate;
       oldestKey = key;
     }
   }
-  if (!oldestKey) return;
+  if (!oldestKey) {
+    throw new Error("TIKTOK_CAPACITY");
+  }
   const oldest = activeSessions.get(oldestKey);
   if (!oldest) return;
   closeClients(oldest);
@@ -189,7 +192,7 @@ async function ensureSession(rawUsername: string): Promise<TikTokSession> {
     return session;
   }
 
-  evictOldestSessionIfNeeded();
+  evictOldestIdleSessionIfNeeded();
 
   const connection = createTikTokConnection(username);
   let resolveSetup: () => void = () => {};
@@ -258,10 +261,12 @@ async function ensureSession(rawUsername: string): Promise<TikTokSession> {
 
   connection.on(ControlEvent.ERROR, (payload: any) => {
     const err = payload?.exception ?? payload;
+    const message = err instanceof Error ? err.message : String(err);
+    if (/isn't online|not online|offline/i.test(message)) return;
     console.error(
       `[TikTok Chat] Error for ${username}:`,
       payload?.info || "",
-      err instanceof Error ? err.message : String(err),
+      message,
     );
   });
 
@@ -283,18 +288,6 @@ function tiktokErrorName(err: unknown): string {
   return e?.constructor?.name || e?.name || "";
 }
 
-export function isTransientTikTokError(err: unknown): boolean {
-  const name = tiktokErrorName(err);
-  const rawMsg = err instanceof Error ? err.message : String(err);
-  return (
-    name === "SignatureRateLimitError" ||
-    name === "SignatureMissingTokensError" ||
-    name === "SignAPIError" ||
-    name === "TikTokLiveError" ||
-    /rate limit|too many requests|\b429\b/i.test(rawMsg)
-  );
-}
-
 function setupErrorResponse(err: unknown): Response {
   const json = (body: unknown, status: number, extra?: Record<string, string>) =>
     new Response(JSON.stringify(body), {
@@ -305,6 +298,13 @@ function setupErrorResponse(err: unknown): Response {
   const name = tiktokErrorName(err);
   const rawMsg = err instanceof Error ? err.message : String(err);
 
+  if (rawMsg === "TIKTOK_CAPACITY") {
+    return json(
+      { error: "TikTok chat is at capacity, try again later" },
+      503,
+      { "Retry-After": "30" },
+    );
+  }
   if (name === "InvalidUniqueIdError" || rawMsg === "INVALID_USERNAME") {
     return json({ error: "Invalid TikTok username" }, 400);
   }

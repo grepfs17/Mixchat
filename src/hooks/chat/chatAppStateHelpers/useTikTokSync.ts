@@ -14,11 +14,9 @@ export interface UseTikTokSyncReturn {
   ttMessages: TikTokMessage[];
   ttOptimisticMessages: TikTokMessage[];
   setShowTikTokSection: (v: boolean) => void;
-  setTtMessages: (v: TikTokMessage[]) => void;
   handleTtMessages: (msgs: TikTokMessage[]) => void;
   handleTtOptimisticMessage: (id: string, text: string) => void;
   handleTtOptimisticFailed: (id: string) => void;
-  removeTtMessage: (id: string) => void;
   getTtMessageText: (m: TikTokMessage) => string;
 }
 
@@ -101,21 +99,15 @@ export function useTikTokSync({
     setTtOptimisticMessages((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
-  const removeTtMessage = useCallback((id: string) => {
-    setTtMessages((prev) => prev.filter((m) => m.id !== id));
-  }, []);
-
   return {
     tiktokUsername: linkedTikTokUsername,
     showTikTokSection,
     ttMessages,
     ttOptimisticMessages,
     setShowTikTokSection,
-    setTtMessages,
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    removeTtMessage,
     getTtMessageText,
   };
 }

@@ -21,6 +21,5 @@ export interface TikTokMessage {
   authorIsModerator?: boolean;
   authorIsOwner?: boolean;
   authorIsMember?: boolean;
-  targetUsername?: string;
   optimistic?: boolean;
 }

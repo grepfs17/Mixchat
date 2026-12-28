@@ -28,6 +28,10 @@ describe("normalizeTikTokUsername", () => {
     expect(normalizeTikTokUsername("not a username")).toBeNull();
     expect(normalizeTikTokUsername("@with/slash")).toBeNull();
     expect(normalizeTikTokUsername("..")).toBeNull();
+    expect(
+      normalizeTikTokUsername("https://www.tiktok.com/video/123"),
+    ).toBeNull();
+    expect(normalizeTikTokUsername("tiktok.com/explore/foo")).toBeNull();
   });
 
   it("builds profile URLs", () => {

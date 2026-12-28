@@ -2,8 +2,13 @@ import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
 import { clientAddress } from "../../lib/clientAddress";
 import { normalizeTikTokUsername } from "../../lib/tiktokLinks";
-import { sendTikTokMessage, tiktokSendConfigured } from "../../lib/tiktokLive";
+import {
+  getTikTokOwnerTwitch,
+  sendTikTokMessage,
+  tiktokSendConfigured,
+} from "../../lib/tiktokLive";
 import { readJsonBody } from "../../server/jsonBody";
+import { authorizeChannel } from "../../server/wheelAuth";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
 const MAX_BODY_BYTES = 8 * 1024;
@@ -16,7 +21,7 @@ function json(body: unknown, status: number): Response {
   });
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse("TikTok");
 
   if (!checkRateLimit(`${clientAddress(request)}:tiktok-send`, 20, 60_000)) {
@@ -32,7 +37,40 @@ export const POST: APIRoute = async ({ request }) => {
 
   const body = await readJsonBody(request, MAX_BODY_BYTES);
   if (!body.ok) return json({ error: body.error }, body.status);
-  const data = (body.value || {}) as { username?: unknown; message?: unknown };
+  const data = (body.value || {}) as {
+    username?: unknown;
+    message?: unknown;
+    channelName?: unknown;
+  };
+
+  const channelName =
+    typeof data.channelName === "string"
+      ? data.channelName.trim().toLowerCase()
+      : "";
+  if (!channelName || !/^[a-z0-9_]{1,25}$/.test(channelName)) {
+    return json({ error: "Twitch channel is required" }, 400);
+  }
+  const ownerTwitch = getTikTokOwnerTwitch();
+  if (!ownerTwitch || channelName !== ownerTwitch) {
+    return json(
+      { error: "TikTok sending is restricted to the configured owner channel" },
+      403,
+    );
+  }
+
+  const auth = await authorizeChannel(cookies, {
+    channelName,
+    channelPlatform: "twitch",
+  });
+  if (auth === "unauthenticated") {
+    return json({ error: "Not authenticated" }, 401);
+  }
+  if (auth !== "ok") {
+    return json(
+      { error: "Only the channel broadcaster can send TikTok messages" },
+      403,
+    );
+  }
 
   const username =
     typeof data.username === "string"

@@ -9,6 +9,7 @@ import {
   parseTikTokSubNotifyMessage,
   parseTikTokEvent,
   tiktokSendConfigured,
+  getTikTokOwnerTwitch,
 } from "../../src/lib/tiktokLive";
 
 const now = Date.now();
@@ -20,10 +21,34 @@ describe("TikTok live parsers", () => {
         pieces: [{ stringValue: "hello" }, { stringValue: " world" }],
       }),
     ).toBe("hello world");
+    expect(extractProtoText({ pieces: ["hello", " world"] })).toBe(
+      "hello world",
+    );
     expect(extractProtoText({ defaultPattern: "joined Super Fan" })).toBe(
       "joined Super Fan",
     );
     expect(extractProtoText({ defaultPattern: "{0} subscribed" })).toBe("");
+  });
+
+  it("joins badge text pieces as string values", () => {
+    const parsed = parseTikTokAuthor({
+      id: "1",
+      nickname: "User",
+      badgeList: [
+        {
+          text: {
+            pieces: [{ stringValue: "Top " }, { stringValue: "Gifter" }],
+          },
+        },
+        {
+          combine: {
+            text: { pieces: [{ stringValue: "Loyal" }] },
+          },
+        },
+      ],
+    });
+    expect(parsed.badges).toEqual(["Top Gifter", "Loyal"]);
+    expect(parsed.badges).not.toContain("[object Object]");
   });
 
   it("parses chat messages with author and badges", () => {
@@ -140,13 +165,17 @@ describe("TikTok live parsers", () => {
   afterEach(() => {
     delete process.env.TIKTOK_API_KEY;
     delete process.env.TIKTOK_SESSION_ID;
+    delete process.env.TIKTOK_OWNER_TWITCH;
   });
 
-  it("reports send configuration only when key and session are set", () => {
+  it("reports send configuration only when key, session, and owner are set", () => {
     expect(tiktokSendConfigured()).toBe(false);
     process.env.TIKTOK_API_KEY = "key";
     expect(tiktokSendConfigured()).toBe(false);
     process.env.TIKTOK_SESSION_ID = "session";
+    expect(tiktokSendConfigured()).toBe(false);
+    process.env.TIKTOK_OWNER_TWITCH = "Streamer";
+    expect(getTikTokOwnerTwitch()).toBe("streamer");
     expect(tiktokSendConfigured()).toBe(true);
   });
 });
