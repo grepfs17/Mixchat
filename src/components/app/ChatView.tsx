@@ -41,6 +41,7 @@ interface ChatViewProps {
   leftColumnVisible: boolean | undefined;
   setLeftColumnVisible: Dispatch<SetStateAction<boolean | undefined>>;
   linkedYoutubeUrl: string | null;
+  linkedTikTokUsername: string | null;
   youtubeStreams: YoutubeStreamsState;
   playerType: PlayerType;
   setPlayerType: Dispatch<SetStateAction<PlayerType>>;
@@ -140,6 +141,7 @@ export default function ChatView({
   leftColumnVisible,
   setLeftColumnVisible,
   linkedYoutubeUrl,
+  linkedTikTokUsername,
   youtubeStreams,
   playerType,
   setPlayerType,
@@ -439,6 +441,7 @@ export default function ChatView({
           onOpenVod={openVod}
           viewerCount={viewerCount}
           linkedYoutubeUrl={linkedYoutubeUrl || undefined}
+          linkedTikTokUsername={linkedTikTokUsername || undefined}
           youtubeStreams={youtubeStreams}
           youtubeSession={youtubeSession}
           unifyChatEnabled={unifyChatForChannel}

@@ -1,0 +1,31 @@
+.ytlinker-manager.tiktok-linker .ytlinker-add-button {
+    background: var(--color-tiktok-hover);
+}
+
+.ytlinker-manager.tiktok-linker .ytlinker-add-button:hover:not(:disabled) {
+    background: var(--color-tiktok);
+    color: #0b0b0b;
+}
+
+.ytlinker-manager.tiktok-linker .ytlinker-item-url:hover {
+    color: var(--color-tiktok);
+}
+
+.icon-button.tiktok-icon-btn {
+    color: var(--color-tiktok);
+}
+
+.icon-button.tiktok-icon-btn:hover {
+    color: var(--color-tiktok-hover);
+    border-color: var(--color-tiktok);
+}
+
+.channel-item-tiktok-badge {
+    position: absolute;
+    bottom: -3px;
+    right: -3px;
+    color: var(--color-tiktok);
+    background: var(--color-bg-primary);
+    border-radius: var(--radius-full);
+    line-height: 1;
+}

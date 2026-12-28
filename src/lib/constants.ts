@@ -2,7 +2,7 @@ export const YT_USER_AGENT =
   (typeof process !== "undefined" && process.env?.YT_USER_AGENT) ||
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-/** When set to "true", disables all Google/YouTube integrations (auth, chat, drive). */
+/** When set to "true", disables all non-Twitch integrations (YouTube, TikTok, Google Drive). */
 export const IS_TWITCH_ONLY = import.meta.env.PUBLIC_TWITCH_ONLY === "true";
 
 /**
@@ -31,11 +31,11 @@ export const TWITCH_CHAT_MESSAGE_LIMIT = 500;
 export const TWITCH_SCOPES =
   "chat:read chat:edit user:read:email user:read:follows user:read:emotes user:read:subscriptions channel:read:redemptions channel:read:hype_train channel:read:polls channel:manage:polls channel:read:predictions channel:manage:predictions bits:read moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:warnings moderator:manage:automod moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:moderators moderator:read:vips user:read:moderated_channels user:write:chat channel:manage:broadcast channel:manage:raids moderator:read:followers moderation:read channel:read:ads channel:manage:ads channel:edit:commercial";
 
-/** Returns a 403 Response for disabled YouTube API endpoints. */
-export function twitchOnlyResponse(): Response {
+/** Returns a 403 Response for disabled non-Twitch API endpoints. */
+export function twitchOnlyResponse(platform = "YouTube"): Response {
   return new Response(
     JSON.stringify({
-      error: "YouTube integrations are disabled on this instance",
+      error: `${platform} integrations are disabled on this instance`,
     }),
     { status: 403, headers: { "Content-Type": "application/json" } },
   );

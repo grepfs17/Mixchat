@@ -11,6 +11,8 @@ export type UseUiStateResult = {
   setShowWatchlistManager: React.Dispatch<React.SetStateAction<boolean>>;
   showYoutubeLinker: boolean;
   setShowYoutubeLinker: React.Dispatch<React.SetStateAction<boolean>>;
+  showTikTokLinker: boolean;
+  setShowTikTokLinker: React.Dispatch<React.SetStateAction<boolean>>;
 };
 
 export function useUiState(): UseUiStateResult {
@@ -19,6 +21,7 @@ export function useUiState(): UseUiStateResult {
   >(undefined);
   const [showWatchlistManager, setShowWatchlistManager] = useState(false);
   const [showYoutubeLinker, setShowYoutubeLinker] = useState(false);
+  const [showTikTokLinker, setShowTikTokLinker] = useState(false);
 
   // Initialise and only force the sidebar open when the viewport crosses from
   // narrow to wide. Minimizing reports a zero width and restoring returns to
@@ -60,5 +63,7 @@ export function useUiState(): UseUiStateResult {
     setShowWatchlistManager,
     showYoutubeLinker,
     setShowYoutubeLinker,
+    showTikTokLinker,
+    setShowTikTokLinker,
   };
 }

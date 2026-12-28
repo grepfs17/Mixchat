@@ -17,6 +17,7 @@ import { useFirstMessageIds } from "../../../hooks/chat/useFirstMessageIds";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import { UnifiedTwitchMessageItem } from "./UnifiedTwitchMessageItem";
 import { YouTubeMessageItem } from "./YouTubeMessageItem";
+import { TikTokMessageItem } from "./TikTokMessageItem";
 import MessageMenu from "../shared/MessageMenu";
 import TwitchTimeoutDialog from "../shared/TwitchTimeoutDialog";
 import YouTubeTimeoutMenu from "../shared/YouTubeTimeoutMenu";
@@ -25,12 +26,14 @@ import EmoteTooltip from "../shared/EmoteTooltip";
 import ChatterHistoryOverlay from "../shared/ChatterHistoryOverlay";
 import ScrollToBottomButton from "../shared/ScrollToBottomButton";
 import ChatEmptyState from "../shared/ChatEmptyState";
-import type { UnifiedEntry, MessagePart, YTMessage } from "./types";
+import type { UnifiedEntry, MessagePart, TikTokMessage, YTMessage } from "./types";
 import { getKey, getTime } from "./types";
 
 interface UnifiedChatProps {
   twitchMessages: TwitchMessage[];
   ytMessages: YTMessage[];
+  ttMessages?: TikTokMessage[];
+  tiktokUsername?: string | null;
   channelName: string;
   ytConnectionState?: {
     connected: boolean;
@@ -40,6 +43,14 @@ interface UnifiedChatProps {
   };
   ytLoading?: boolean;
   ytError?: string | null;
+  ttConnectionState?: {
+    connected: boolean;
+    loading: boolean;
+    error: string | null;
+    reconnecting: boolean;
+  };
+  ttLoading?: boolean;
+  ttError?: string | null;
   twitchConnected?: boolean;
   onReply?: (message: TwitchMessage) => void;
   onMentionUser?: (username: string) => void;
@@ -74,11 +85,15 @@ function getChatEmptyStateInfo({
   twitchConnected,
   ytState,
   ytLoading,
+  ttState,
+  ttLoading,
 }: {
   channelName: string;
   twitchConnected?: boolean;
   ytState: UnifiedChatProps["ytConnectionState"];
   ytLoading?: boolean;
+  ttState: UnifiedChatProps["ttConnectionState"];
+  ttLoading?: boolean;
 }): ChatEmptyStateInfo {
   const isTwitchConnecting =
     Boolean(channelName) && twitchConnected === false;
@@ -88,9 +103,20 @@ function getChatEmptyStateInfo({
     !ytState.error &&
     (ytState.loading || ytState.reconnecting);
   const isYtSearching = !!ytLoading && !ytState?.connected;
-  const isChatConnected = twitchConnected === true || !!ytState?.connected;
+  const isTtConnecting =
+    !!ttState &&
+    !ttState.connected &&
+    !ttState.error &&
+    (ttState.loading || ttState.reconnecting);
+  const isTtSearching = !!ttLoading && !ttState?.connected;
+  const isChatConnected =
+    twitchConnected === true ||
+    !!ytState?.connected ||
+    !!ttState?.connected;
   const hasConnectionInfo =
-    twitchConnected !== undefined || ytState !== undefined;
+    twitchConnected !== undefined ||
+    ytState !== undefined ||
+    ttState !== undefined;
   const busy = hasConnectionInfo && !isChatConnected;
 
   if (isTwitchConnecting) {
@@ -103,6 +129,13 @@ function getChatEmptyStateInfo({
   if (isYtConnecting || isYtSearching) {
     return {
       title: "Connecting to YouTube chat\u2026",
+      detail: "Hang tight, messages will appear here in a moment.",
+      busy: true,
+    };
+  }
+  if (isTtConnecting || isTtSearching) {
+    return {
+      title: "Connecting to TikTok chat\u2026",
       detail: "Hang tight, messages will appear here in a moment.",
       busy: true,
     };
@@ -128,13 +161,72 @@ function firstScanScopeKey(
   return `${channelName}:${streamStartMs ?? "session"}`;
 }
 
+function PlatformStatus({
+  label,
+  connectedLabel,
+  state,
+  loading,
+  error,
+}: {
+  label: string;
+  connectedLabel: string;
+  state?: UnifiedChatProps["ytConnectionState"];
+  loading?: boolean;
+  error?: string | null;
+}) {
+  if (!state) return null;
+  const isLive = state.connected;
+  const isReconnecting = !!state.reconnecting;
+  const isSseLoading = state.loading && !isLive;
+  const isSearching = !!loading && !isLive && !isSseLoading;
+  const hasError = state.error || error;
+
+  let statusClass = "platform-status";
+  let statusText = label;
+  let dotClass = "platform-status-dot";
+
+  if (isReconnecting) {
+    statusClass += " platform-status--loading";
+    statusText = `${label}: Reconnecting\u2026`;
+    dotClass += " platform-status-dot--loading";
+  } else if (isLive) {
+    statusClass += " platform-status--connected";
+    statusText = connectedLabel;
+  } else if (isSseLoading) {
+    statusClass += " platform-status--loading";
+    statusText = `${label}: Connecting\u2026`;
+    dotClass += " platform-status-dot--loading";
+  } else if (isSearching) {
+    statusClass += " platform-status--searching";
+    statusText = `${label}: Searching\u2026`;
+    dotClass += " platform-status-dot--loading";
+  } else if (hasError) {
+    statusClass += " platform-status--error";
+    statusText = `${label}: ${hasError}`;
+  } else {
+    statusClass += " platform-status--disconnected";
+  }
+
+  return (
+    <span className={statusClass}>
+      <span className={dotClass} />
+      <span className="platform-status-text">{statusText}</span>
+    </span>
+  );
+}
+
 const UnifiedChat = ({
   twitchMessages,
   ytMessages,
+  ttMessages = [],
+  tiktokUsername,
   channelName,
   ytConnectionState,
   ytLoading,
   ytError,
+  ttConnectionState,
+  ttLoading,
+  ttError,
   twitchConnected,
   onReply,
   onMentionUser,
@@ -249,11 +341,13 @@ const UnifiedChat = ({
       .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "twitch" as const, msg: m }] : []));
     const yt: UnifiedEntry[] = ytMessages
       .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "youtube" as const, msg: m }] : []));
-    const merged = [...tw, ...yt].sort((a, b) => getTime(a) - getTime(b));
+    const tt: UnifiedEntry[] = ttMessages
+      .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "tiktok" as const, msg: m }] : []));
+    const merged = [...tw, ...yt, ...tt].sort((a, b) => getTime(a) - getTime(b));
     return merged.length > maxDisplayedMessages
       ? merged.slice(-maxDisplayedMessages)
       : merged;
-  }, [twitchMessages, ytMessages, ignoredSet, maxDisplayedMessages]);
+  }, [twitchMessages, ytMessages, ttMessages, ignoredSet, maxDisplayedMessages]);
 
   // Older messages loaded from IndexedDB (both platforms), kept contiguous
   // with the live window so the timeline never shows a gap.
@@ -283,6 +377,29 @@ const UnifiedChat = ({
                 ? parts
                 : [{ type: "text", text: String(stored.content ?? "") }],
           } as YTMessage,
+        };
+      }
+      if (message.platform === "tiktok") {
+        const stored = message as unknown as Record<string, unknown>;
+        const parts = stored.parts as
+          | Array<{ type?: string; text?: string }>
+          | undefined;
+        return {
+          source: "tiktok",
+          msg: {
+            ...stored,
+            timestamp:
+              message.timestamp instanceof Date
+                ? message.timestamp
+                : new Date(message.timestamp),
+            parts:
+              Array.isArray(parts) && parts.length > 0
+                ? parts.map((p) => ({
+                    type: "text" as const,
+                    text: String(p?.text ?? ""),
+                  }))
+                : [{ type: "text", text: String(stored.content ?? "") }],
+          } as TikTokMessage,
         };
       }
       return { source: "twitch", msg: message as TwitchMessage };
@@ -409,6 +526,11 @@ const UnifiedChat = ({
       getContent: (entry) => {
         if (entry.source === "twitch")
           return (entry.msg as TwitchMessage).content;
+        if (entry.source === "tiktok") {
+          return (entry.msg as TikTokMessage).parts
+            .map((p) => p.text ?? "")
+            .join("");
+        }
         return (entry.msg as YTMessage).parts
           .map((p: MessagePart) =>
             p.type === "text" ? (p.text ?? "") : (p.emojiText ?? p.alt ?? ""),
@@ -419,13 +541,18 @@ const UnifiedChat = ({
     });
 
   const ytState = ytConnectionState;
+  const ttState = tiktokUsername ? ttConnectionState : undefined;
   const showStatusBar =
-    ytState !== undefined || twitchConnected !== undefined;
+    ytState !== undefined ||
+    ttState !== undefined ||
+    twitchConnected !== undefined;
   const emptyState = getChatEmptyStateInfo({
     channelName,
     twitchConnected,
     ytState,
     ytLoading,
+    ttState,
+    ttLoading,
   });
 
   return (
@@ -438,47 +565,22 @@ const UnifiedChat = ({
             <span className="platform-status-dot" />
             <span className="platform-status-text">Twitch</span>
           </span>
-          {ytState &&
-            (() => {
-              const isLive = ytState.connected;
-              const isReconnecting = !!ytState.reconnecting;
-              const isSseLoading = ytState.loading && !isLive;
-              const isSearching = ytLoading && !isLive && !isSseLoading;
-              const hasError = ytState.error || ytError;
-
-              let statusClass = "platform-status";
-              let statusText = "YouTube";
-              let dotClass = "platform-status-dot";
-
-              if (isReconnecting) {
-                statusClass += " platform-status--loading";
-                statusText = "YouTube: Reconnecting\u2026";
-                dotClass += " platform-status-dot--loading";
-              } else if (isLive) {
-                statusClass += " platform-status--connected";
-                statusText = "YouTube Live";
-              } else if (isSseLoading) {
-                statusClass += " platform-status--loading";
-                statusText = "YouTube: Connecting\u2026";
-                dotClass += " platform-status-dot--loading";
-              } else if (isSearching) {
-                statusClass += " platform-status--searching";
-                statusText = "YouTube: Searching\u2026";
-                dotClass += " platform-status-dot--loading";
-              } else if (hasError) {
-                statusClass += " platform-status--error";
-                statusText = `YouTube: ${hasError}`;
-              } else {
-                statusClass += " platform-status--disconnected";
-              }
-
-              return (
-                <span className={statusClass}>
-                  <span className={dotClass} />
-                  <span className="platform-status-text">{statusText}</span>
-                </span>
-              );
-            })()}
+          <PlatformStatus
+            label="YouTube"
+            connectedLabel="YouTube Live"
+            state={ytState}
+            loading={ytLoading}
+            error={ytError}
+          />
+          {ttState && (
+            <PlatformStatus
+              label="TikTok"
+              connectedLabel="TikTok Live"
+              state={ttState}
+              loading={ttLoading}
+              error={ttError}
+            />
+          )}
         </div>
       )}
       <div
@@ -522,6 +624,25 @@ const UnifiedChat = ({
                 onTouchEnd={handleTouchEnd}
                 onTouchMove={handleTouchMove}
                 onScrollToMessage={scrollToMessage}
+              />
+            );
+          }
+          if (entry.source === "tiktok") {
+            return (
+              <TikTokMessageItem
+                key={getKey(entry)}
+                entry={entry}
+                index={index}
+                showFirstMessage={
+                  markFirstMessages && firstMessageIds.has(getKey(entry))
+                }
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                onTouchMove={handleTouchMove}
+                onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
+                onUsernameClick={(e, author) =>
+                  handleUsernameClick(e, author)
+                }
               />
             );
           }

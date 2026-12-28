@@ -3,12 +3,13 @@ import ChatDisplay from "./display";
 import UnifiedInput, { type UnifiedInputHandle } from "./shared/UnifiedInput";
 import MessageInput, { type MessageInputHandle } from "./shared/MessageInput";
 import YouTubeChat from "./shared/YouTubeChat";
+import TikTokChat from "./shared/TikTokChat";
 import UnifiedChat from "./unified";
 import SplitLayout from "./SplitLayout";
 import type { ChatAppState, ChatAppStateProps } from "../../hooks/chat/useChatAppState";
 import type { ChatFont, TwitchMessage } from "../../lib/types";
 import { MAX_DISPLAYED_MESSAGES } from "../../lib/types";
-import type { YTMessage } from "./unified/types";
+import type { TikTokMessage, YTMessage } from "./unified/types";
 
 export interface YtConnectionState {
   connected: boolean;
@@ -121,6 +122,26 @@ function getDisplayYoutubeMessages(
   return [...ytMessages, ...pending];
 }
 
+function getDisplayTikTokMessages(
+  isVodPlayback: boolean,
+  ttMessages: TikTokMessage[],
+  ttOptimisticMessages: TikTokMessage[],
+  getTtMessageText: (message: TikTokMessage) => string,
+): TikTokMessage[] {
+  if (isVodPlayback) return [];
+  const normalize = (value: string) =>
+    value.normalize("NFKC").trim().toLowerCase();
+  const pending = ttOptimisticMessages.filter((optimistic) => {
+    const optimisticText = normalize(getTtMessageText(optimistic));
+    return !ttMessages.some(
+      (message) =>
+        normalize(getTtMessageText(message)) === optimisticText &&
+        (message.messageType || "") === (optimistic.messageType || ""),
+    );
+  });
+  return [...ttMessages, ...pending];
+}
+
 interface YoutubeChatDisplay {
   ytConnectionState: YtConnectionState | undefined;
   ytLoading: boolean;
@@ -186,6 +207,14 @@ function shouldShowHiddenYoutubeChat(
   );
 }
 
+function shouldShowHiddenTikTokChat(
+  isVodPlayback: boolean,
+  tiktokUsername: string | null | undefined,
+  showTikTokSection: boolean,
+): boolean {
+  return !isVodPlayback && Boolean(tiktokUsername) && showTikTokSection;
+}
+
 function hasYoutubeInput(
   linkedYoutubeUrl: string | undefined,
   youtubeVideoId: string | null | undefined,
@@ -202,6 +231,8 @@ interface ChatAppContentProps {
   appProps: ChatAppStateProps;
   ytConnectionState: YtConnectionState;
   onYtConnectionChange: (state: YtConnectionState) => void;
+  ttConnectionState: YtConnectionState;
+  onTtConnectionChange: (state: YtConnectionState) => void;
   messageInputRef: RefObject<MessageInputHandle | null>;
   unifiedInputRef: RefObject<UnifiedInputHandle | null>;
   onMentionUser: (username: string) => void;
@@ -258,6 +289,8 @@ function UnifiedChatContent({
   appProps,
   ytConnectionState,
   onYtConnectionChange,
+  ttConnectionState,
+  onTtConnectionChange,
   unifiedInputRef,
   onMentionUser,
   onOpenModTools,
@@ -320,6 +353,14 @@ function UnifiedChatContent({
     getYtMessageText,
     ytLoading,
     ytError,
+    tiktokUsername,
+    showTikTokSection,
+    ttMessages,
+    ttOptimisticMessages,
+    handleTtMessages,
+    handleTtOptimisticMessage,
+    handleTtOptimisticFailed,
+    getTtMessageText,
     handleSendMessage,
     replyingTo,
     handleYtOptimisticMessage,
@@ -358,6 +399,14 @@ function UnifiedChatContent({
     ytOptimisticMessages,
     getYtMessageText,
   );
+  const displayTtMessages = getDisplayTikTokMessages(
+    isVodPlayback,
+    ttMessages,
+    ttOptimisticMessages,
+    getTtMessageText,
+  );
+  const tiktokChatState =
+    !isVodPlayback && tiktokUsername ? ttConnectionState : undefined;
   const youtubeChatDisplay = getYoutubeChatDisplay(
     isVodPlayback,
     linkedYoutubeUrl,
@@ -377,6 +426,11 @@ function UnifiedChatContent({
     linkedYoutubeUrl,
     youtubeVideoId,
     showYoutubeSection,
+  );
+  const showHiddenTikTokChat = shouldShowHiddenTikTokChat(
+    isVodPlayback,
+    tiktokUsername,
+    showTikTokSection,
   );
   const youtubeInputAvailable = hasYoutubeInput(
     linkedYoutubeUrl,
@@ -402,6 +456,21 @@ function UnifiedChatContent({
             splitChatEnabled={splitChatEnabled}
             showDeletedMessages={true}
             renderThirdPartyEmotes={renderThirdPartyEmotesOnYoutube}
+            enableLazyHistory={false}
+          />
+        </div>
+      )}
+
+      {showHiddenTikTokChat && tiktokUsername && (
+        <div style={{ display: "none" }} aria-hidden="true">
+          <TikTokChat
+            username={tiktokUsername}
+            channel={selectedTwitchChannelName}
+            onMessages={handleTtMessages}
+            onConnectionChange={onTtConnectionChange}
+            fontSize={fontSize}
+            chatFont={chatFont}
+            splitChatEnabled={splitChatEnabled}
             enableLazyHistory={false}
           />
         </div>
@@ -472,6 +541,11 @@ function UnifiedChatContent({
               ytConnectionState={youtubeChatDisplay.ytConnectionState}
               ytLoading={youtubeChatDisplay.ytLoading}
               ytError={youtubeChatDisplay.ytError}
+              ttMessages={displayTtMessages}
+              tiktokUsername={tiktokUsername}
+              ttConnectionState={tiktokChatState}
+              ttLoading={ttConnectionState.loading}
+              ttError={ttConnectionState.error}
               twitchConnected={youtubeChatDisplay.twitchConnected}
               onReply={interactions.onReply}
               onMentionUser={interactions.onMentionUser}
@@ -527,6 +601,8 @@ function SplitChatContent({
   state,
   appProps,
   onYtConnectionChange,
+  ttConnectionState,
+  onTtConnectionChange,
   messageInputRef,
   onMentionUser,
   onOpenModTools,
@@ -593,6 +669,14 @@ function SplitChatContent({
     handleYtMessages,
     handleYtOptimisticMessage,
     handleYtOptimisticFailed,
+    tiktokUsername,
+    showTikTokSection,
+    ttMessages,
+    ttOptimisticMessages,
+    setShowTikTokSection,
+    handleTtMessages,
+    handleTtOptimisticMessage,
+    handleTtOptimisticFailed,
     handleSendMessage,
     slowModeWaitTime,
     followerModeMinutes,
@@ -717,6 +801,8 @@ function SplitChatContent({
       }
       linkedYoutubeUrl={linkedYoutubeUrl}
       showYoutubeSection={isVodPlayback ? false : state.showYoutubeSection}
+      linkedTikTokUsername={tiktokUsername ?? undefined}
+      showTikTokSection={isVodPlayback ? false : showTikTokSection}
       chatSplitRatio={chatSplitRatio}
       isDraggingChatSplit={isDraggingChatSplit}
       onSetIsDraggingChatSplit={setIsDraggingChatSplit}
@@ -729,6 +815,15 @@ function SplitChatContent({
       ytError={ytError}
       onSetManualVideoId={setManualVideoId}
       onSetShowYoutubeSection={setShowYoutubeSection}
+      ttMessages={ttMessages}
+      ttOptimisticMessages={ttOptimisticMessages}
+      ttLoading={ttConnectionState.loading}
+      ttError={ttConnectionState.error}
+      onSetShowTikTokSection={setShowTikTokSection}
+      onTtMessages={handleTtMessages}
+      onTtOptimisticMessage={handleTtOptimisticMessage}
+      onTtOptimisticFailed={handleTtOptimisticFailed}
+      onTtConnectionChange={onTtConnectionChange}
       fontSize={fontSize}
       chatFont={chatFont}
       splitChatEnabled={splitChatEnabled}

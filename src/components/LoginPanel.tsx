@@ -6,6 +6,7 @@ import {
   FaUsers,
   FaEye,
   FaYoutube,
+  FaTiktok,
   FaCog,
   FaTwitch,
   FaSignOutAlt,
@@ -56,7 +57,9 @@ interface LoginPanelProps {
   onYoutubeLogout?: () => void;
   onManageWatchlist?: () => void;
   onManageYoutubeLinks?: () => void;
+  onManageTikTokLinks?: () => void;
   linkedYoutubeChannelIds?: string[];
+  linkedTikTokChannelIds?: string[];
   onGoHome?: () => void;
   onRequestClose?: () => void;
   hasYoutubeSession: boolean;
@@ -69,6 +72,7 @@ interface ChannelListItemProps {
   channel: TwitchChannel;
   isSelected: boolean;
   isYoutubeLinked: boolean;
+  isTikTokLinked: boolean;
   isFavorite: boolean;
   /** Shows a live/offline indicator, including offline channels. */
   showStatus?: boolean;
@@ -113,6 +117,7 @@ function ChannelListItem({
   channel,
   isSelected,
   isYoutubeLinked,
+  isTikTokLinked,
   isFavorite,
   showStatus = false,
   onChannelChange,
@@ -130,13 +135,17 @@ function ChannelListItem({
         }}
         title={`${channel.displayName}${channel.gameName ? ` • ${channel.gameName}` : ""}`}
       >
-        {channel.profileImageUrl ? (
+        {channel.profileImageUrl || isYoutubeLinked || isTikTokLinked ? (
           <span className="channel-item-avatar-wrap">
-            <img
-              src={channel.profileImageUrl}
-              alt={channel.displayName}
-              className="channel-item-image"
-            />
+            {channel.profileImageUrl ? (
+              <img
+                src={channel.profileImageUrl}
+                alt={channel.displayName}
+                className="channel-item-image"
+              />
+            ) : (
+              <span className="channel-item-image channel-item-image--placeholder" />
+            )}
             {showStatus && <ChannelStatusDot isLive={isLive} />}
             {isYoutubeLinked && (
               <FaYoutube
@@ -145,16 +154,13 @@ function ChannelListItem({
                 title="YouTube linked"
               />
             )}
-          </span>
-        ) : isYoutubeLinked ? (
-          <span className="channel-item-avatar-wrap">
-            <span className="channel-item-image channel-item-image--placeholder" />
-            {showStatus && <ChannelStatusDot isLive={isLive} />}
-            <FaYoutube
-              size={13}
-              className="channel-item-yt-badge"
-              title="YouTube linked"
-            />
+            {isTikTokLinked && (
+              <FaTiktok
+                size={12}
+                className="channel-item-tiktok-badge"
+                title="TikTok linked"
+              />
+            )}
           </span>
         ) : null}
         <div className="channel-item-details">
@@ -184,6 +190,7 @@ interface ChannelListProps {
   channels: TwitchChannel[];
   selectedTwitchChannel: string;
   linkedYoutubeChannelIds: string[];
+  linkedTikTokChannelIds: string[];
   favoriteChannels: string[];
   showStatus?: boolean;
   onChannelChange?: (channelId: string) => void;
@@ -195,6 +202,7 @@ function ChannelList({
   channels,
   selectedTwitchChannel,
   linkedYoutubeChannelIds,
+  linkedTikTokChannelIds,
   favoriteChannels,
   showStatus,
   onChannelChange,
@@ -209,6 +217,7 @@ function ChannelList({
           channel={channel}
           isSelected={selectedTwitchChannel === channel.id}
           isYoutubeLinked={new Set(linkedYoutubeChannelIds).has(channel.id)}
+          isTikTokLinked={new Set(linkedTikTokChannelIds).has(channel.id)}
           isFavorite={new Set(favoriteChannels).has(channel.id)}
           showStatus={showStatus}
           onChannelChange={onChannelChange}
@@ -414,7 +423,9 @@ function LoginPanel({
   onYoutubeLogout,
   onManageWatchlist,
   onManageYoutubeLinks,
+  onManageTikTokLinks,
   linkedYoutubeChannelIds = EMPTY_STRING_ARRAY,
+  linkedTikTokChannelIds = EMPTY_STRING_ARRAY,
   onGoHome,
   onRequestClose,
   hasYoutubeSession,
@@ -520,6 +531,20 @@ function LoginPanel({
                     <FaYoutube size={14} />
                   </button>
                 )}
+                {!IS_TWITCH_ONLY && onManageTikTokLinks && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onManageTikTokLinks();
+                      onRequestClose?.();
+                    }}
+                    className="icon-button tiktok-icon-btn"
+                    title="Link TikTok accounts"
+                    aria-label="Link TikTok accounts"
+                  >
+                    <FaTiktok size={14} />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onTwitchLogout}
@@ -612,6 +637,7 @@ function LoginPanel({
                     channels={filteredChannels}
                     selectedTwitchChannel={selectedTwitchChannel}
                     linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+                    linkedTikTokChannelIds={linkedTikTokChannelIds}
                     favoriteChannels={favoriteChannels}
                     onChannelChange={onChannelChange}
                     onToggleFavorite={onToggleFavorite}
@@ -634,6 +660,7 @@ function LoginPanel({
                       channels={visibleModeratedChannels}
                       selectedTwitchChannel={selectedTwitchChannel}
                       linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+                      linkedTikTokChannelIds={linkedTikTokChannelIds}
                       favoriteChannels={favoriteChannels}
                       showStatus
                       onChannelChange={onChannelChange}

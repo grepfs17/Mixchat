@@ -2,6 +2,7 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import LiveNotification from "../LiveNotification";
 import WatchlistManager from "../WatchlistManager";
 import YouTubeLinker from "../YouTubeLinker";
+import TikTokLinker from "../TikTokLinker";
 import FavoriteChannelsModal from "../FavoriteChannelsModal";
 import StreamTransitionOverlay from "../StreamTransitionOverlay";
 import OnboardingWizard from "../OnboardingWizard";
@@ -23,7 +24,10 @@ interface AppModalsProps {
   allTwitchChannels: TwitchChannel[];
   showYoutubeLinker: boolean;
   setShowYoutubeLinker: Dispatch<SetStateAction<boolean>>;
+  showTikTokLinker: boolean;
+  setShowTikTokLinker: Dispatch<SetStateAction<boolean>>;
   notifyLinksChanged: () => void;
+  notifyTikTokLinksChanged: () => void;
   showFavoriteChannels: boolean;
   setShowFavoriteChannels: Dispatch<SetStateAction<boolean>>;
   favoriteChannels: string[];
@@ -50,7 +54,10 @@ export default function AppModals({
   allTwitchChannels,
   showYoutubeLinker,
   setShowYoutubeLinker,
+  showTikTokLinker,
+  setShowTikTokLinker,
   notifyLinksChanged,
+  notifyTikTokLinksChanged,
   showFavoriteChannels,
   setShowFavoriteChannels,
   favoriteChannels,
@@ -97,6 +104,14 @@ export default function AppModals({
           availableChannels={allTwitchChannels}
           onClose={() => setShowYoutubeLinker(false)}
           onLinksChanged={notifyLinksChanged}
+        />
+      )}
+
+      {showTikTokLinker && (
+        <TikTokLinker
+          availableChannels={allTwitchChannels}
+          onClose={() => setShowTikTokLinker(false)}
+          onLinksChanged={notifyTikTokLinksChanged}
         />
       )}
 

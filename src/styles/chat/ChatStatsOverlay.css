@@ -440,6 +440,10 @@
     color: #9146ff;
 }
 
+.chat-stats-user-platform.tiktok {
+    color: var(--color-tiktok);
+}
+
 .chat-stats-user-platform.youtube {
     color: #ff0000;
 }

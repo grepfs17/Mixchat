@@ -14,6 +14,7 @@ import { useChatSettings } from "../hooks/app/useChatSettings";
 import { useAutoDriveBackup } from "../hooks/app/useAutoDriveBackup";
 import { useYoutubeLink } from "../hooks/app/useYoutubeLink";
 import { useYoutubeStreams } from "../hooks/app/useYoutubeStreams";
+import { useTikTokLink } from "../hooks/app/useTikTokLink";
 import { useEmbedState } from "../hooks/app/useEmbedState";
 import { useUiState } from "../hooks/app/useUiState";
 import { useMyChannelInfo } from "../hooks/app/useMyChannelInfo";
@@ -154,6 +155,11 @@ export default function AppContainer() {
     channelKey: selectedTwitchChannel || selectedTwitchChannelName,
   });
   const {
+    linkedTikTokUsername,
+    linkedTikTokChannelIds,
+    notifyTikTokLinksChanged,
+  } = useTikTokLink({ selectedTwitchChannel });
+  const {
     videoRatio,
     isDragging,
     setIsDragging,
@@ -183,6 +189,8 @@ export default function AppContainer() {
     setShowWatchlistManager,
     showYoutubeLinker,
     setShowYoutubeLinker,
+    showTikTokLinker,
+    setShowTikTokLinker,
   } = useUiState();
   const myChannelInfo = useMyChannelInfo(sessions.twitch);
 
@@ -327,6 +335,7 @@ export default function AppContainer() {
           selectedTwitchChannel={selectedTwitchChannel}
           favoriteChannels={favoriteChannels}
           linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+          linkedTikTokChannelIds={linkedTikTokChannelIds}
           onToggleFavorite={toggleFavorite}
           onChannelSelect={handleChannelSelect}
           onTwitchLogin={handleTwitchLogin}
@@ -336,6 +345,7 @@ export default function AppContainer() {
           onYoutubeDriveLogin={handleYoutubeDriveLogin}
           onManageWatchlist={() => setShowWatchlistManager(true)}
           onManageYoutubeLinks={() => setShowYoutubeLinker(true)}
+          onManageTikTokLinks={() => setShowTikTokLinker(true)}
           onGoHome={() => {
             clearSelection();
             consumeInitialVod();
@@ -387,6 +397,7 @@ export default function AppContainer() {
               leftColumnVisible={leftColumnVisible}
               setLeftColumnVisible={setLeftColumnVisible}
               linkedYoutubeUrl={linkedYoutubeUrl}
+              linkedTikTokUsername={linkedTikTokUsername}
               youtubeStreams={youtubeStreams}
               playerType={playerType}
               setPlayerType={setPlayerType}
@@ -419,7 +430,10 @@ export default function AppContainer() {
           allTwitchChannels={allTwitchChannels}
           showYoutubeLinker={showYoutubeLinker}
           setShowYoutubeLinker={setShowYoutubeLinker}
+          showTikTokLinker={showTikTokLinker}
+          setShowTikTokLinker={setShowTikTokLinker}
           notifyLinksChanged={notifyLinksChanged}
+          notifyTikTokLinksChanged={notifyTikTokLinksChanged}
           showFavoriteChannels={showFavoriteChannels}
           setShowFavoriteChannels={setShowFavoriteChannels}
           favoriteChannels={favoriteChannels}

@@ -1,12 +1,12 @@
 # Mixchat
 
-Advanced Twitch and YouTube chat client with support for 7TV, BTTV, and FFZ emotes. It provides a unified interface for streaming environments, including stream replies, badges, and native HLS video support.
+Advanced Twitch, YouTube, and TikTok live chat client with support for 7TV, BTTV, and FFZ emotes. It provides a unified interface for streaming environments, including stream replies, badges, and native HLS video support.
 
 ![Mixchat Demo](public/demo/complete.webp)
 
 ## Core Features
 
-- Multi-platform integration for Twitch and YouTube chat.
+- Multi-platform integration for Twitch, YouTube, and TikTok live chat (Twitch stays the primary chat; YouTube and TikTok are linked per channel).
 - Extensive emote support from 7TV, BTTV, and FFZ.
 - Enhanced interactive features including stream replies and badges.
 - Native HLS support for viewing live streams.
@@ -39,6 +39,7 @@ bun install
 
 1. Copy `.env.example` to `.env`.
 2. Configure your Twitch and YouTube API credentials.
+3. Optionally set the TikTok variables to send messages from Mixchat (reading TikTok live chat works without them).
 
 ### Development
 

@@ -18,6 +18,7 @@
 |---------|---------|
 | `@twurple/chat` | Twitch IRC chat (anonymous read-only client-side connection) |
 | `youtubei.js` | YouTube InnerTube API (chat, metadata, player) |
+| `tiktok-live-connector` | TikTok LIVE WebSocket client (chat, gifts, super fan, subscriptions) |
 | `hls.js` | HLS video player for M3U8 streams |
 | `bgutils-js` | Bot guard utilities (PoToken generation for YouTube) |
 | `jsdom` | DOM environment for BotGuard PoToken generation in Node |
@@ -31,7 +32,7 @@ mixchat/
 │   ├── components/          # React components
 │   │   ├── chat/            # Chat UI (largest subsystem)
 │   │   │   ├── shared/      # Shared chat components (input, banners, panels, modals, empty states)
-│   │   │   ├── unified/     # Unified chat (merged Twitch+YouTube)
+│   │   │   ├── unified/     # Unified chat (merged Twitch+YouTube+TikTok)
 │   │   │   ├── display/     # Display-mode chat components
 │   │   │   ├── ChatApp.tsx  # Central chat orchestrator component
 │   │   │   ├── ChatAppChrome.tsx  # Chat banners + streamer tool chrome
@@ -52,6 +53,8 @@ mixchat/
 │   │   ├── Logo.astro       # Same wordmark for prerendered pages
 │   │   ├── OnboardingWizard.tsx  # First-run setup wizard
 │   │   ├── FirefoxTrackingProtectionModal.tsx  # Firefox ETP notice popup (home + global)
+│   │   ├── TikTokLinker.tsx # Sidebar modal for linking TikTok accounts to Twitch channels
+│   │   ├── LinkChannelPicker.tsx # Searchable followed-channel picker shared by YouTube/TikTok linkers
 │   │   └── ...              # Misc components (WatchlistManager, YouTubeLinker, etc.)
 │   ├── hooks/               # Custom React hooks
 │   │   ├── app/             # App-level hooks (auth, channels, settings, embed, stream monitor, onboarding, loading, selection)
@@ -66,6 +69,10 @@ mixchat/
 │   │   ├── twitchReply.ts   # Twitch reply mention-prefix stripping for quoted previews
 │   │   ├── youtube.ts       # YouTube InnerTube client (proxy-aware, PoToken, throttled)
 │   │   ├── youtubeStreamSelection.ts # Live-broadcast picker selection + persistence
+│   │   ├── tiktokLinks.ts   # TikTok username linking storage + username normalization
+│   │   ├── tiktokLive.ts    # Server-side TikTok connection factory + event/parser helpers
+│   │   ├── tiktokTypes.ts   # TikTok message shape shared by server and chat UI
+│   │   ├── tiktokChat.ts    # Client fetch wrapper for sending TikTok messages
 │   │   ├── emotes/          # Emote system (7TV, BTTV, FFZ, Twitch, search, parser)
 │   │   ├── songQueue/       # Song queue system (server+client: types, IDB, API, extraction)
 │   │   ├── musicPlayer/     # Music player (client-side IndexedDB)
@@ -115,7 +122,7 @@ mixchat/
 │   │   ├── auth/            # OAuth callback pages (twitch, youtube)
 │   │   ├── desktop/         # Desktop-only pages (twitch-activate redirect)
 │   │   ├── help/twitch-login.astro # Desktop Twitch login guide (auto-opens during device login)
-│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
+│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, tiktok-stream-chat, tiktok-send, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
 │   │       ├── auth/google/desktop/  # Tauri Google OAuth handoff start + poll
 │   │       └── desktop/open.ts       # Desktop-only system-browser opener
 │   ├── styles/              # CSS stylesheets (theme system, component styles)
@@ -132,6 +139,7 @@ mixchat/
 - **Auth**: OAuth popup → callback page → postMessage → parent window stores session in localStorage. The postMessage payload and the desktop poll responses carry profile fields and the access token only: refresh tokens stay in httpOnly cookies and never reach client JavaScript.
 - **Twitch Chat**: client-side `@twurple/chat` (anonymous read-only IRC) → `useTwitchChat` hook → `useChatMessages` → renders via ChatDisplay. Sending goes through `/api/twitch-proxy` (Helix Send Chat Message). Twitch caps messages at 500 characters (`TWITCH_CHAT_MESSAGE_LIMIT`), so the Twitch inputs show a character counter from 100 characters out, warn during the last 25, and flag over-limit messages. Giphy GIF chat messages (GIF Keyboard) are parsed from the IRC `gifs` tag (`start-end|<gifID>|<gifURL>`) in `src/lib/twitchGifs.ts` and rendered inline as `<img class="chat-gif">` in `TwitchMessageContent`. `@mentions` are rendered in the mentioned user's chat colour (username → colour map built from loaded messages in `src/lib/chatColors.ts`), and reply previews colour the `@author` header and strip a repeated `@author` prefix from the quoted content (`src/lib/twitchReply.ts`).
 - **YouTube Chat**: Server-side polling via `youtubei.js` InnerTube → SSE or periodic fetch → `YouTubeChat` component. All viewers share one anonymous session per video. The viewer's OAuth token is never attached to InnerTube requests, so the server cannot read moderator-only AutoMod holds. Held messages are reviewed in YouTube's own chat UI, where the current `Top chat` filter and approve/deny controls live. Guest chats that fail end after 30s with the HTTP status in the error message. A channel can run several broadcasts at once (landscape desktop plus vertical mobile), each with its own chat: `useYoutubeStreams` collects every live candidate from `/api/youtube-live`, prefers a landscape one by default, and keeps the viewer's pick (stored per Twitch channel) shared by the chat and the embed so switching streams never leaves them on different broadcasts. The picker appears in the chat header indicators and in the embed header when the YouTube player is active.
+- **TikTok Chat**: Twitch stays the primary chat; TikTok accounts are linked per Twitch channel in the separate `TikTokLinker` modal (stored under `mixchat_tiktok_links:v1`, included in settings backups). `GET /api/tiktok-stream-chat?username=<handle>` opens a shared server-side `tiktok-live-connector` session per handle and streams SSE events to `TikTokChat`. Chat comments, gifts (inline highlighted rows with gift name, count, and diamond total), and Super Fan / subscription events are shown; likes, follows, shares, joins, questions, and battles are ignored by design. Author avatars are not rendered, only usernames and TikTok badge labels. Gifts with the same message id update in place as combos progress. Sessions have a 30s disconnect grace period, idle reaping, heartbeats, and map offline/rate-limit errors to HTTP statuses. Sending is optional: when `TIKTOK_API_KEY` and `TIKTOK_SESSION_ID` are configured, `/api/tiktok-send` sends through `tiktok-live-connector` and the panel shows an input; otherwise the panel shows a read-only bar. TikTok messages merge into Unified chat with a TikTok platform tag and status indicator, and are stored in IndexedDB like the other platforms.
 - **Storage**: All user settings persisted to `localStorage` with versioned keys. Google Drive backup/restore available. Chat messages are additionally persisted to IndexedDB (`src/lib/chatHistoryStorage.ts`) for lazy-loading older history (see §11).
 - **Server State**: Song queue uses server-side in-memory store (`songQueueStore`) with live polling via API routes.
 
@@ -206,7 +214,7 @@ mixchat/
 
 - **Rendered limit vs stored limit**: chat surfaces only keep a bounded in-memory window (the "Max messages in chat" setting, default 200). Older messages stay in IndexedDB (retained for `CHAT_HISTORY_MAX_AGE_HOURS`, currently 5 days).
 - **Storage**: `src/lib/chatHistoryStorage.ts` persists every message keyed `platform:id` per channel. A `channel_timestamp` compound index (DB v4) backs paged reads via `getChannelHistory(channel, { before, limit, platforms })`, newest-first internally, returned ascending.
-- **Lazy loading**: `src/hooks/chat/useLazyChatHistory.ts` is shared by `ChatDisplay`, `UnifiedChat`, and `YouTubeChat`. Scrolling near the top fetches the next page, prepends it, and restores scroll position (anchoring) so the viewport does not jump. Loaded history is bounded by `maxHistory`.
+- **Lazy loading**: `src/hooks/chat/useLazyChatHistory.ts` is shared by `ChatDisplay`, `UnifiedChat`, `YouTubeChat`, and `TikTokChat`. Scrolling near the top fetches the next page, prepends it, and restores scroll position (anchoring) so the viewport does not jump. Loaded history is bounded by `maxHistory`.
 - **No gaps**: messages that roll off the front of the live window while it is full are absorbed into the loaded-history window, keeping the timeline contiguous. Removals from a not-yet-full window are treated as deletions and are **not** resurrected.
 - **Pruning**: `pruneMessages` runs hourly (and on mount) to drop records older than the retention window.
 
@@ -272,7 +280,8 @@ mixchat/
 
 ### 17. Chat layout (unified vs split vs official embed)
 
-- **Global default**: Global Settings → Chat → **Unify chats** (`unifyChatEnabled`, localStorage `mixchat_unify_chat`, default on). When on, `ChatAppContent` renders the merged `UnifiedChat`; when off, `SplitChatContent` renders Twitch chat and the YouTube chat/embed as separate panes. **Use official YouTube chat embed** (`useYoutubeEmbed`, localStorage `mixchat_use_youtube_embed`) replaces the custom YouTube chat when the layout is split. The global setters keep both flags mutually exclusive, and unified chat takes precedence if both are somehow saved as on.
+- **Global default**: Global Settings → Chat → **Unify chats** (`unifyChatEnabled`, localStorage `mixchat_unify_chat`, default on). When on, `ChatAppContent` renders the merged `UnifiedChat` (Twitch, YouTube, and linked TikTok chats together); when off, `SplitChatContent` renders Twitch chat and the YouTube chat/embed and linked TikTok panel as separate panes. **Use official YouTube chat embed** (`useYoutubeEmbed`, localStorage `mixchat_use_youtube_embed`) replaces the custom YouTube chat when the layout is split. The global setters keep both flags mutually exclusive, and unified chat takes precedence if both are somehow saved as on.
+- **TikTok in split vs unified**: with a linked TikTok account, `SplitChatContent` stacks a `TikTokPanel` beside the YouTube panel (both flex-share the secondary pane height) and `UnifiedChat` includes TikTok messages when unified mode is on; TikTok is read-only unless the server has `TIKTOK_API_KEY` and `TIKTOK_SESSION_ID` configured.
 - **Per-channel overrides**: under the checkbox, a searchable picker lists the Twitch following list (same `allTwitchChannels` threading as first-message marks) with a `Default` / `Unified` / `Split (custom YouTube chat)` / `Official YouTube embed` select per channel. Overrides are stored as a login-keyed map in `mixchat_unify_chat_channels` (`ChatLayoutChannelOverrides`, included in file and Google Drive backups) whose values are `unified`, `split`, or `embed`. A missing entry follows the global default. Saved overrides for channels that are no longer followed stay listed as stale rows so they can be cleared, and the picker's search stays available when only saved rows remain. `normalizeChatLayoutChannelOverrides` trims and lowercases keys and migrates legacy boolean values (`true` unified, `false` split) on load so imported or hand-edited maps resolve and can be removed.
 - **Resolution**: `resolveChatLayout` (`src/lib/chatLayout.ts`) matches the channel login case-insensitively and ignores surrounding whitespace. `ChatView` resolves the effective `unifyChatEnabled` and `useYoutubeEmbed` for `selectedTwitchChannelName` before passing them to `ChatApp`, so the layout branch, YouTube polling, and scroll behavior all use the same per-channel mode. Explicit per-channel choices win in both directions, including turning the official embed on or off for a single channel.
 - **Official YouTube chat (desktop)**: with the official embed enabled in the Tauri shell, `YouTubePanel` renders `DesktopYouTubeChat` (`src/components/chat/shared/DesktopYouTubeChat.tsx`, styles in `src/styles/chat/DesktopYouTubeChat.css`) as a placeholder while the shell places its own popout over the rectangle through `youtubeChatSync` / `youtubeChatDetach` (`src/lib/desktopShell.ts`). Panel toolbar styles live in `src/styles/chat/YouTubePanel.css`.

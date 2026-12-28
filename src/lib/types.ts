@@ -1,6 +1,6 @@
 import type { TwitchGif } from "./twitchGifs";
 
-export type Platform = "twitch" | "youtube";
+export type Platform = "twitch" | "youtube" | "tiktok";
 
 export const MAX_DISPLAYED_MESSAGES = 200;
 

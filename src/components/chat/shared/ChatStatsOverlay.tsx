@@ -9,7 +9,7 @@ import {
   MdRefresh,
   MdVisibilityOff,
 } from "react-icons/md";
-import { FaTwitch, FaYoutube } from "react-icons/fa";
+import { FaTiktok, FaTwitch, FaYoutube } from "react-icons/fa";
 import type { Platform } from "../../../lib/types";
 import {
   CHAT_STATS_WINDOWS,
@@ -47,6 +47,9 @@ interface ChatStatsOverlayProps {
 function platformIcon(platform: Platform) {
   if (platform === "youtube") {
     return <FaYoutube size={11} className="chat-stats-user-platform youtube" />;
+  }
+  if (platform === "tiktok") {
+    return <FaTiktok size={11} className="chat-stats-user-platform tiktok" />;
   }
   return <FaTwitch size={11} className="chat-stats-user-platform twitch" />;
 }

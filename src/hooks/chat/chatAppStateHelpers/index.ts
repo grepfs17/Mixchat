@@ -1,6 +1,7 @@
 export { useChatLayout } from "./useChatLayout";
 export { useStreamInfo } from "./useStreamInfo";
 export { useYouTubeSync } from "./useYouTubeSync";
+export { useTikTokSync } from "./useTikTokSync";
 export { useModeration } from "./useModeration";
 export { useChatMessages } from "./useChatMessages";
 export { useAutomodState } from "./useAutomodState";
