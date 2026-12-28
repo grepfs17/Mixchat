@@ -13,15 +13,25 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v6
-      - uses: anomalyco/opencode/github@latest
+      - name: Install opencode
+        run: curl -fsSL https://opencode.ai/install | bash
+      - name: Review pull request
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          model: opencode-go/glm-5.3-flash
-          use_github_token: true
-          prompt: |
-            Review this pull request:
-            - Check for code quality issues
-            - Look for potential bugs
-            - Suggest improvements
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          export PATH="$HOME/.opencode/bin:$PATH"
+          DIFF_FILE="$RUNNER_TEMP/pr.diff"
+          REVIEW_FILE="$RUNNER_TEMP/review.md"
+          gh pr diff "$PR_NUMBER" > "$DIFF_FILE"
+          PROMPT="Review pull request #${PR_NUMBER}: ${PR_TITLE}
+
+          The full diff is saved at ${DIFF_FILE}. Read it and inspect the repository as needed.
+          Focus on correctness bugs, security issues, and code quality regressions introduced by this change.
+          Do not modify files or post comments. Reply with a concise Markdown review grouped by severity."
+          opencode run --standalone --archived \
+            --model opencode-go/glm-5.3-flash \
+            "$PROMPT" > "$REVIEW_FILE"
+          gh pr comment "$PR_NUMBER" --body-file "$REVIEW_FILE"
