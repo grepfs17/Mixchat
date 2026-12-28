@@ -11,6 +11,10 @@ Advanced Twitch and YouTube chat client with support for 7TV, BTTV, and FFZ emot
 - Enhanced interactive features including stream replies and badges.
 - Native HLS support for viewing live streams.
 
+## Desktop App
+
+The desktop app is available at [Mixchat Desktop](https://github.com/grepfs17/MixchatDesktop).
+
 ## Technical Foundation
 
 - **Framework**: Astro 7.x
