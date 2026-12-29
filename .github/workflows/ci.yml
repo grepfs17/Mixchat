@@ -28,6 +28,8 @@ jobs:
 
       - run: bun --bun run type-check
 
+      - run: bun --bun run doctor
+
       - run: bun --bun run test
         env:
           PUBLIC_TWITCH_CLIENT_ID: ci-placeholder

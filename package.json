@@ -11,7 +11,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "type-check": "tsc --noEmit",
-    "doctor": "bunx react-doctor@latest --no-lint"
+    "doctor": "bunx react-doctor --no-lint"
   },
   "trustedDependencies": [
     "@parcel/watcher",
