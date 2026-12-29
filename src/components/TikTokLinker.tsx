@@ -13,8 +13,16 @@ import type { TikTokLink } from "../lib/tiktokLinks";
 import type { TwitchChannel } from "../components/AppContainer";
 import LinkChannelPicker from "./LinkChannelPicker";
 
+export interface TikTokOwnChannel {
+  id: string;
+  name: string;
+  displayName: string;
+  profileImageUrl?: string;
+}
+
 interface TikTokLinkerProps {
   availableChannels: TwitchChannel[];
+  ownChannel?: TikTokOwnChannel;
   onClose: () => void;
   onLinksChanged?: () => void;
 }
@@ -25,6 +33,8 @@ interface State {
   searchQuery: string;
   tiktokInput: string;
   error: string;
+  ownTiktokInput: string;
+  ownError: string;
   editingId: string | null;
   editValue: string;
   editError: string;
@@ -37,6 +47,9 @@ type Action =
   | { type: "SET_TIKTOK_INPUT"; payload: string }
   | { type: "RESET_ADD_FORM"; payload: TikTokLink[] }
   | { type: "SET_ADD_ERROR"; payload: string }
+  | { type: "SET_OWN_TIKTOK_INPUT"; payload: string }
+  | { type: "RESET_OWN_FORM"; payload: TikTokLink[] }
+  | { type: "SET_OWN_ERROR"; payload: string }
   | { type: "START_EDIT"; payload: { id: string; value: string } }
   | { type: "SET_EDIT_VALUE"; payload: string }
   | { type: "SET_EDIT_ERROR"; payload: string }
@@ -50,6 +63,8 @@ function initLinks(links: TikTokLink[]): State {
     searchQuery: "",
     tiktokInput: "",
     error: "",
+    ownTiktokInput: "",
+    ownError: "",
     editingId: null,
     editValue: "",
     editError: "",
@@ -81,6 +96,17 @@ function reducer(state: State, action: Action): State {
       };
     case "SET_ADD_ERROR":
       return { ...state, error: action.payload };
+    case "SET_OWN_TIKTOK_INPUT":
+      return { ...state, ownTiktokInput: action.payload, ownError: "" };
+    case "RESET_OWN_FORM":
+      return {
+        ...state,
+        tiktokLinks: action.payload,
+        ownTiktokInput: "",
+        ownError: "",
+      };
+    case "SET_OWN_ERROR":
+      return { ...state, ownError: action.payload };
     case "START_EDIT":
       return {
         ...state,
@@ -109,6 +135,7 @@ function reducer(state: State, action: Action): State {
 
 export default function TikTokLinker({
   availableChannels,
+  ownChannel,
   onClose,
   onLinksChanged,
 }: TikTokLinkerProps) {
@@ -119,6 +146,8 @@ export default function TikTokLinker({
     searchQuery,
     tiktokInput,
     error,
+    ownTiktokInput,
+    ownError,
     editingId,
     editValue,
     editError,
@@ -145,6 +174,26 @@ export default function TikTokLinker({
       dispatch({ type: "RESET_ADD_FORM", payload: getTikTokLinks() });
       onLinksChanged?.();
     }
+  };
+
+  const handleAddOwnLink = () => {
+    if (!ownChannel || !ownTiktokInput.trim()) return;
+    const username = normalizeTikTokUsername(ownTiktokInput);
+    if (!username) {
+      dispatch({
+        type: "SET_OWN_ERROR",
+        payload:
+          "Please enter a valid TikTok username or URL (e.g. @username or https://www.tiktok.com/@username/live)",
+      });
+      return;
+    }
+    addTikTokLink({
+      twitchChannelId: ownChannel.id,
+      twitchDisplayName: ownChannel.displayName,
+      tiktokUsername: username,
+    });
+    dispatch({ type: "RESET_OWN_FORM", payload: getTikTokLinks() });
+    onLinksChanged?.();
   };
 
   const handleRemoveLink = (twitchChannelId: string) => {
@@ -196,7 +245,7 @@ export default function TikTokLinker({
     tiktokLinks.some((l) => l.twitchChannelId === channelId);
 
   const unlinkedChannels = availableChannels.filter(
-    (c) => !isAlreadyLinked(c.id),
+    (c) => c.id !== ownChannel?.id && !isAlreadyLinked(c.id),
   );
   const filteredChannels =
     searchQuery.trim() === ""
@@ -231,6 +280,54 @@ export default function TikTokLinker({
           Link a TikTok account to a followed streamer to see their TikTok live
           chat
         </p>
+
+        {ownChannel && (
+          <div className="ytlinker-add-section">
+            <div className="ytlinker-inputs">
+              <div className="ytlinker-url-input">
+                <label
+                  className="ytlinker-label"
+                  htmlFor="tiktok-linker-own-input"
+                >
+                  Your TikTok channel (@{ownChannel.name})
+                </label>
+                <input
+                  id="tiktok-linker-own-input"
+                  type="text"
+                  placeholder="@yourusername or https://www.tiktok.com/@yourusername/live"
+                  aria-label="Your TikTok username or URL"
+                  value={ownTiktokInput}
+                  onChange={(e) => {
+                    dispatch({
+                      type: "SET_OWN_TIKTOK_INPUT",
+                      payload: e.target.value,
+                    });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (e.nativeEvent.isComposing || e.keyCode === 229)
+                        return;
+                      handleAddOwnLink();
+                    }
+                  }}
+                  className="ytlinker-search"
+                />
+              </div>
+            </div>
+
+            {ownError && <div className="ytlinker-error">{ownError}</div>}
+
+            <button
+              type="button"
+              className="ytlinker-add-button"
+              onClick={handleAddOwnLink}
+              disabled={!normalizeTikTokUsername(ownTiktokInput)}
+            >
+              <FaPlus /> Link your channel
+            </button>
+          </div>
+        )}
 
         <div className="ytlinker-add-section">
           <div className="ytlinker-inputs">
@@ -307,9 +404,11 @@ export default function TikTokLinker({
             <p className="ytlinker-empty">No TikTok accounts linked yet</p>
           ) : (
             tiktokLinks.map((link) => {
-              const channel = availableChannels.find(
-                (c) => c.id === link.twitchChannelId,
-              );
+              const channel =
+                availableChannels.find((c) => c.id === link.twitchChannelId) ||
+                (ownChannel?.id === link.twitchChannelId
+                  ? ownChannel
+                  : undefined);
               const isActive = link.active !== false;
               const isEditing = editingId === link.twitchChannelId;
               return (

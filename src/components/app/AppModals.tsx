@@ -110,6 +110,16 @@ export default function AppModals({
       {showTikTokLinker && (
         <TikTokLinker
           availableChannels={allTwitchChannels}
+          ownChannel={
+            twitchSession
+              ? {
+                  id: twitchSession.userId,
+                  name: twitchSession.username ?? twitchSession.displayName,
+                  displayName: twitchSession.displayName,
+                  profileImageUrl: twitchSession.profileImageUrl,
+                }
+              : undefined
+          }
           onClose={() => setShowTikTokLinker(false)}
           onLinksChanged={notifyTikTokLinksChanged}
         />

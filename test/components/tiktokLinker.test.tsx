@@ -85,4 +85,35 @@ describe("TikTokLinker component", () => {
     const linkButton = screen.getByRole("button", { name: /Link/i });
     expect(linkButton).toBeDisabled();
   });
+
+  it("links a TikTok channel to the logged-in Twitch account", async () => {
+    const onLinksChanged = vi.fn();
+    render(
+      <TikTokLinker
+        availableChannels={availableChannels}
+        ownChannel={{
+          id: "own-id",
+          name: "mylogin",
+          displayName: "My Login",
+        }}
+        onClose={vi.fn()}
+        onLinksChanged={onLinksChanged}
+      />,
+    );
+
+    expect(
+      screen.getByText("Your TikTok channel (@mylogin)"),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByLabelText("Your TikTok username or URL"),
+      "@my_tiktok",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Link your channel" }),
+    );
+
+    expect(getTikTokLinkForChannel("own-id")).toBe("my_tiktok");
+    expect(screen.getByText("@my_tiktok")).toBeInTheDocument();
+    expect(onLinksChanged).toHaveBeenCalled();
+  });
 });
