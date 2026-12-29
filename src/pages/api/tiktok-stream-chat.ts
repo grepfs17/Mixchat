@@ -15,18 +15,41 @@ import {
 import type { TikTokMessage } from "../../lib/tiktokTypes";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
-const MAX_ACTIVE_SESSIONS = parseInt(
-  process.env.TIKTOK_MAX_SESSIONS || "200",
-  10,
+function parsePositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const MAX_ACTIVE_SESSIONS = parsePositiveIntEnv("TIKTOK_MAX_SESSIONS", 200);
+const MAX_SESSIONS_PER_IP = parsePositiveIntEnv(
+  "TIKTOK_MAX_SESSIONS_PER_IP",
+  5,
 );
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
 const SESSION_GRACE_PERIOD_MS = 30_000;
 
+const SSE_HEADERS = {
+  "Content-Type": "text/event-stream; charset=utf-8",
+  "Cache-Control": "no-cache, no-store, no-transform",
+  Connection: "keep-alive",
+  "X-Accel-Buffering": "no",
+};
+
+interface IpReservation {
+  ip: string;
+  sessionKey: string;
+  released: boolean;
+}
+
 interface SSEClient {
   id: string;
   controller: ReadableStreamDefaultController;
   connectedAt: number;
+  reservation: IpReservation;
+  released: boolean;
 }
 
 interface TikTokSession {
@@ -43,7 +66,30 @@ interface TikTokSession {
   setup: Promise<void>;
 }
 
-const activeSessions = new Map<string, TikTokSession>();
+interface StreamErrorPayload {
+  error: string;
+  status: number;
+  retryable: boolean;
+  details?: string;
+}
+
+interface TikTokStreamChatGlobals {
+  __mixchatTikTokSessions?: Map<string, TikTokSession>;
+  __mixchatTikTokIpSessions?: Map<string, Map<string, number>>;
+  __mixchatTikTokReaper?: ReturnType<typeof setInterval>;
+  __mixchatTikTokShutdown?: () => void;
+}
+
+const globals = globalThis as typeof globalThis & TikTokStreamChatGlobals;
+const activeSessions =
+  globals.__mixchatTikTokSessions ?? new Map<string, TikTokSession>();
+globals.__mixchatTikTokSessions = activeSessions;
+const ipSessions =
+  globals.__mixchatTikTokIpSessions ??
+  new Map<string, Map<string, number>>();
+globals.__mixchatTikTokIpSessions = ipSessions;
+
+const textEncoder = new TextEncoder();
 
 function sseEvent(data: string, event?: string, id?: string): string {
   let out = "";
@@ -53,6 +99,63 @@ function sseEvent(data: string, event?: string, id?: string): string {
   return out;
 }
 
+function enqueueSse(
+  controller: ReadableStreamDefaultController,
+  data: string,
+  event?: string,
+  id?: string,
+): void {
+  controller.enqueue(textEncoder.encode(sseEvent(data, event, id)));
+}
+
+function sseStreamErrorResponse(payload: StreamErrorPayload): Response {
+  const stream = new ReadableStream({
+    start(controller) {
+      enqueueSse(controller, JSON.stringify(payload), "stream-error");
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
+
+function reserveIpSession(
+  ip: string,
+  sessionKey: string,
+): IpReservation | null {
+  let sessions = ipSessions.get(ip);
+  if (!sessions) {
+    sessions = new Map<string, number>();
+    ipSessions.set(ip, sessions);
+  }
+  if (!sessions.has(sessionKey) && sessions.size >= MAX_SESSIONS_PER_IP) {
+    return null;
+  }
+  sessions.set(sessionKey, (sessions.get(sessionKey) ?? 0) + 1);
+  return { ip, sessionKey, released: false };
+}
+
+function releaseReservation(reservation: IpReservation): void {
+  if (reservation.released) return;
+  reservation.released = true;
+  const { ip, sessionKey } = reservation;
+  const sessions = ipSessions.get(ip);
+  if (!sessions) return;
+  const remaining = (sessions.get(sessionKey) ?? 0) - 1;
+  if (remaining > 0) {
+    sessions.set(sessionKey, remaining);
+  } else {
+    sessions.delete(sessionKey);
+  }
+  if (sessions.size === 0) ipSessions.delete(ip);
+}
+
+function releaseClient(session: TikTokSession, client: SSEClient): void {
+  if (client.released) return;
+  client.released = true;
+  session.clients.delete(client.id);
+  releaseReservation(client.reservation);
+}
+
 function broadcast(
   session: TikTokSession,
   event: string,
@@ -60,16 +163,16 @@ function broadcast(
   msgId?: string,
 ) {
   const payload = JSON.stringify(data);
-  const deadClients: string[] = [];
-  for (const [clientId, client] of session.clients) {
+  const deadClients: SSEClient[] = [];
+  for (const client of session.clients.values()) {
     try {
-      client.controller.enqueue(sseEvent(payload, event, msgId));
+      enqueueSse(client.controller, payload, event, msgId);
     } catch {
-      deadClients.push(clientId);
+      deadClients.push(client);
     }
   }
-  for (const id of deadClients) {
-    session.clients.delete(id);
+  for (const client of deadClients) {
+    releaseClient(session, client);
   }
 }
 
@@ -79,17 +182,17 @@ function closeClients(
   data?: unknown,
 ) {
   const payload = data === undefined ? undefined : JSON.stringify(data);
-  for (const client of session.clients.values()) {
+  for (const client of [...session.clients.values()]) {
     try {
       if (event && payload !== undefined) {
-        client.controller.enqueue(sseEvent(payload, event));
+        enqueueSse(client.controller, payload, event);
       }
     } catch {}
     try {
       client.controller.close();
     } catch {}
+    releaseClient(session, client);
   }
-  session.clients.clear();
 }
 
 function stopSession(session: TikTokSession) {
@@ -99,6 +202,7 @@ function stopSession(session: TikTokSession) {
     clearTimeout(session.destroyTimer);
     session.destroyTimer = null;
   }
+  closeClients(session);
   if (activeSessions.get(session.key) === session) {
     activeSessions.delete(session.key);
   }
@@ -113,7 +217,11 @@ function endSession(session: TikTokSession) {
 
 function failSession(session: TikTokSession, error: string) {
   if (session.stopping) return;
-  closeClients(session, "stream-error", { error });
+  closeClients(session, "stream-error", {
+    error,
+    status: 0,
+    retryable: true,
+  });
   stopSession(session);
 }
 
@@ -146,17 +254,24 @@ function reapIdleSessions() {
   }
 }
 
-setInterval(reapIdleSessions, 60_000);
-
 function shutdownActiveSessions() {
   for (const session of activeSessions.values()) {
-    closeClients(session);
     stopSession(session);
   }
   activeSessions.clear();
+  ipSessions.clear();
 }
-process.on("SIGTERM", shutdownActiveSessions);
-process.on("SIGINT", shutdownActiveSessions);
+
+if (!globals.__mixchatTikTokReaper) {
+  const reaper = setInterval(reapIdleSessions, 60_000);
+  reaper.unref?.();
+  globals.__mixchatTikTokReaper = reaper;
+}
+if (!globals.__mixchatTikTokShutdown) {
+  globals.__mixchatTikTokShutdown = shutdownActiveSessions;
+  process.on("SIGTERM", shutdownActiveSessions);
+  process.on("SIGINT", shutdownActiveSessions);
+}
 
 function evictOldestIdleSessionIfNeeded(): void {
   if (activeSessions.size < MAX_ACTIVE_SESSIONS) return;
@@ -288,41 +403,49 @@ function tiktokErrorName(err: unknown): string {
   return e?.constructor?.name || e?.name || "";
 }
 
-function setupErrorResponse(err: unknown): Response {
-  const json = (body: unknown, status: number, extra?: Record<string, string>) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "Content-Type": "application/json", ...extra },
-    });
-
+function setupErrorDetails(err: unknown): StreamErrorPayload {
   const name = tiktokErrorName(err);
   const rawMsg = err instanceof Error ? err.message : String(err);
+  const devDetails =
+    import.meta.env.MODE === "development" ? { details: rawMsg } : {};
 
   if (rawMsg === "TIKTOK_CAPACITY") {
-    return json(
-      { error: "TikTok chat is at capacity, try again later" },
-      503,
-      { "Retry-After": "30" },
-    );
+    return {
+      error: "TikTok chat is at capacity, try again later",
+      status: 503,
+      retryable: true,
+      ...devDetails,
+    };
   }
   if (name === "InvalidUniqueIdError" || rawMsg === "INVALID_USERNAME") {
-    return json({ error: "Invalid TikTok username" }, 400);
+    return {
+      error: "Invalid TikTok username",
+      status: 400,
+      retryable: false,
+      ...devDetails,
+    };
   }
   if (
     name === "UserOfflineError" ||
     /isn't online|not online|offline/i.test(rawMsg)
   ) {
-    return json({ error: "TikTok user is not live" }, 404);
+    return {
+      error: "TikTok user is not live",
+      status: 404,
+      retryable: false,
+      ...devDetails,
+    };
   }
   if (
     name === "SignatureRateLimitError" ||
     /rate limit|too many requests|\b429\b/i.test(rawMsg)
   ) {
-    return json(
-      { error: "TikTok chat is rate-limited, try again shortly" },
-      429,
-      { "Retry-After": "60" },
-    );
+    return {
+      error: "TikTok chat is rate-limited, try again shortly",
+      status: 429,
+      retryable: true,
+      ...devDetails,
+    };
   }
   if (
     name === "PremiumFeatureError" ||
@@ -330,65 +453,97 @@ function setupErrorResponse(err: unknown): Response {
     name === "SignAPIError" ||
     /requires an API key|paid plan/i.test(rawMsg)
   ) {
-    return json(
-      { error: "TikTok chat is temporarily unavailable" },
-      503,
-      { "Retry-After": "30" },
-    );
+    return {
+      error: "TikTok chat is temporarily unavailable",
+      status: 503,
+      retryable: true,
+      ...devDetails,
+    };
   }
   console.error("[TikTok Chat] Failed to set up chat for", rawMsg);
-  return json(
-    {
-      error: "Failed to connect to TikTok chat",
-      ...(import.meta.env.MODE === "development" ? { details: rawMsg } : {}),
-    },
-    502,
-  );
+  return {
+    error: "Failed to connect to TikTok chat",
+    status: 502,
+    retryable: true,
+    ...devDetails,
+  };
 }
 
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse("TikTok");
 
-  if (!checkRateLimit(`${clientAddress(request)}:tiktok-stream-chat`, 60, 60_000)) {
-    return new Response(JSON.stringify({ error: "Too many requests" }), {
+  const ip = clientAddress(request);
+  if (!checkRateLimit(`${ip}:tiktok-stream-chat`, 60, 60_000)) {
+    return sseStreamErrorResponse({
+      error: "Too many requests",
       status: 429,
-      headers: { "Content-Type": "application/json", "Retry-After": "60" },
+      retryable: true,
     });
   }
 
   const rawUsername = url.searchParams.get("username");
   if (!rawUsername) {
-    return new Response(
-      JSON.stringify({ error: "username query parameter is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
+    return sseStreamErrorResponse({
+      error: "username query parameter is required",
+      status: 400,
+      retryable: false,
+    });
   }
   const username = normalizeTikTokUsername(rawUsername);
   if (!username) {
-    return new Response(JSON.stringify({ error: "Invalid TikTok username" }), {
+    return sseStreamErrorResponse({
+      error: "Invalid TikTok username",
       status: 400,
-      headers: { "Content-Type": "application/json" },
+      retryable: false,
     });
   }
 
   reapIdleSessions();
 
+  const sessionKey = username.toLowerCase();
+  const reservation = reserveIpSession(ip, sessionKey);
+  if (!reservation) {
+    return sseStreamErrorResponse({
+      error: "Too many concurrent TikTok chats",
+      status: 429,
+      retryable: true,
+    });
+  }
+
   let session: TikTokSession;
   try {
     session = await ensureSession(username);
   } catch (err) {
-    return setupErrorResponse(err);
+    releaseReservation(reservation);
+    return sseStreamErrorResponse(setupErrorDetails(err));
   }
 
   const clientId = `${session.key}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  let client: SSEClient | null = null;
 
   const stream = new ReadableStream({
     start(controller) {
-      const client: SSEClient = {
+      if (session.stopping) {
+        enqueueSse(
+          controller,
+          JSON.stringify({
+            error: "TikTok chat session ended",
+            status: 503,
+            retryable: true,
+          }),
+          "stream-error",
+        );
+        controller.close();
+        releaseReservation(reservation);
+        return;
+      }
+      client = {
         id: clientId,
         controller,
         connectedAt: Date.now(),
+        reservation,
+        released: false,
       };
       session.clients.set(clientId, client);
       session.lastUpdate = Date.now();
@@ -397,22 +552,19 @@ export const GET: APIRoute = async ({ request, url }) => {
         session.destroyTimer = null;
       }
 
-      controller.enqueue(
-        sseEvent(
-          JSON.stringify({
-            messages: session.messages,
-            count: session.messages.length,
-            canSend: session.canSend,
-          }),
-          "connected",
-        ),
+      enqueueSse(
+        controller,
+        JSON.stringify({
+          messages: session.messages,
+          count: session.messages.length,
+          canSend: session.canSend,
+        }),
+        "connected",
       );
 
       heartbeatInterval = setInterval(() => {
         try {
-          controller.enqueue(
-            sseEvent(JSON.stringify({ ping: true }), "heartbeat"),
-          );
+          enqueueSse(controller, JSON.stringify({ ping: true }), "heartbeat");
         } catch {
           if (heartbeatInterval) {
             clearInterval(heartbeatInterval);
@@ -430,7 +582,11 @@ export const GET: APIRoute = async ({ request, url }) => {
         clearInterval(heartbeatInterval);
         heartbeatInterval = null;
       }
-      session.clients.delete(clientId);
+      if (client) {
+        releaseClient(session, client);
+      } else {
+        releaseReservation(reservation);
+      }
       session.lastUpdate = Date.now();
       console.log(
         `[TikTok Chat] SSE client disconnected: ${clientId} (${session.clients.size} remaining for ${session.username})`,
@@ -448,12 +604,5 @@ export const GET: APIRoute = async ({ request, url }) => {
     },
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-store, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-    },
-  });
+  return new Response(stream, { headers: SSE_HEADERS });
 };

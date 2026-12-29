@@ -235,7 +235,6 @@ export function useChatAppState({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    getTtMessageText,
   } = useTikTokSync({
     linkedTikTokUsername,
     selectedTwitchChannelName,
@@ -844,7 +843,6 @@ export function useChatAppState({
     showTikTokSection,
     ttMessages,
     ttOptimisticMessages,
-    getTtMessageText,
     badgesReady,
     isModerator,
     isLeadModerator,

@@ -25,7 +25,6 @@ interface SplitChatProps {
   ytError: string | null;
   onSetManualVideoId: (id: string) => void;
   onSetShowYoutubeSection: (show: boolean) => void;
-  ttMessages: TikTokMessage[];
   ttOptimisticMessages: TikTokMessage[];
   ttLoading: boolean;
   ttError: string | null;
@@ -85,7 +84,6 @@ export default function SplitChat({
   ytError,
   onSetManualVideoId,
   onSetShowYoutubeSection,
-  ttMessages,
   ttOptimisticMessages,
   ttLoading,
   ttError,
@@ -165,7 +163,6 @@ export default function SplitChat({
               style={{ flex: 1, minHeight: 0 }}
               tiktokUsername={linkedTikTokUsername}
               channel={channelName}
-              ttMessages={ttMessages}
               ttOptimisticMessages={ttOptimisticMessages}
               ttLoading={ttLoading}
               ttError={ttError}

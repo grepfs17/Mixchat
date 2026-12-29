@@ -11,7 +11,6 @@ import type { TikTokMessage } from "../unified/types";
 interface TikTokPanelProps {
   tiktokUsername: string;
   channel?: string;
-  ttMessages: TikTokMessage[];
   ttOptimisticMessages: TikTokMessage[];
   ttLoading: boolean;
   ttError: string | null;
@@ -42,7 +41,6 @@ interface TikTokPanelProps {
 export default function TikTokPanel({
   tiktokUsername,
   channel,
-  ttMessages,
   ttOptimisticMessages,
   ttLoading,
   ttError,

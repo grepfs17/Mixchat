@@ -6,6 +6,10 @@ import { useScrollToBottomOnKeyboard } from "../../../hooks/chat/useScrollToBott
 import { useLazyChatHistory } from "../../../hooks/chat/useLazyChatHistory";
 import { useFirstMessageIds } from "../../../hooks/chat/useFirstMessageIds";
 import { saveMessage } from "../../../lib/chatHistoryStorage";
+import {
+  getTikTokMessageText,
+  getUnmatchedTikTokOptimistic,
+} from "../../../lib/tiktokMessages";
 import { TikTokMessageContent } from "./TikTokMessageContent";
 import type { TikTokMessage } from "../unified/types";
 
@@ -46,14 +50,12 @@ interface SSEUpdateEvent {
 
 interface SSEErrorEvent {
   error: string;
+  status?: number;
+  retryable?: boolean;
 }
 
 interface SSEEndEvent {
   reason: string;
-}
-
-function getTextContent(m: TikTokMessage) {
-  return m.parts.map((p) => p.text || "").join("");
 }
 
 const EMPTY_KEY_SET: ReadonlySet<string> = new Set();
@@ -217,18 +219,9 @@ export default function TikTokChat({
   const [reloadKey, setReloadKey] = useState(0);
 
   const mergedMessages = useMemo(() => {
-    if (!optimisticMessages?.length) return messages;
-    const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
-    const realKeys = new Set(
-      messages.map(
-        (m) => `${norm(getTextContent(m))}|${m.messageType || ""}`,
-      ),
-    );
-    const unmatched = optimisticMessages.filter(
-      (opt) =>
-        !realKeys.has(
-          `${norm(getTextContent(opt))}|${opt.messageType || ""}`,
-        ),
+    const unmatched = getUnmatchedTikTokOptimistic(
+      messages,
+      optimisticMessages ?? [],
     );
     return unmatched.length ? [...messages, ...unmatched] : messages;
   }, [messages, optimisticMessages]);
@@ -314,7 +307,6 @@ export default function TikTokChat({
     if (!username) return () => {};
 
     let isMounted = true;
-    const probeAbort = new AbortController();
     const sessionChanged =
       prevSessionRef.current?.username !== username ||
       prevSessionRef.current?.channel !== channel;
@@ -327,7 +319,25 @@ export default function TikTokChat({
     onCanSendChange?.(false);
     if (sessionChanged) setMessages([]);
 
-    const connect = async () => {
+    const persistMessage = (msg: TikTokMessage) => {
+      if (channel === undefined) return;
+      saveMessage(
+        {
+          id: msg.id,
+          platform: "tiktok",
+          author: msg.author,
+          content: getTikTokMessageText(msg),
+          parts: msg.parts,
+          timestamp: msg.timestamp,
+          authorChannelId: msg.authorChannelId,
+          badges: msg.badges as any,
+          messageType: msg.messageType as any,
+        } as any,
+        channel,
+      );
+    };
+
+    const connect = () => {
       if (!isMounted) return;
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
@@ -335,74 +345,56 @@ export default function TikTokChat({
       }
 
       const sseUrl = `/api/tiktok-stream-chat?username=${encodeURIComponent(username)}`;
-
-      try {
-        const probeRes = await fetch(sseUrl, {
-          method: "GET",
-          signal: probeAbort.signal,
-        });
-        if (!probeRes.ok) {
-          let errorMsg = `Connection failed (${probeRes.status})`;
-          try {
-            const errData = await probeRes.json();
-            if (errData.error) errorMsg = errData.error;
-          } catch {}
-          if (!isMounted) return;
-          setIsConnected(false);
-          setIsLoading(false);
-          setError(errorMsg);
-          errorRef.current = errorMsg;
-          const isPermanentClientError =
-            probeRes.status >= 400 &&
-            probeRes.status < 500 &&
-            probeRes.status !== 429;
-          if (isPermanentClientError) return;
-          const delay = Math.min(5000 + retryCountRef.current * 5000, 60000);
-          retryCountRef.current++;
-          reconnectTimerRef.current = setTimeout(() => {
-            if (isMounted) {
-              setError(null);
-              errorRef.current = null;
-              setIsLoading(true);
-              connect();
-            }
-          }, delay);
-          return;
-        }
-        probeRes.body?.cancel();
-      } catch (err) {
-        if (probeAbort.signal.aborted) return;
-      }
-
-      if (!isMounted) return;
-
       const es = new EventSource(sseUrl);
       eventSourceRef.current = es;
+      let connectionClosed = false;
+
+      const closeAndRetry = (errorMsg: string, retryable = true) => {
+        if (!isMounted || connectionClosed) return;
+        connectionClosed = true;
+        setIsConnected(false);
+        setIsLoading(false);
+        setError(errorMsg);
+        errorRef.current = errorMsg;
+        if (eventSourceRef.current === es) eventSourceRef.current = null;
+        es.close();
+        if (!retryable) return;
+        const delay = Math.min(3000 + retryCountRef.current * 2000, 30000);
+        retryCountRef.current++;
+        reconnectTimerRef.current = setTimeout(() => {
+          if (!isMounted) return;
+          setError(null);
+          errorRef.current = null;
+          setIsLoading(true);
+          connect();
+        }, delay);
+      };
+
+      const parseData = <T,>(e: Event): T | null => {
+        try {
+          return JSON.parse((e as MessageEvent).data) as T;
+        } catch {
+          return null;
+        }
+      };
 
       es.addEventListener("connected", (e: Event) => {
         if (!isMounted) return;
-        const data = JSON.parse((e as MessageEvent).data) as SSEConnectedEvent;
-        onCanSendChange?.(Boolean(data.canSend));
-        const fetchedMessages = (data.messages || []).map(parseSseMessage);
-
-        if (channel !== undefined) {
-          for (const m of fetchedMessages) {
-            saveMessage(
-              {
-                id: m.id,
-                platform: "tiktok",
-                author: m.author,
-                content: getTextContent(m),
-                parts: m.parts,
-                timestamp: m.timestamp,
-                authorChannelId: m.authorChannelId,
-                badges: m.badges as any,
-                messageType: m.messageType as any,
-              } as any,
-              channel,
-            );
-          }
+        const data = parseData<SSEConnectedEvent>(e);
+        if (!data || !Array.isArray(data.messages)) {
+          closeAndRetry("Invalid response from TikTok chat");
+          return;
         }
+        let fetchedMessages: TikTokMessage[];
+        try {
+          fetchedMessages = data.messages.map(parseSseMessage);
+        } catch {
+          closeAndRetry("Invalid response from TikTok chat");
+          return;
+        }
+        onCanSendChange?.(Boolean(data.canSend));
+
+        for (const m of fetchedMessages) persistMessage(m);
 
         setMessages((prev) => {
           const uniqueMap = new Map<string, TikTokMessage>();
@@ -423,24 +415,19 @@ export default function TikTokChat({
 
       es.addEventListener("message", (e: Event) => {
         if (!isMounted) return;
-        const msg = parseSseMessage(JSON.parse((e as MessageEvent).data));
-
-        if (channel !== undefined) {
-          saveMessage(
-            {
-              id: msg.id,
-              platform: "tiktok",
-              author: msg.author,
-              content: getTextContent(msg),
-              parts: msg.parts,
-              timestamp: msg.timestamp,
-              authorChannelId: msg.authorChannelId,
-              badges: msg.badges as any,
-              messageType: msg.messageType as any,
-            } as any,
-            channel,
-          );
+        const data = parseData<any>(e);
+        if (!data || typeof data !== "object") {
+          closeAndRetry("Invalid message from TikTok chat");
+          return;
         }
+        let msg: TikTokMessage;
+        try {
+          msg = parseSseMessage(data);
+        } catch {
+          closeAndRetry("Invalid message from TikTok chat");
+          return;
+        }
+        persistMessage(msg);
 
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
@@ -452,12 +439,21 @@ export default function TikTokChat({
 
       es.addEventListener("update", (e: Event) => {
         if (!isMounted) return;
-        const payload = JSON.parse((e as MessageEvent).data) as
-          | SSEUpdateEvent
-          | TikTokMessage;
-        const msg = parseSseMessage(
-          "message" in payload ? payload.message : payload,
-        );
+        const payload = parseData<SSEUpdateEvent | TikTokMessage>(e);
+        if (!payload || typeof payload !== "object") {
+          closeAndRetry("Invalid message from TikTok chat");
+          return;
+        }
+        let msg: TikTokMessage;
+        try {
+          msg = parseSseMessage(
+            "message" in payload ? payload.message : payload,
+          );
+        } catch {
+          closeAndRetry("Invalid message from TikTok chat");
+          return;
+        }
+        persistMessage(msg);
         setMessages((prev) => {
           const idx = prev.findIndex((m) => m.id === msg.id);
           if (idx === -1) {
@@ -473,65 +469,33 @@ export default function TikTokChat({
 
       es.addEventListener("stream-error", (e: Event) => {
         if (!isMounted) return;
-        let errorMsg: string;
-        try {
-          const data = JSON.parse((e as MessageEvent).data) as SSEErrorEvent;
-          errorMsg = data.error;
-        } catch {
-          errorMsg = "Connection lost";
+        const data = parseData<SSEErrorEvent>(e);
+        if (!data || typeof data.error !== "string") {
+          closeAndRetry("Connection lost");
+          return;
         }
-        setIsConnected(false);
-        setIsLoading(false);
-        setError(errorMsg);
-        errorRef.current = errorMsg;
-        es.close();
-        eventSourceRef.current = null;
-
-        const delay = Math.min(3000 + retryCountRef.current * 2000, 30000);
-        retryCountRef.current++;
-        reconnectTimerRef.current = setTimeout(() => {
-          if (isMounted) {
-            setError(null);
-            errorRef.current = null;
-            connect();
-          }
-        }, delay);
+        const status = data.status ?? 0;
+        const retryable =
+          data.retryable ??
+          (status === 0 || status === 429 || status >= 500);
+        closeAndRetry(data.error, retryable);
       });
 
       es.addEventListener("end", (e: Event) => {
         if (!isMounted) return;
-        const data = JSON.parse((e as MessageEvent).data) as SSEEndEvent;
+        const data = parseData<SSEEndEvent>(e);
+        if (!data) {
+          closeAndRetry("Invalid response from TikTok chat");
+          return;
+        }
         console.log("[TikTokChat] Stream ended:", data.reason);
-        setIsConnected(false);
-        setIsLoading(false);
-        setError("Live stream has ended");
-        es.close();
-        eventSourceRef.current = null;
+        closeAndRetry("Live stream has ended", false);
       });
 
       es.onerror = () => {
         if (!isMounted) return;
-        retryCountRef.current++;
-        setIsConnected(false);
-        if (!errorRef.current) {
-          setError("Connection lost");
-          errorRef.current = "Connection lost";
-        }
-        setIsLoading(false);
-
-        if (retryCountRef.current > 5) {
-          es.close();
-          eventSourceRef.current = null;
-          const delay = Math.min(3000 + retryCountRef.current * 2000, 30000);
-          reconnectTimerRef.current = setTimeout(() => {
-            if (isMounted) {
-              setError(null);
-              errorRef.current = null;
-              setIsLoading(true);
-              connect();
-            }
-          }, delay);
-        }
+        if (eventSourceRef.current !== es) return;
+        closeAndRetry("Connection lost", true);
       };
     };
 
@@ -539,7 +503,6 @@ export default function TikTokChat({
 
     return () => {
       isMounted = false;
-      probeAbort.abort();
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;

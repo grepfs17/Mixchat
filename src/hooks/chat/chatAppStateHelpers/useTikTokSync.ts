@@ -1,5 +1,6 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import type { TikTokMessage } from "../../../components/chat/unified/types";
+import { getUnmatchedTikTokOptimistic } from "../../../lib/tiktokMessages";
 
 export interface UseTikTokSyncOptions {
   linkedTikTokUsername?: string | null;
@@ -17,7 +18,6 @@ export interface UseTikTokSyncReturn {
   handleTtMessages: (msgs: TikTokMessage[]) => void;
   handleTtOptimisticMessage: (id: string, text: string) => void;
   handleTtOptimisticFailed: (id: string) => void;
-  getTtMessageText: (m: TikTokMessage) => string;
 }
 
 export function useTikTokSync({
@@ -49,40 +49,20 @@ export function useTikTokSync({
     setTtOptimisticMessages([]);
   }
 
-  const getTtMessageText = useCallback(
-    (m: TikTokMessage) => m.parts.map((p) => p.text || "").join(""),
-    [],
-  );
-
-  const handleTtMessages = useCallback(
-    (msgs: TikTokMessage[]) => {
-      setTtOptimisticMessages((prev) => {
-        if (!prev.length) return prev;
-        const norm = (s: string) => s.normalize("NFKC").trim().toLowerCase();
-        const realKeys = new Set(
-          msgs.map(
-            (m) =>
-              `${norm(getTtMessageText(m))}|${m.messageType || ""}`,
-          ),
-        );
-        const remaining = prev.filter(
-          (opt) =>
-            !realKeys.has(
-              `${norm(getTtMessageText(opt))}|${opt.messageType || ""}`,
-            ),
-        );
-        return remaining.length === prev.length ? prev : remaining;
-      });
-      setTtMessages(msgs);
-    },
-    [getTtMessageText],
-  );
+  const handleTtMessages = useCallback((msgs: TikTokMessage[]) => {
+    setTtOptimisticMessages((prev) => {
+      const remaining = getUnmatchedTikTokOptimistic(msgs, prev);
+      return remaining.length === prev.length ? prev : remaining;
+    });
+    setTtMessages(msgs);
+  }, []);
 
   const handleTtOptimisticMessage = useCallback(
     (id: string, text: string) => {
       const optimistic: TikTokMessage = {
         id,
         author: "You",
+        authorChannelId: linkedTikTokUsername ?? undefined,
         parts: [{ type: "text", text }],
         timestamp: new Date(),
         optimistic: true,
@@ -92,7 +72,7 @@ export function useTikTokSync({
         unifiedChatRef?.current?.scrollToBottom();
       }
     },
-    [unifyChatEnabled, unifiedChatRef],
+    [linkedTikTokUsername, unifyChatEnabled, unifiedChatRef],
   );
 
   const handleTtOptimisticFailed = useCallback((id: string) => {
@@ -108,6 +88,5 @@ export function useTikTokSync({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    getTtMessageText,
   };
 }

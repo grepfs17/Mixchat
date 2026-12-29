@@ -58,6 +58,28 @@ export function createTikTokConnection(
   );
 }
 
+const TIKTOK_SEND_TIMEOUT_MS = 20_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`TikTok ${label} timed out`)),
+      ms,
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  });
+}
+
 export async function sendTikTokMessage(
   username: string,
   message: string,
@@ -66,8 +88,16 @@ export async function sendTikTokMessage(
     throw new Error("TikTok sending is not configured");
   }
   const connection = createTikTokConnection(username, { forSend: true });
-  const roomId = await connection.fetchRoomId();
-  await connection.sendMessage(message, roomId);
+  const roomId = await withTimeout(
+    connection.fetchRoomId(),
+    TIKTOK_SEND_TIMEOUT_MS,
+    "room lookup",
+  );
+  await withTimeout(
+    connection.sendMessage(message, roomId),
+    TIKTOK_SEND_TIMEOUT_MS,
+    "send",
+  );
 }
 
 function firstString(...values: unknown[]): string | undefined {

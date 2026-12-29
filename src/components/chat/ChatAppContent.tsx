@@ -9,6 +9,7 @@ import SplitLayout from "./SplitLayout";
 import type { ChatAppState, ChatAppStateProps } from "../../hooks/chat/useChatAppState";
 import type { ChatFont, TwitchMessage } from "../../lib/types";
 import { MAX_DISPLAYED_MESSAGES } from "../../lib/types";
+import { getUnmatchedTikTokOptimistic } from "../../lib/tiktokMessages";
 import type { TikTokMessage, YTMessage } from "./unified/types";
 
 export interface YtConnectionState {
@@ -126,19 +127,12 @@ function getDisplayTikTokMessages(
   isVodPlayback: boolean,
   ttMessages: TikTokMessage[],
   ttOptimisticMessages: TikTokMessage[],
-  getTtMessageText: (message: TikTokMessage) => string,
 ): TikTokMessage[] {
   if (isVodPlayback) return [];
-  const normalize = (value: string) =>
-    value.normalize("NFKC").trim().toLowerCase();
-  const pending = ttOptimisticMessages.filter((optimistic) => {
-    const optimisticText = normalize(getTtMessageText(optimistic));
-    return !ttMessages.some(
-      (message) =>
-        normalize(getTtMessageText(message)) === optimisticText &&
-        (message.messageType || "") === (optimistic.messageType || ""),
-    );
-  });
+  const pending = getUnmatchedTikTokOptimistic(
+    ttMessages,
+    ttOptimisticMessages,
+  );
   return [...ttMessages, ...pending];
 }
 
@@ -360,7 +354,6 @@ function UnifiedChatContent({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
-    getTtMessageText,
     handleSendMessage,
     replyingTo,
     handleYtOptimisticMessage,
@@ -403,7 +396,6 @@ function UnifiedChatContent({
     isVodPlayback,
     ttMessages,
     ttOptimisticMessages,
-    getTtMessageText,
   );
   const tiktokChatState =
     !isVodPlayback && tiktokUsername ? ttConnectionState : undefined;
@@ -544,8 +536,8 @@ function UnifiedChatContent({
               ttMessages={displayTtMessages}
               tiktokUsername={tiktokUsername}
               ttConnectionState={tiktokChatState}
-              ttLoading={ttConnectionState.loading}
-              ttError={ttConnectionState.error}
+              ttLoading={tiktokChatState?.loading ?? false}
+              ttError={tiktokChatState?.error ?? null}
               twitchConnected={youtubeChatDisplay.twitchConnected}
               onReply={interactions.onReply}
               onMentionUser={interactions.onMentionUser}
@@ -671,7 +663,6 @@ function SplitChatContent({
     handleYtOptimisticFailed,
     tiktokUsername,
     showTikTokSection,
-    ttMessages,
     ttOptimisticMessages,
     setShowTikTokSection,
     handleTtMessages,
@@ -815,7 +806,6 @@ function SplitChatContent({
       ytError={ytError}
       onSetManualVideoId={setManualVideoId}
       onSetShowYoutubeSection={setShowYoutubeSection}
-      ttMessages={ttMessages}
       ttOptimisticMessages={ttOptimisticMessages}
       ttLoading={ttConnectionState.loading}
       ttError={ttConnectionState.error}
