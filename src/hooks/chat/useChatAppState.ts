@@ -37,6 +37,7 @@ import {
   useChatLayout,
   useStreamInfo,
   useYouTubeSync,
+  useTikTokSync,
   useModeration,
   useChatMessages,
   useAutomodState,
@@ -52,6 +53,7 @@ export interface ChatAppStateProps {
   selectedTwitchChannelDisplayName?: string;
   twitchSession?: PlatformSession;
   linkedYoutubeUrl?: string;
+  linkedTikTokUsername?: string;
   youtubeSession?: PlatformSession;
   unifyChatEnabled?: boolean;
   compactActions?: boolean;
@@ -123,6 +125,7 @@ export function useChatAppState({
   selectedTwitchChannelName = "",
   selectedTwitchChannelDisplayName = "",
   twitchSession,
+  linkedTikTokUsername = undefined,
   youtubeSession,
   unifyChatEnabled = false,
   mentionSoundEnabled = true,
@@ -219,6 +222,22 @@ export function useChatAppState({
     youtubeVideoId,
     selectedTwitchChannelName,
     youtubeSession,
+    unifyChatEnabled,
+    unifiedChatRef,
+  });
+
+  const {
+    tiktokUsername,
+    showTikTokSection,
+    ttMessages,
+    ttOptimisticMessages,
+    setShowTikTokSection,
+    handleTtMessages,
+    handleTtOptimisticMessage,
+    handleTtOptimisticFailed,
+  } = useTikTokSync({
+    linkedTikTokUsername,
+    selectedTwitchChannelName,
     unifyChatEnabled,
     unifiedChatRef,
   });
@@ -820,6 +839,10 @@ export function useChatAppState({
     ytOptimisticMessages,
     youtubeVideoId,
     ytChannelId,
+    tiktokUsername,
+    showTikTokSection,
+    ttMessages,
+    ttOptimisticMessages,
     badgesReady,
     isModerator,
     isLeadModerator,
@@ -838,6 +861,7 @@ export function useChatAppState({
 
     setReplyingTo,
     setShowYoutubeSection,
+    setShowTikTokSection,
     setIsDraggingChatSplit,
     setManualVideoId,
     selectYoutubeVideo,
@@ -865,6 +889,9 @@ export function useChatAppState({
     handleYtMessages,
     handleYtOptimisticMessage,
     handleYtOptimisticFailed,
+    handleTtMessages,
+    handleTtOptimisticMessage,
+    handleTtOptimisticFailed,
     handleYtDelete,
     handleYtBan,
     handleYtTimeout,

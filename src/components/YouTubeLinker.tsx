@@ -9,6 +9,7 @@ import {
 } from "../lib/youtubeLinks";
 import type { YouTubeLink } from "../lib/youtubeLinks";
 import type { TwitchChannel } from "../components/AppContainer";
+import LinkChannelPicker from "./LinkChannelPicker";
 
 interface YouTubeLinkerProps {
   availableChannels: TwitchChannel[];
@@ -248,65 +249,31 @@ export default function YouTubeLinker({
 
         <div className="ytlinker-add-section">
           <div className="ytlinker-inputs">
-            <div className="ytlinker-channel-select">
-              <label className="ytlinker-label" htmlFor="yt-linker-channel-search">Twitch Channel</label>
-              <input
-                id="yt-linker-channel-search"
-                type="text"
-                placeholder="Search followed channels..."
-                aria-label="Search followed channels"
-                value={searchQuery}
-                onChange={(e) => {
-                  dispatch({ type: "SET_SEARCH_QUERY", payload: e.target.value });
-                }}
-                className="ytlinker-search"
-              />
-              <div className="ytlinker-dropdown">
-                {filteredChannels.length === 0 ? (
-                  <div className="ytlinker-no-channels">
-                    {searchQuery
-                      ? "No channels match your search"
-                      : "All followed channels already have a YouTube link"}
-                  </div>
-                ) : (
-                  filteredChannels.map((channel) => (
-                    <button type="button"
-                      key={channel.id}
-                      className="ytlinker-channel-item"
-                      onClick={() => {
-                        dispatch({
-                          type: "SET_SELECTED_CHANNEL",
-                          payload: { id: channel.id, query: channel.displayName },
-                        });
-                      }}
-                    >
-                      {channel.profileImageUrl && (
-                        <img
-                          src={channel.profileImageUrl}
-                          alt=""
-                          className="item-avatar"
-                        />
-                      )}
-                      <div className="ytlinker-channel-info">
-                        <div className="ytlinker-channel-display-name">
-                          {channel.displayName}
-                        </div>
-                        <div className="ytlinker-channel-username">
-                          @{channel.name}
-                        </div>
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-              {selectedChannelId && (
-                <div className="ytlinker-selected-display">
-                  ✓{" "}
-                  {unlinkedChannels.find((c) => c.id === selectedChannelId)
-                    ?.displayName || searchQuery}
-                </div>
-              )}
-            </div>
+            <LinkChannelPicker
+              inputId="yt-linker-channel-search"
+              label="Twitch Channel"
+              searchQuery={searchQuery}
+              onSearchQueryChange={(value) =>
+                dispatch({ type: "SET_SEARCH_QUERY", payload: value })
+              }
+              channels={filteredChannels}
+              emptyMessage={
+                searchQuery
+                  ? "No channels match your search"
+                  : "All followed channels already have a YouTube link"
+              }
+              selectedChannelId={selectedChannelId}
+              selectedDisplay={
+                unlinkedChannels.find((c) => c.id === selectedChannelId)
+                  ?.displayName || searchQuery
+              }
+              onSelect={(channel) =>
+                dispatch({
+                  type: "SET_SELECTED_CHANNEL",
+                  payload: { id: channel.id, query: channel.displayName },
+                })
+              }
+            />
 
             <div className="ytlinker-url-input">
               <label className="ytlinker-label" htmlFor="yt-linker-url">YouTube Channel URL</label>

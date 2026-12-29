@@ -9,8 +9,8 @@ import { IS_DESKTOP, IS_TWITCH_ONLY } from "../lib/constants";
 const mainUrl = Astro.site?.toString() ?? "https://mixchat.grepfs.xyz/";
 const title = "Terms of Service - Mixchat";
 const description = IS_TWITCH_ONLY
-    ? "Mixchat Terms of Service: unofficial Twitch chat client provided as-is under the AGPL-3.0 License."
-    : "Mixchat Terms of Service: unofficial Twitch and YouTube chat client provided as-is under the AGPL-3.0 License.";
+    ? "Mixchat Terms of Service: unofficial Twitch stream chat client provided as-is under the AGPL-3.0 License."
+    : "Mixchat Terms of Service: unofficial multiplatform stream chat client with Twitch as the main platform and support for YouTube and TikTok, provided as-is under the AGPL-3.0 License.";
 ---
 
 <ContentLayout {title} {description} ogUrl={`${mainUrl}terms`}>
@@ -21,7 +21,7 @@ const description = IS_TWITCH_ONLY
         <Logo label="Mixchat Logo" style="width: auto; height: 80px;" />
     </div>
     <h1>Terms of Service</h1>
-    <p class="meta">Last updated: November 9, 2026</p>
+    <p class="meta">Last updated: December 29, 2026</p>
 
     {IS_DESKTOP ? <TermsDesktop /> : <TermsWeb />}
 

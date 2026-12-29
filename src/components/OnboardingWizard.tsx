@@ -134,9 +134,9 @@ const BASE_SETTINGS: SettingDef[] = [
   },
   {
     key: "unifyChatEnabled",
-    label: "Unify Twitch and YouTube chats",
+    label: "Unify Twitch, YouTube, and TikTok chats",
     description:
-      "Combines messages from both platforms into a single chronological feed. Each message keeps its platform styling.",
+      "Combines Twitch messages with linked YouTube and TikTok chats in a single chronological feed. Each message keeps its platform styling.",
     choosableFor: ["viewer"],
     icon: <FaInfoCircle size={13} />,
   },

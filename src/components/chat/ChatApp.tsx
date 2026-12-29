@@ -4,7 +4,10 @@ import type { UnifiedInputHandle } from "./shared/UnifiedInput";
 import type { MessageInputHandle } from "./shared/MessageInput";
 import { usePinnedChatHighlight } from "../../hooks/chat/usePinnedChatHighlight";
 import ChatAppChrome from "./ChatAppChrome";
-import ChatAppContent, { type YtConnectionState } from "./ChatAppContent";
+import ChatAppContent, {
+  shouldMountTikTokChat,
+  type YtConnectionState,
+} from "./ChatAppContent";
 import ThemeMascots from "./ThemeMascots";
 import {
   useChatAppState,
@@ -434,6 +437,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     ytLoading,
     ytError,
     showYoutubeSection,
+    showTikTokSection,
     chatSplitRatio,
     isDraggingChatSplit,
     ytMessages,
@@ -492,6 +496,12 @@ export default function ChatApp(props: ChatAppStateProps) {
   const handleYtConnectionChange = useCallback((state: YtConnectionState) => {
     setYtConnectionState(state);
   }, []);
+  const [ttConnectionState, setTtConnectionState] = useState<YtConnectionState>(
+    { connected: false, loading: true, error: null, reconnecting: false },
+  );
+  const handleTtConnectionChange = useCallback((state: YtConnectionState) => {
+    setTtConnectionState(state);
+  }, []);
 
   const messageInputRef = useRef<MessageInputHandle>(null);
   const unifiedInputRef = useRef<UnifiedInputHandle>(null);
@@ -505,6 +515,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     selectedTwitchChannelName,
     twitchSession,
     linkedYoutubeUrl,
+    linkedTikTokUsername,
     youtubeSession,
     compactActions = false,
     keepModActionsVisible = false,
@@ -527,6 +538,23 @@ export default function ChatApp(props: ChatAppStateProps) {
       });
     }
   }, [linkedYoutubeUrl, youtubeVideoId]);
+
+  const tiktokChatMounted = shouldMountTikTokChat(
+    isVodPlayback,
+    linkedTikTokUsername,
+    props.unifyChatEnabled,
+    showTikTokSection,
+  );
+  useEffect(() => {
+    if (!tiktokChatMounted) {
+      setTtConnectionState({
+        connected: false,
+        loading: false,
+        error: null,
+        reconnecting: false,
+      });
+    }
+  }, [tiktokChatMounted]);
 
   const showNotification = useCallback(
     (message: string, type: "success" | "error" | "info") => {
@@ -873,6 +901,8 @@ export default function ChatApp(props: ChatAppStateProps) {
           appProps={props}
           ytConnectionState={ytConnectionState}
           onYtConnectionChange={handleYtConnectionChange}
+          ttConnectionState={ttConnectionState}
+          onTtConnectionChange={handleTtConnectionChange}
           messageInputRef={messageInputRef}
           unifiedInputRef={unifiedInputRef}
           onMentionUser={handleMentionUser}

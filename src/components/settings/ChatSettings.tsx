@@ -80,8 +80,9 @@ function UnifyChatsSetting({
         <span>Unify chats</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        When enabled, Twitch and YouTube messages appear together in a single
-        chronological feed. Each platform keeps its own styling and features.
+        When enabled, Twitch messages and chats from linked YouTube and TikTok
+        channels appear together in a single chronological feed. Each platform
+        keeps its own styling and features.
       </p>
       {(followingChannels.length > 0 || hasOverrides) && (
         <div className="embed-config-channel-picker">
@@ -667,7 +668,7 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
       group: "chat",
       label: "Unify chats",
       description:
-        "Twitch and YouTube messages appear together in a single chronological feed, with optional per-channel overrides",
+        "Twitch and linked YouTube and TikTok chats appear together in a single chronological feed, with optional per-channel overrides",
       render: () => (
         <UnifyChatsSetting
           unifyChatEnabled={props.unifyChatEnabled}

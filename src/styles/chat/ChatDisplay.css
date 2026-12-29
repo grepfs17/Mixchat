@@ -2121,7 +2121,7 @@ button.reply-info {
         .highlight
     ):not(.subscription):not(.resub):not(.subgift):not(.cheer):not(
         .watch-streak
-    ):not(.raid):not(.notice):not(.yt-event):not(.first-message) {
+    ):not(.raid):not(.notice):not(.yt-event):not(.tt-event):not(.first-message) {
     background-color: var(--color-bg-hover);
 }
 
@@ -2130,7 +2130,7 @@ button.reply-info {
         .highlight
     ):not(.subscription):not(.resub):not(.subgift):not(.cheer):not(
         .watch-streak
-    ):not(.raid):not(.notice):not(.yt-event):not(.first-message) {
+    ):not(.raid):not(.notice):not(.yt-event):not(.tt-event):not(.first-message) {
     background-color: transparent;
 }
 
@@ -2143,7 +2143,7 @@ button.reply-info {
         .highlight
     ):not(.subscription):not(.resub):not(.subgift):not(.cheer):not(
         .watch-streak
-    ):not(.raid):not(.notice):not(.yt-event):not(.first-message) {
+    ):not(.raid):not(.notice):not(.yt-event):not(.tt-event):not(.first-message) {
     background-color: var(--color-bg-hover);
 }
 
@@ -2152,7 +2152,7 @@ button.reply-info {
         .highlight
     ):not(.subscription):not(.resub):not(.subgift):not(.cheer):not(
         .watch-streak
-    ):not(.raid):not(.notice):not(.yt-event):not(.first-message) {
+    ):not(.raid):not(.notice):not(.yt-event):not(.tt-event):not(.first-message) {
     background-color: transparent;
 }
 

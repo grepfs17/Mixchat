@@ -19,7 +19,7 @@ interface LoadingScreenProps {
 
 const TIPS = [
   "Emote autocomplete searches 7TV, BTTV, and FFZ as you type.",
-  "Link a YouTube channel to follow both chats in one place.",
+  "Link YouTube and TikTok channels to follow secondary chats in one place.",
   "Favorite channels stay pinned at the top of your sidebar.",
   "Drag the divider to resize the player and chat.",
 ];

@@ -1,12 +1,12 @@
 # Mixchat
 
-Advanced Twitch and YouTube chat client with support for 7TV, BTTV, and FFZ emotes. It provides a unified interface for streaming environments, including stream replies, badges, and native HLS video support.
+Mixchat is a multiplatform stream chat client with Twitch as the main platform and support for YouTube and TikTok. It includes 7TV, BTTV, and FFZ emotes, a unified interface for streaming environments, stream replies, badges, and native HLS video support.
 
 ![Mixchat Demo](public/demo/complete.webp)
 
 ## Core Features
 
-- Multi-platform integration for Twitch and YouTube chat.
+- Multiplatform stream chat with Twitch as the main platform and support for YouTube and TikTok live chat (YouTube and TikTok are linked per Twitch channel).
 - Extensive emote support from 7TV, BTTV, and FFZ.
 - Enhanced interactive features including stream replies and badges.
 - Native HLS support for viewing live streams.
@@ -20,7 +20,7 @@ The desktop app is available at [Mixchat Desktop](https://github.com/grepfs17/Mi
 - **Framework**: Astro 7.x
 - **UI Library**: React 19.x
 - **Adapter**: Node.js (Server-side rendering)
-- **APIs**: Twurple (Twitch), youtube-chat (YouTube)
+- **APIs**: Twurple (Twitch), youtubei.js / YouTube Data API (YouTube), tiktok-live-connector (TikTok)
 
 ## Getting Started
 
@@ -39,6 +39,8 @@ bun install
 
 1. Copy `.env.example` to `.env`.
 2. Configure your Twitch and YouTube API credentials.
+3. Optionally set the TikTok variables to send messages from Mixchat (reading TikTok live chat works without them).
+4. Forwarded headers use the rightmost `X-Forwarded-For` by default, which requires your reverse proxy to strip or overwrite inbound `X-Forwarded-For`. Set `TRUST_PROXY=false` for direct/desktop deployments to ignore forwarded headers and use the shared global limits.
 
 ### Development
 

@@ -304,6 +304,10 @@
     color: #9146ff;
 }
 
+.history-platform-icon--tiktok {
+    color: var(--color-tiktok);
+}
+
 .history-platform-icon--youtube {
     color: #ff0000;
 }

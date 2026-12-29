@@ -1,5 +1,6 @@
 import YouTubePanel from "./shared/YouTubePanel";
-import type { YTMessage } from "./unified/types";
+import TikTokPanel from "./shared/TikTokPanel";
+import type { TikTokMessage, YTMessage } from "./unified/types";
 import type {
   ChatFont,
   EmoteAutocompleteMode,
@@ -10,6 +11,9 @@ interface SplitChatProps {
   chatSlot: React.ReactNode;
   linkedYoutubeUrl?: string;
   showYoutubeSection: boolean;
+  linkedTikTokUsername?: string;
+  showTikTokSection: boolean;
+  isOnOwnChannel?: boolean;
   chatSplitRatio: number;
   isDraggingChatSplit: boolean;
   onSetIsDraggingChatSplit: (dragging: boolean) => void;
@@ -22,6 +26,19 @@ interface SplitChatProps {
   ytError: string | null;
   onSetManualVideoId: (id: string) => void;
   onSetShowYoutubeSection: (show: boolean) => void;
+  ttOptimisticMessages: TikTokMessage[];
+  ttLoading: boolean;
+  ttError: string | null;
+  onSetShowTikTokSection: (show: boolean) => void;
+  onTtMessages: (messages: TikTokMessage[]) => void;
+  onTtOptimisticMessage: (id: string, text: string) => void;
+  onTtOptimisticFailed: (id: string) => void;
+  onTtConnectionChange?: (state: {
+    connected: boolean;
+    loading: boolean;
+    error: string | null;
+    reconnecting: boolean;
+  }) => void;
   fontSize: number;
   chatFont: ChatFont;
   splitChatEnabled: boolean;
@@ -54,6 +71,9 @@ export default function SplitChat({
   chatSlot,
   linkedYoutubeUrl,
   showYoutubeSection,
+  linkedTikTokUsername,
+  showTikTokSection,
+  isOnOwnChannel = false,
   chatSplitRatio,
   isDraggingChatSplit,
   onSetIsDraggingChatSplit,
@@ -66,6 +86,14 @@ export default function SplitChat({
   ytError,
   onSetManualVideoId,
   onSetShowYoutubeSection,
+  ttOptimisticMessages,
+  ttLoading,
+  ttError,
+  onSetShowTikTokSection,
+  onTtMessages,
+  onTtOptimisticMessage,
+  onTtOptimisticFailed,
+  onTtConnectionChange,
   fontSize,
   chatFont,
   splitChatEnabled,
@@ -84,42 +112,81 @@ export default function SplitChat({
   markFirstMessages = false,
   streamStartedAt = null,
 }: SplitChatProps) {
+  const showYoutubePanel = Boolean(linkedYoutubeUrl && showYoutubeSection);
+  const showTikTokPanel = Boolean(linkedTikTokUsername && showTikTokSection);
+  const showSecondaryPanels = showYoutubePanel || showTikTokPanel;
+
   return (
     <>
-      {linkedYoutubeUrl && showYoutubeSection && (
-        <YouTubePanel
-          style={{ height: `${chatSplitRatio}%`, minHeight: 0 }}
-          linkedYoutubeUrl={linkedYoutubeUrl}
-          youtubeVideoId={youtubeVideoId ?? null}
-          ytNotice={ytNotice}
-          channel={channelName}
-          useYoutubeEmbed={useYoutubeEmbed}
-          ytMessages={ytMessages}
-          ytOptimisticMessages={ytOptimisticMessages}
-          ytLoading={ytLoading}
-          ytError={ytError}
-          onSetManualVideoId={onSetManualVideoId}
-          onSetShowYoutubeSection={onSetShowYoutubeSection}
-          fontSize={fontSize}
-          chatFont={chatFont}
-          splitChatEnabled={splitChatEnabled}
-          showDeletedMessages={showDeletedMessages}
-          onYtMessages={onYtMessages}
-          youtubeSession={youtubeSession}
-          onOptimisticMessage={onOptimisticMessage}
-          onOptimisticFailed={onOptimisticFailed}
-          onError={onShowError}
-          onConnectionChange={onYtConnectionChange}
-          onUsernameClick={onUsernameClick}
-          renderThirdPartyEmotes={renderThirdPartyEmotesOnYoutube}
-          showEmoteAutocomplete={showEmoteAutocompleteOnYoutube}
-          emoteAutocompleteMode={emoteAutocompleteMode}
-          markFirstMessages={markFirstMessages}
-          streamStartedAt={streamStartedAt}
-        />
+      {showSecondaryPanels && (
+        <div
+          style={{
+            height: `${chatSplitRatio}%`,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {showYoutubePanel && (
+            <YouTubePanel
+              style={{ flex: 1, minHeight: 0 }}
+              linkedYoutubeUrl={linkedYoutubeUrl!}
+              youtubeVideoId={youtubeVideoId ?? null}
+              ytNotice={ytNotice}
+              channel={channelName}
+              useYoutubeEmbed={useYoutubeEmbed}
+              ytMessages={ytMessages}
+              ytOptimisticMessages={ytOptimisticMessages}
+              ytLoading={ytLoading}
+              ytError={ytError}
+              onSetManualVideoId={onSetManualVideoId}
+              onSetShowYoutubeSection={onSetShowYoutubeSection}
+              fontSize={fontSize}
+              chatFont={chatFont}
+              splitChatEnabled={splitChatEnabled}
+              showDeletedMessages={showDeletedMessages}
+              onYtMessages={onYtMessages}
+              youtubeSession={youtubeSession}
+              onOptimisticMessage={onOptimisticMessage}
+              onOptimisticFailed={onOptimisticFailed}
+              onError={onShowError}
+              onConnectionChange={onYtConnectionChange}
+              onUsernameClick={onUsernameClick}
+              renderThirdPartyEmotes={renderThirdPartyEmotesOnYoutube}
+              showEmoteAutocomplete={showEmoteAutocompleteOnYoutube}
+              emoteAutocompleteMode={emoteAutocompleteMode}
+              markFirstMessages={markFirstMessages}
+              streamStartedAt={streamStartedAt}
+            />
+          )}
+
+          {showTikTokPanel && linkedTikTokUsername && (
+            <TikTokPanel
+              style={{ flex: 1, minHeight: 0 }}
+              tiktokUsername={linkedTikTokUsername}
+              channel={channelName}
+              isOnOwnChannel={isOnOwnChannel}
+              ttOptimisticMessages={ttOptimisticMessages}
+              ttLoading={ttLoading}
+              ttError={ttError}
+              onSetShowTikTokSection={onSetShowTikTokSection}
+              fontSize={fontSize}
+              chatFont={chatFont}
+              splitChatEnabled={splitChatEnabled}
+              onTtMessages={onTtMessages}
+              onOptimisticMessage={onTtOptimisticMessage}
+              onOptimisticFailed={onTtOptimisticFailed}
+              onError={onShowError}
+              onConnectionChange={onTtConnectionChange}
+              onUsernameClick={onUsernameClick}
+              markFirstMessages={markFirstMessages}
+              streamStartedAt={streamStartedAt}
+            />
+          )}
+        </div>
       )}
 
-      {linkedYoutubeUrl && showYoutubeSection && (
+      {showSecondaryPanels && (
         <div
           className={`panel-resizer${
             isDraggingChatSplit ? " panel-resizer--dragging" : ""
@@ -131,10 +198,10 @@ export default function SplitChat({
             zIndex: 10,
           }}
           role="separator"
-        aria-orientation="vertical"
-        aria-label="Chat split resizer"
-        tabIndex={0}
-        onMouseDown={() => onSetIsDraggingChatSplit(true)}
+          aria-orientation="vertical"
+          aria-label="Chat split resizer"
+          tabIndex={0}
+          onMouseDown={() => onSetIsDraggingChatSplit(true)}
         />
       )}
 

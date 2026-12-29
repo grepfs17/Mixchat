@@ -17,6 +17,7 @@ interface AppSidebarProps {
   selectedTwitchChannel: string;
   favoriteChannels: string[];
   linkedYoutubeChannelIds: string[];
+  linkedTikTokChannelIds: string[];
   onToggleFavorite: (channelId: string) => void;
   onChannelSelect: (channelId: string) => void;
   onTwitchLogin: () => void;
@@ -26,6 +27,7 @@ interface AppSidebarProps {
   onYoutubeDriveLogin: () => void;
   onManageWatchlist: () => void;
   onManageYoutubeLinks: () => void;
+  onManageTikTokLinks: () => void;
   onGoHome: () => void;
 }
 
@@ -41,6 +43,7 @@ export default function AppSidebar({
   selectedTwitchChannel,
   favoriteChannels,
   linkedYoutubeChannelIds,
+  linkedTikTokChannelIds,
   onToggleFavorite,
   onChannelSelect,
   onTwitchLogin,
@@ -50,6 +53,7 @@ export default function AppSidebar({
   onYoutubeDriveLogin,
   onManageWatchlist,
   onManageYoutubeLinks,
+  onManageTikTokLinks,
   onGoHome,
 }: AppSidebarProps) {
   return (
@@ -122,7 +126,9 @@ export default function AppSidebar({
         onYoutubeLogout={IS_TWITCH_ONLY ? undefined : onYoutubeLogout}
         onManageWatchlist={onManageWatchlist}
         onManageYoutubeLinks={IS_TWITCH_ONLY ? undefined : onManageYoutubeLinks}
+        onManageTikTokLinks={IS_TWITCH_ONLY ? undefined : onManageTikTokLinks}
         linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+        linkedTikTokChannelIds={linkedTikTokChannelIds}
         hasYoutubeSession={IS_TWITCH_ONLY ? false : !!sessions.youtube}
         hasDriveScope={IS_TWITCH_ONLY ? false : !!sessions.youtube?.hasDriveScope}
         onYoutubeDriveLogin={IS_TWITCH_ONLY ? () => {} : onYoutubeDriveLogin}

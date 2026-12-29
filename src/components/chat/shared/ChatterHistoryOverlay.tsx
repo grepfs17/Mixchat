@@ -6,7 +6,7 @@ import {
   MdBlock,
   MdWarning,
 } from "react-icons/md";
-import { FaYoutube, FaTwitch } from "react-icons/fa";
+import { FaTiktok, FaYoutube, FaTwitch } from "react-icons/fa";
 import { resolveBroadcasterId } from "../../../lib/twitch";
 import type { TwitchMessage, Platform } from "../../../lib/types";
 import { CHAT_HISTORY_MAX_AGE_HOURS } from "../../../lib/types";
@@ -159,10 +159,13 @@ export default function ChatterHistoryOverlay({
   }, [history, platform]);
 
   const isYouTube = platform === "youtube";
-  const canModerate = isYouTube ? isYouTubeModerator : isModerator;
-  const userId = isYouTube ? youtubeChannelId : resolvedUserId;
+  const isTikTok = platform === "tiktok";
+  const canModerate =
+    !isTikTok && (isYouTube ? isYouTubeModerator : isModerator);
+  const userId = isTikTok ? undefined : isYouTube ? youtubeChannelId : resolvedUserId;
 
   const mostRecentBadges = useMemo(() => {
+    if (platform === "tiktok") return null;
     for (let i = history.length - 1; i >= 0; i--) {
       if (history[i].badgeDetails || history[i].badges) {
         return {
@@ -172,7 +175,7 @@ export default function ChatterHistoryOverlay({
       }
     }
     return null;
-  }, [history]);
+  }, [history, platform]);
 
   const handleTimeout = (sec: number) => {
     console.log(
@@ -263,9 +266,19 @@ export default function ChatterHistoryOverlay({
                   className="history-platform-icon history-platform-icon--twitch"
                 />
               )}
+              {platform === "tiktok" && (
+                <FaTiktok
+                  size={13}
+                  className="history-platform-icon history-platform-icon--tiktok"
+                />
+              )}
             </h2>
             <span className="history-header-subtitle">
-              {platform === "twitch" ? "Twitch Chatter" : "YouTube Chatter"}
+              {platform === "twitch"
+                ? "Twitch Chatter"
+                : platform === "youtube"
+                  ? "YouTube Chatter"
+                  : "TikTok Chatter"}
             </span>
           </div>
         </div>
@@ -370,14 +383,15 @@ export default function ChatterHistoryOverlay({
                       })}
                     </span>
                     <div className="history-item-text-container">
-                      {(msg.badgeDetails || msg.badges) && (
-                        <div className="history-item-badges">
-                          <MessageBadges
-                            badgeDetails={msg.badgeDetails}
-                            badges={msg.badges}
-                          />
-                        </div>
-                      )}
+                      {platform !== "tiktok" &&
+                        (msg.badgeDetails || msg.badges) && (
+                          <div className="history-item-badges">
+                            <MessageBadges
+                              badgeDetails={msg.badgeDetails}
+                              badges={msg.badges}
+                            />
+                          </div>
+                        )}
                       <div
                         className={`history-item-text ${msg.isDeleted ? "deleted" : ""}`}
                         dangerouslySetInnerHTML={{

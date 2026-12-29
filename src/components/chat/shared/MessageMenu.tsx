@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import type { TwitchMessage } from "../../../lib/types";
-import type { UnifiedEntry, YTMessage } from "../unified/types";
+import type { UnifiedEntry, TikTokMessage, YTMessage } from "../unified/types";
 import {
   useModerationContext,
   type ModerationContextValue,
@@ -62,6 +62,7 @@ function normalizeEntry(entry: MessageMenuProps["entry"]): NormalizedEntry {
   const isYouTube = source === "youtube";
   const chatMsg = isTwitch ? (msg as TwitchMessage) : null;
   const ytMsg = isYouTube ? (msg as YTMessage) : null;
+  const ttMsg = source === "tiktok" ? (msg as TikTokMessage) : null;
 
   return {
     isTwitch,
@@ -70,7 +71,11 @@ function normalizeEntry(entry: MessageMenuProps["entry"]): NormalizedEntry {
     ytMsg,
     isSystemMessage:
       chatMsg?.messageType && chatMsg.messageType !== "chat",
-    author: chatMsg ? chatMsg.author : ytMsg?.author || "Unknown",
+    author: chatMsg
+      ? chatMsg.author
+      : ytMsg
+        ? ytMsg.author
+        : ttMsg?.author || "Unknown",
     authorAvatar: chatMsg?.authorAvatar || ytMsg?.authorAvatar,
   };
 }
