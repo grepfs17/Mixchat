@@ -623,6 +623,7 @@ function SplitChatContent({
     showEmoteAutocompleteOnYoutube = false,
     markFirstMessages = false,
     markFirstMessageChannels = [],
+    isOnOwnChannel = false,
   } = appProps;
   const {
     messages,
@@ -763,7 +764,7 @@ function SplitChatContent({
               onOpenModTools={onOpenModTools}
               subscriptionStatuses={state.subscriptionStatuses}
               redemptionPubSubStatus={state.redemptionPubSubStatus}
-              isOnOwnChannel={appProps.isOnOwnChannel ?? false}
+              isOnOwnChannel={isOnOwnChannel}
               maxDisplayedMessages={maxDisplayedMessages}
               markFirstMessages={markFirstMessagesActive}
             />
@@ -794,6 +795,7 @@ function SplitChatContent({
       showYoutubeSection={isVodPlayback ? false : state.showYoutubeSection}
       linkedTikTokUsername={tiktokUsername ?? undefined}
       showTikTokSection={isVodPlayback ? false : showTikTokSection}
+      isOnOwnChannel={isOnOwnChannel}
       chatSplitRatio={chatSplitRatio}
       isDraggingChatSplit={isDraggingChatSplit}
       onSetIsDraggingChatSplit={setIsDraggingChatSplit}

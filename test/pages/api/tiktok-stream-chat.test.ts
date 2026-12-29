@@ -26,6 +26,9 @@ vi.mock("../../../src/lib/rateLimit", () => ({
   checkRateLimit: vi.fn(() => true),
 }));
 
+import { checkRateLimit } from "../../../src/lib/rateLimit";
+const mockedRateLimit = checkRateLimit as unknown as ReturnType<typeof vi.fn>;
+
 vi.mock("../../../src/lib/clientAddress", () => ({
   clientAddress: vi.fn(() => "203.0.113.10"),
 }));
@@ -66,6 +69,8 @@ vi.mock("../../../src/lib/tiktokLive", () => ({
   }),
   parseTikTokEvent: vi.fn(() => null),
   tiktokSendConfigured: vi.fn(() => false),
+  withTimeout: vi.fn((promise: Promise<unknown>) => promise),
+  TIKTOK_REQUEST_TIMEOUT_MS: 20000,
 }));
 
 const { GET } = await import(
@@ -98,6 +103,7 @@ function endSession(username: string) {
 describe("GET /api/tiktok-stream-chat", () => {
   beforeEach(() => {
     connections.clear();
+    mockedRateLimit.mockReset().mockReturnValue(true);
   });
 
   it("falls back on invalid max-session env and caps concurrent sessions per IP", async () => {
@@ -122,6 +128,16 @@ describe("GET /api/tiktok-stream-chat", () => {
     await third.reader.cancel();
     endSession("alice");
     endSession("bob");
+  });
+
+  it("rate limits new session setups separately", async () => {
+    mockedRateLimit.mockImplementation(
+      (key: string) => !key.endsWith(":tiktok-stream-chat-setup"),
+    );
+    const res = await GET(makeContext("carol"));
+    const body = await res.text();
+    expect(body).toContain("Too many TikTok chat connections");
+    expect(connections.has("carol")).toBe(false);
   });
 
   it("rejects invalid usernames with a non-retryable stream error", async () => {

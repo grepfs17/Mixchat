@@ -83,18 +83,20 @@ describe("POST /api/tiktok-send", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns 403 when the channel is not the configured owner channel", async () => {
+  it("returns 401 before checking the owner channel when unauthenticated", async () => {
     mockedOwner.mockReturnValueOnce("otherstreamer");
-    const res = await POST(makeRequest(validBody));
-    expect(res.status).toBe(403);
-    expect(mockedAuthorize).not.toHaveBeenCalled();
-    expect(mockedSend).not.toHaveBeenCalled();
-  });
-
-  it("returns 401 when the caller is not authenticated", async () => {
     mockedAuthorize.mockResolvedValueOnce("unauthenticated");
     const res = await POST(makeRequest(validBody));
     expect(res.status).toBe(401);
+    expect(mockedOwner).not.toHaveBeenCalled();
+    expect(mockedSend).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 when authenticated as the channel but not the configured owner", async () => {
+    mockedAuthorize.mockResolvedValueOnce("ok");
+    mockedOwner.mockReturnValueOnce("otherstreamer");
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
     expect(mockedSend).not.toHaveBeenCalled();
   });
 

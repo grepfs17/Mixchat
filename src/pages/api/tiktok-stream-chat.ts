@@ -11,6 +11,8 @@ import {
   createTikTokConnection,
   parseTikTokEvent,
   tiktokSendConfigured,
+  TIKTOK_REQUEST_TIMEOUT_MS,
+  withTimeout,
 } from "../../lib/tiktokLive";
 import type { TikTokMessage } from "../../lib/tiktokTypes";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
@@ -26,6 +28,10 @@ const MAX_ACTIVE_SESSIONS = parsePositiveIntEnv("TIKTOK_MAX_SESSIONS", 200);
 const MAX_SESSIONS_PER_IP = parsePositiveIntEnv(
   "TIKTOK_MAX_SESSIONS_PER_IP",
   5,
+);
+const MAX_SETUPS_PER_IP_PER_MINUTE = parsePositiveIntEnv(
+  "TIKTOK_MAX_SETUPS_PER_IP_PER_MINUTE",
+  12,
 );
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
@@ -386,7 +392,11 @@ async function ensureSession(rawUsername: string): Promise<TikTokSession> {
   });
 
   try {
-    await connection.connect();
+    await withTimeout(
+      connection.connect(),
+      TIKTOK_REQUEST_TIMEOUT_MS,
+      "connection",
+    );
     sessionRef.lastUpdate = Date.now();
     resolveSetup();
   } catch (err) {
@@ -501,6 +511,16 @@ export const GET: APIRoute = async ({ request, url }) => {
   reapIdleSessions();
 
   const sessionKey = username.toLowerCase();
+  if (
+    !activeSessions.has(sessionKey) &&
+    !checkRateLimit(`${ip}:tiktok-stream-chat-setup`, MAX_SETUPS_PER_IP_PER_MINUTE, 60_000)
+  ) {
+    return sseStreamErrorResponse({
+      error: "Too many TikTok chat connections, try again shortly",
+      status: 429,
+      retryable: true,
+    });
+  }
   const reservation = reserveIpSession(ip, sessionKey);
   if (!reservation) {
     return sseStreamErrorResponse({
@@ -522,6 +542,20 @@ export const GET: APIRoute = async ({ request, url }) => {
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
   let client: SSEClient | null = null;
 
+  const scheduleDestroyWhenEmpty = () => {
+    if (session.clients.size > 0) return;
+    if (session.destroyTimer) return;
+    session.destroyTimer = setTimeout(() => {
+      session.destroyTimer = null;
+      if (activeSessions.get(session.key) !== session) return;
+      if (session.clients.size > 0) return;
+      console.log(
+        `[TikTok Chat] Grace period expired for ${session.username}: stopping chat session`,
+      );
+      stopSession(session);
+    }, SESSION_GRACE_PERIOD_MS);
+  };
+
   const stream = new ReadableStream({
     start(controller) {
       if (session.stopping) {
@@ -538,44 +572,57 @@ export const GET: APIRoute = async ({ request, url }) => {
         releaseReservation(reservation);
         return;
       }
-      client = {
+      const newClient: SSEClient = {
         id: clientId,
         controller,
         connectedAt: Date.now(),
         reservation,
         released: false,
       };
-      session.clients.set(clientId, client);
-      session.lastUpdate = Date.now();
-      if (session.destroyTimer) {
-        clearTimeout(session.destroyTimer);
-        session.destroyTimer = null;
-      }
-
-      enqueueSse(
-        controller,
-        JSON.stringify({
-          messages: session.messages,
-          count: session.messages.length,
-          canSend: session.canSend,
-        }),
-        "connected",
-      );
-
-      heartbeatInterval = setInterval(() => {
-        try {
-          enqueueSse(controller, JSON.stringify({ ping: true }), "heartbeat");
-        } catch {
-          if (heartbeatInterval) {
-            clearInterval(heartbeatInterval);
-            heartbeatInterval = null;
-          }
+      client = newClient;
+      try {
+        session.clients.set(clientId, newClient);
+        session.lastUpdate = Date.now();
+        if (session.destroyTimer) {
+          clearTimeout(session.destroyTimer);
+          session.destroyTimer = null;
         }
-      }, 15000);
 
-      console.log(
-        `[TikTok Chat] SSE client connected: ${clientId} (${session.clients.size} total for ${session.username})`,
-      );
+        enqueueSse(
+          controller,
+          JSON.stringify({
+            messages: session.messages,
+            count: session.messages.length,
+            canSend: session.canSend,
+          }),
+          "connected",
+        );
+
+        heartbeatInterval = setInterval(() => {
+          try {
+            enqueueSse(controller, JSON.stringify({ ping: true }), "heartbeat");
+          } catch {
+            if (heartbeatInterval) {
+              clearInterval(heartbeatInterval);
+              heartbeatInterval = null;
+            }
+          }
+        }, 15000);
+
+        console.log(
+          `[TikTok Chat] SSE client connected: ${clientId} (${session.clients.size} total for ${session.username})`,
+        );
+      } catch (err) {
+        if (heartbeatInterval) {
+          clearInterval(heartbeatInterval);
+          heartbeatInterval = null;
+        }
+        releaseClient(session, newClient);
+        try {
+          controller.error(err);
+        } catch {}
+        scheduleDestroyWhenEmpty();
+      }
     },
     cancel() {
       if (heartbeatInterval) {
@@ -591,16 +638,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       console.log(
         `[TikTok Chat] SSE client disconnected: ${clientId} (${session.clients.size} remaining for ${session.username})`,
       );
-      if (session.clients.size === 0) {
-        session.destroyTimer = setTimeout(() => {
-          if (activeSessions.get(session.key) !== session) return;
-          if (session.clients.size > 0) return;
-          console.log(
-            `[TikTok Chat] Grace period expired for ${session.username}: stopping chat session`,
-          );
-          stopSession(session);
-        }, SESSION_GRACE_PERIOD_MS);
-      }
+      scheduleDestroyWhenEmpty();
     },
   });
 

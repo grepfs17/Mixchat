@@ -11,6 +11,7 @@ import type { TikTokMessage } from "../unified/types";
 interface TikTokPanelProps {
   tiktokUsername: string;
   channel?: string;
+  isOnOwnChannel?: boolean;
   ttOptimisticMessages: TikTokMessage[];
   ttLoading: boolean;
   ttError: string | null;
@@ -41,6 +42,7 @@ interface TikTokPanelProps {
 export default function TikTokPanel({
   tiktokUsername,
   channel,
+  isOnOwnChannel = false,
   ttOptimisticMessages,
   ttLoading,
   ttError,
@@ -123,7 +125,7 @@ export default function TikTokPanel({
         />
       </div>
 
-      {canSend ? (
+      {canSend && isOnOwnChannel ? (
         <TikTokMessageInput
           ref={messageInputRef}
           username={tiktokUsername}
@@ -136,7 +138,9 @@ export default function TikTokPanel({
         <div className="tt-readonly-bar">
           {ttLoading && !ttError
             ? "Connecting to TikTok chat..."
-            : "TikTok chat is read-only"}
+            : canSend
+              ? "Only the channel broadcaster can send TikTok messages"
+              : "TikTok chat is read-only"}
         </div>
       )}
     </div>

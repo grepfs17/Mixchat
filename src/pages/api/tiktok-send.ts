@@ -50,14 +50,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!channelName || !/^[a-z0-9_]{1,25}$/.test(channelName)) {
     return json({ error: "Twitch channel is required" }, 400);
   }
-  const ownerTwitch = getTikTokOwnerTwitch();
-  if (!ownerTwitch || channelName !== ownerTwitch) {
-    return json(
-      { error: "TikTok sending is restricted to the configured owner channel" },
-      403,
-    );
-  }
-
   const auth = await authorizeChannel(cookies, {
     channelName,
     channelPlatform: "twitch",
@@ -68,6 +60,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (auth !== "ok") {
     return json(
       { error: "Only the channel broadcaster can send TikTok messages" },
+      403,
+    );
+  }
+
+  const ownerTwitch = getTikTokOwnerTwitch();
+  if (!ownerTwitch || channelName !== ownerTwitch) {
+    return json(
+      { error: "TikTok sending is restricted to the configured owner channel" },
       403,
     );
   }

@@ -89,7 +89,7 @@ describe("TikTokChat SSE handling", () => {
     expect(es.closed).toBe(true);
   });
 
-  it("persists gift update events", () => {
+  it("persists gift update events with gift metadata", () => {
     const { es } = renderChat();
     act(() => {
       es.emit("connected", { messages: [], count: 0, canSend: false });
@@ -114,8 +114,39 @@ describe("TikTokChat SSE handling", () => {
         id: "gift:g1",
         platform: "tiktok",
         content: "Rose × 5",
+        giftName: "Rose",
+        giftCount: 5,
+        diamondCount: 1,
+        diamondTotal: 5,
       }),
       "chan",
+    );
+  });
+
+  it("routes messages with invalid timestamps through the error path", () => {
+    const { es, onConnectionChange } = renderChat();
+    act(() => {
+      es.emit("connected", { messages: [], count: 0, canSend: false });
+    });
+    act(() => {
+      es.emit("message", {
+        id: "m1",
+        author: "User",
+        parts: [{ type: "text", text: "hello" }],
+        timestamp: "not-a-date",
+      });
+    });
+    const calls = onConnectionChange.mock.calls;
+    const last = calls[calls.length - 1]?.[0];
+    expect(last).toEqual(
+      expect.objectContaining({
+        connected: false,
+        error: "Invalid message from TikTok chat",
+      }),
+    );
+    expect(mockedSaveMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      expect.anything(),
     );
   });
 

@@ -61,6 +61,10 @@ interface SSEEndEvent {
 const EMPTY_KEY_SET: ReadonlySet<string> = new Set();
 
 function parseSseMessage(msg: any): TikTokMessage {
+  const timestamp = new Date(msg.timestamp);
+  if (!Number.isFinite(timestamp.getTime())) {
+    throw new Error("Invalid message timestamp");
+  }
   return {
     id: String(msg.id),
     author: String(msg.author ?? "Unknown"),
@@ -70,7 +74,7 @@ function parseSseMessage(msg: any): TikTokMessage {
       type: "text" as const,
       text: String(p?.text ?? ""),
     })),
-    timestamp: new Date(msg.timestamp),
+    timestamp,
     messageType: msg.messageType,
     giftName: msg.giftName,
     giftCount: msg.giftCount,
@@ -212,7 +216,6 @@ export default function TikTokChat({
   const [isConnected, setIsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const errorRef = useRef<string | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCountRef = useRef(0);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -312,7 +315,6 @@ export default function TikTokChat({
       prevSessionRef.current?.channel !== channel;
     prevSessionRef.current = { username, channel };
     retryCountRef.current = 0;
-    errorRef.current = null;
     setIsLoading(true);
     setIsConnected(false);
     setError(null);
@@ -332,6 +334,10 @@ export default function TikTokChat({
           authorChannelId: msg.authorChannelId,
           badges: msg.badges as any,
           messageType: msg.messageType as any,
+          giftName: msg.giftName,
+          giftCount: msg.giftCount,
+          diamondCount: msg.diamondCount,
+          diamondTotal: msg.diamondTotal,
         } as any,
         channel,
       );
@@ -355,7 +361,6 @@ export default function TikTokChat({
         setIsConnected(false);
         setIsLoading(false);
         setError(errorMsg);
-        errorRef.current = errorMsg;
         if (eventSourceRef.current === es) eventSourceRef.current = null;
         es.close();
         if (!retryable) return;
@@ -364,7 +369,6 @@ export default function TikTokChat({
         reconnectTimerRef.current = setTimeout(() => {
           if (!isMounted) return;
           setError(null);
-          errorRef.current = null;
           setIsLoading(true);
           connect();
         }, delay);
@@ -409,7 +413,6 @@ export default function TikTokChat({
         setIsConnected(true);
         setIsLoading(false);
         setError(null);
-        errorRef.current = null;
         retryCountRef.current = 0;
       });
 

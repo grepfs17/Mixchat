@@ -50,6 +50,7 @@
 | `TIKTOK_OWNER_TWITCH` | Twitch login permitted to send messages as the configured TikTok session |
 | `TIKTOK_MAX_SESSIONS` | Max concurrent TikTok live chat sessions (default 200) |
 | `TIKTOK_MAX_SESSIONS_PER_IP` | Max concurrent distinct TikTok sessions per client IP (default 5) |
+| `TIKTOK_MAX_SETUPS_PER_IP_PER_MINUTE` | Max new upstream TikTok connections per IP per minute (default 12) |
 | `MIXCHAT_DESKTOP_DEV` | Set to `"1"` on the dev server when the Tauri shell uses it, enabling `/api/desktop/open` and the Google handoff routes |
 
 ## Commands

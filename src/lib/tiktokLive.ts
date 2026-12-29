@@ -58,9 +58,9 @@ export function createTikTokConnection(
   );
 }
 
-const TIKTOK_SEND_TIMEOUT_MS = 20_000;
+export const TIKTOK_REQUEST_TIMEOUT_MS = 20_000;
 
-function withTimeout<T>(
+export function withTimeout<T>(
   promise: Promise<T>,
   ms: number,
   label: string,
@@ -90,12 +90,12 @@ export async function sendTikTokMessage(
   const connection = createTikTokConnection(username, { forSend: true });
   const roomId = await withTimeout(
     connection.fetchRoomId(),
-    TIKTOK_SEND_TIMEOUT_MS,
+    TIKTOK_REQUEST_TIMEOUT_MS,
     "room lookup",
   );
   await withTimeout(
     connection.sendMessage(message, roomId),
-    TIKTOK_SEND_TIMEOUT_MS,
+    TIKTOK_REQUEST_TIMEOUT_MS,
     "send",
   );
 }

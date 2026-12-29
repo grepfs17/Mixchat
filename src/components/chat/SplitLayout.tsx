@@ -13,6 +13,7 @@ interface SplitChatProps {
   showYoutubeSection: boolean;
   linkedTikTokUsername?: string;
   showTikTokSection: boolean;
+  isOnOwnChannel?: boolean;
   chatSplitRatio: number;
   isDraggingChatSplit: boolean;
   onSetIsDraggingChatSplit: (dragging: boolean) => void;
@@ -72,6 +73,7 @@ export default function SplitChat({
   showYoutubeSection,
   linkedTikTokUsername,
   showTikTokSection,
+  isOnOwnChannel = false,
   chatSplitRatio,
   isDraggingChatSplit,
   onSetIsDraggingChatSplit,
@@ -163,6 +165,7 @@ export default function SplitChat({
               style={{ flex: 1, minHeight: 0 }}
               tiktokUsername={linkedTikTokUsername}
               channel={channelName}
+              isOnOwnChannel={isOnOwnChannel}
               ttOptimisticMessages={ttOptimisticMessages}
               ttLoading={ttLoading}
               ttError={ttError}
