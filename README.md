@@ -1,12 +1,12 @@
 # Mixchat
 
-Advanced Twitch, YouTube, and TikTok live chat client with support for 7TV, BTTV, and FFZ emotes. It provides a unified interface for streaming environments, including stream replies, badges, and native HLS video support.
+Mixchat is a multiplatform stream chat client with Twitch as the main platform and support for YouTube and TikTok. It includes 7TV, BTTV, and FFZ emotes, a unified interface for streaming environments, stream replies, badges, and native HLS video support.
 
 ![Mixchat Demo](public/demo/complete.webp)
 
 ## Core Features
 
-- Multi-platform integration for Twitch, YouTube, and TikTok live chat (Twitch stays the primary chat; YouTube and TikTok are linked per channel).
+- Multiplatform stream chat with Twitch as the main platform and support for YouTube and TikTok live chat (YouTube and TikTok are linked per Twitch channel).
 - Extensive emote support from 7TV, BTTV, and FFZ.
 - Enhanced interactive features including stream replies and badges.
 - Native HLS support for viewing live streams.
@@ -20,7 +20,7 @@ The desktop app is available at [Mixchat Desktop](https://github.com/grepfs17/Mi
 - **Framework**: Astro 7.x
 - **UI Library**: React 19.x
 - **Adapter**: Node.js (Server-side rendering)
-- **APIs**: Twurple (Twitch), youtube-chat (YouTube)
+- **APIs**: Twurple (Twitch), youtubei.js / YouTube Data API (YouTube), tiktok-live-connector (TikTok)
 
 ## Getting Started
 

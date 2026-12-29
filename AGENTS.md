@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Mixchat** is an advanced unified live-streaming chat client for **Twitch** and **YouTube**, built with Astro 7.x (SSR + Server) and React 19.x. It surfaces both platforms' chats side-by-side or merged, supports third-party emotes (7TV, BTTV, FFZ) without browser extensions, and includes moderation tools, a song-queue system, giveaways, an HLS video player, music player, and stream-event notifications.
+**Mixchat** is an advanced multiplatform stream chat client with **Twitch** as the main platform and support for **YouTube** and **TikTok**, built with Astro 7.x (SSR + Server) and React 19.x. It surfaces Twitch chat alongside linked YouTube and TikTok chats in split or unified views, supports third-party emotes (7TV, BTTV, FFZ) without browser extensions, and includes moderation tools, a song-queue system, giveaways, an HLS video player, music player, and stream-event notifications.
 - Complete tech specs and file structure on SPEC.md
 
 ## Operating principles

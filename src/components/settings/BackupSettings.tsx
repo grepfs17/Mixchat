@@ -43,7 +43,7 @@ function ExportImportSetting({
   return (
     <div className="embed-config-backup-section">
       <p className="embed-config-backup-description">
-        Export your settings, favorites, and linked YouTube channels to a json
+        Export your settings, favorites, and linked YouTube and TikTok channels to a json
         file. Import them later to restore everything, even on a different device.
       </p>
       <div className="embed-config-backup-buttons">

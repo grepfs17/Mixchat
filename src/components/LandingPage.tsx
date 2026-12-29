@@ -1,5 +1,5 @@
 import { DISPLAY_VERSION } from "../lib/version";
-import { FaTwitch, FaYoutube } from "react-icons/fa";
+import { FaTiktok, FaTwitch, FaYoutube } from "react-icons/fa";
 import FloatingEmotes from "./FloatingEmotes";
 import Logo from "./Logo";
 
@@ -33,9 +33,10 @@ export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPagePr
 
       <section className="landing-intro">
         <p className="landing-intro-description">
-          Mixchat is a unified live chat client for Twitch and YouTube. Follow
-          your streams, chat with third-party emotes, and moderate both platforms
-          from one place, without browser extensions.
+          Mixchat is a multiplatform stream chat client with Twitch as the main
+          platform and support for YouTube and TikTok. Follow your streams, chat
+          with third-party emotes, and keep your chats together from one place,
+          without browser extensions.
         </p>
         <div className="landing-platforms">
           <span className="landing-platform">
@@ -49,6 +50,15 @@ export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPagePr
               <FaYoutube aria-hidden="true" />
             </span>
             YouTube
+          </span>
+          <span className="landing-platform">
+            <span
+              className="landing-platform-icon"
+              style={{ color: "var(--color-tiktok, #25f4ee)" }}
+            >
+              <FaTiktok aria-hidden="true" />
+            </span>
+            TikTok
           </span>
           <span className="landing-platform">
             <span

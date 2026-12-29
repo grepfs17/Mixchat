@@ -9,7 +9,7 @@ import { IS_DESKTOP } from "../lib/constants";
 const mainUrl = Astro.site?.toString() ?? "https://mixchat.grepfs.xyz/";
 const title = "Privacy Policy - Mixchat";
 const description =
-    "Mixchat Privacy Policy: no Mixchat chat database, recent chat history cached on your device for up to 5 days, OAuth tokens in secure httpOnly cookies.";
+    "Mixchat Privacy Policy for the multiplatform stream chat client: no Mixchat chat database, recent chat history cached on your device for up to 5 days, OAuth tokens in secure httpOnly cookies.";
 ---
 
 <ContentLayout {title} {description} ogUrl={`${mainUrl}privacy`}>
@@ -20,7 +20,7 @@ const description =
         <Logo label="Mixchat Logo" style="width: auto; height: 80px;" />
     </div>
     <h1>Privacy Policy</h1>
-    <p class="meta">Last updated: November 9, 2026</p>
+    <p class="meta">Last updated: December 29, 2026</p>
 
     {IS_DESKTOP ? <PrivacyDesktop /> : <PrivacyWeb />}
 

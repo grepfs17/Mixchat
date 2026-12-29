@@ -16,9 +16,9 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
     music playlists). In the desktop app those tools run against the local
     process bound to <code>127.0.0.1</code>, so the files never leave your
     device and are not sent to a Mixchat-operated server. None of these store
-    chat transcripts or login credentials. YouTube live chat is also relayed
-    through the local server process in memory while you watch. See sections
-    2.2, 3.1, and 4 below.
+    chat transcripts or login credentials. YouTube and TikTok live chat are
+    also relayed through the local server process in memory while you watch.
+    See sections 2.2, 3.1, and 4 below.
 </p>
 
 <h2>2. Data Collection</h2>
@@ -68,12 +68,12 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
 <h3>2.2 Your Messages</h3>
 <p>
     Twitch chat reaches the app over Twitch's own connections and is rendered
-    from memory (with an optional local scrollback cache). YouTube live chat
-    is proxied through the local Mixchat server process, which holds a
-    short-lived in-memory copy (up to about 300 messages per open session,
-    reaped after idle time). Recent messages may also be cached on your device
-    in IndexedDB for up to 5 days so you can scroll back; that cache is
-    pruned automatically and is not uploaded.
+    from memory (with an optional local scrollback cache). YouTube and TikTok
+    live chat are proxied through the local Mixchat server process, which
+    holds a short-lived in-memory copy (up to about 300 messages per open
+    session, reaped after idle time). Recent messages from any platform may
+    also be cached on your device in IndexedDB for up to 5 days so you can
+    scroll back; that cache is pruned automatically and is not uploaded.
 </p>
 
 {!IS_TWITCH_ONLY && (
@@ -87,6 +87,21 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
             YouTube's internal (Innertube) endpoints in addition to the
             official Data API.
         </p>
+
+        <h3>2.4 TikTok Integration</h3>
+        <p>
+            When you view a linked TikTok live chat, the local Mixchat server
+            connects to TikTok through the tiktok-live-connector library.
+            WebSocket signing is provided by Euler Stream. TikTok chat
+            comments, gifts, Super Fan events, and subscription notices are
+            relayed to the app in memory. Viewing TikTok live chat does not
+            require a TikTok login or OAuth token. If the local server
+            operator configures a TikTok session cookie and Euler Stream API
+            key for owner-only sending, that credential stays in the local
+            process environment and is used only when the configured owner
+            channel sends a message. It is never sent to viewers or stored in
+            your browser session.
+        </p>
     </>
 )}
 
@@ -94,9 +109,16 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
 <p>To make everything work smoothly, Mixchat talks to a few core services:</p>
 <ul>
     <li>
-        <strong>Twitch{IS_TWITCH_ONLY ? "" : " & YouTube"}:</strong> For the
-        chat and video feeds.
+        <strong>Twitch{IS_TWITCH_ONLY ? "" : ", YouTube, and TikTok"}:</strong>
+        For the chat and video feeds.
     </li>
+    {!IS_TWITCH_ONLY && (
+        <li>
+            <strong>Euler Stream (TikTok signing):</strong> Provides WebSocket
+            signing for TikTok live chat sessions opened by the local Mixchat
+            server.
+        </li>
+    )}
     <li>
         <strong>Emote Providers (7TV, BTTV, FFZ):</strong> To render those
         custom emotes everyone loves. These services might see which channel
@@ -114,8 +136,9 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
 </ul>
 <p>
     Other third parties the app may contact when you use it: a Twitch recent-
-    message history relay (<code>recent-messages.robotty.de</code>), Google
-    Fonts, Twemoji/Giphy CDNs, and embedded Twitch/YouTube players.
+    message history relay (<code>recent-messages.robotty.de</code>), Euler
+    Stream for TikTok chat signing, Google Fonts, Twemoji/Giphy CDNs, and
+    embedded Twitch/YouTube players.
 </p>
 <p>Mixchat does not include analytics or telemetry.</p>
 
@@ -147,8 +170,9 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
 <p>
     Deleting those folders removes local Mixchat data. Uninstalling the app
     alone may leave them in place (on Windows, tick "Delete app data" in the
-    uninstaller if offered). Platform providers (Twitch, YouTube, emote CDNs)
-    still receive the usual requests when the app is online.
+    uninstaller if offered). Platform providers (Twitch, YouTube, TikTok, Euler
+    Stream, emote CDNs) still receive the usual requests when the app is
+    online.
 </p>
 
 <h2>4. Stateless and Database-Free</h2>
@@ -164,7 +188,8 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
     2.1, plus opt-in local Stream tools files under the app data directory
     (giveaway history and music playlists). These files stay on your machine
     and are not uploaded to Mixchat. Ephemeral in-memory state also exists
-    while open (for example YouTube chat fan-out and poll command relay).
+    while open (for example YouTube and TikTok chat sessions and poll command
+    relay).
 </p>
 
 <h2>5. Data Retention and Deletion</h2>
@@ -184,5 +209,7 @@ import { IS_TWITCH_ONLY } from "../../lib/constants";
     Login tokens are managed using secure HTTP-only cookies. Desktop builds
     use public OAuth clients (no hosted-site secrets in the binary). It is
     recommended to use strong passwords and two-factor authentication (2FA)
-    on Twitch{IS_TWITCH_ONLY ? "" : " and YouTube"} accounts.
+    on Twitch{IS_TWITCH_ONLY ? "" : " and YouTube"} accounts. If the local
+    server operator configures TikTok sending, keep the TikTok session cookie
+    and Euler Stream API key private.
 </p>
