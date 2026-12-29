@@ -123,7 +123,7 @@ describe("TikTokChat SSE handling", () => {
     );
   });
 
-  it("routes messages with invalid timestamps through the error path", () => {
+  it("skips messages with invalid timestamps without closing the connection", () => {
     const { es, onConnectionChange } = renderChat();
     act(() => {
       es.emit("connected", { messages: [], count: 0, canSend: false });
@@ -140,12 +140,77 @@ describe("TikTokChat SSE handling", () => {
     const last = calls[calls.length - 1]?.[0];
     expect(last).toEqual(
       expect.objectContaining({
-        connected: false,
-        error: "Invalid message from TikTok chat",
+        connected: true,
+        error: null,
       }),
     );
+    expect(es.closed).toBe(false);
     expect(mockedSaveMessage).not.toHaveBeenCalledWith(
       expect.objectContaining({ id: "m1" }),
+      expect.anything(),
+    );
+  });
+
+  it("skips malformed stored entries in the connected payload", () => {
+    const { es, onConnectionChange } = renderChat();
+    act(() => {
+      es.emit("connected", {
+        messages: [
+          {
+            id: "bad",
+            author: "Bad",
+            parts: [{ type: "text", text: "bad" }],
+            timestamp: "not-a-date",
+          },
+          {
+            id: "good",
+            author: "Good",
+            parts: [{ type: "text", text: "still works" }],
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        count: 2,
+        canSend: false,
+      });
+    });
+    const calls = onConnectionChange.mock.calls;
+    const last = calls[calls.length - 1]?.[0];
+    expect(last).toEqual(
+      expect.objectContaining({
+        connected: true,
+        error: null,
+      }),
+    );
+    expect(es.closed).toBe(false);
+    expect(FakeEventSource.instances).toHaveLength(1);
+    expect(mockedSaveMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "good" }),
+      "chan",
+    );
+    expect(mockedSaveMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "bad" }),
+      expect.anything(),
+    );
+  });
+
+  it("skips malformed update events without closing the connection", () => {
+    const { es } = renderChat();
+    act(() => {
+      es.emit("connected", { messages: [], count: 0, canSend: false });
+    });
+    act(() => {
+      es.emit("update", {
+        message: {
+          id: "gift:bad",
+          author: "Gifter",
+          parts: [{ type: "text", text: "Rose × 1" }],
+          timestamp: "not-a-date",
+        },
+      });
+    });
+    expect(es.closed).toBe(false);
+    expect(mockedSaveMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "gift:bad" }),
       expect.anything(),
     );
   });

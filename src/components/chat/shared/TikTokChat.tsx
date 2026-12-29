@@ -389,12 +389,13 @@ export default function TikTokChat({
           closeAndRetry("Invalid response from TikTok chat");
           return;
         }
-        let fetchedMessages: TikTokMessage[];
-        try {
-          fetchedMessages = data.messages.map(parseSseMessage);
-        } catch {
-          closeAndRetry("Invalid response from TikTok chat");
-          return;
+        const fetchedMessages: TikTokMessage[] = [];
+        for (const raw of data.messages) {
+          try {
+            fetchedMessages.push(parseSseMessage(raw));
+          } catch {
+            console.warn("[TikTokChat] Skipping invalid stored message");
+          }
         }
         onCanSendChange?.(Boolean(data.canSend));
 
@@ -427,7 +428,7 @@ export default function TikTokChat({
         try {
           msg = parseSseMessage(data);
         } catch {
-          closeAndRetry("Invalid message from TikTok chat");
+          console.warn("[TikTokChat] Skipping invalid message event");
           return;
         }
         persistMessage(msg);
@@ -453,7 +454,7 @@ export default function TikTokChat({
             "message" in payload ? payload.message : payload,
           );
         } catch {
-          closeAndRetry("Invalid message from TikTok chat");
+          console.warn("[TikTokChat] Skipping invalid update event");
           return;
         }
         persistMessage(msg);

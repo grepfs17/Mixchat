@@ -40,17 +40,19 @@ describe("tiktokMessages helpers", () => {
     expect(getTikTokMessageKey(self)).not.toBe(getTikTokMessageKey(other));
   });
 
-  it("does not drop an optimistic message when another author posts the same text", () => {
+  it("does not drop an optimistic message when another author posts the same text later", () => {
     const optimistic = msg({
       id: "opt",
       author: "You",
       authorChannelId: "someuser",
+      timestamp: new Date("2026-01-01T00:00:00.000Z"),
       optimistic: true,
     });
     const sameTextOtherAuthor = msg({
       id: "real",
       author: "Someone Else",
       authorChannelId: "otheruser",
+      timestamp: new Date("2026-01-01T00:05:00.000Z"),
     });
     expect(
       getUnmatchedTikTokOptimistic([sameTextOtherAuthor], [optimistic]),
@@ -60,9 +62,27 @@ describe("tiktokMessages helpers", () => {
       id: "real",
       author: "Some User",
       authorChannelId: "someuser",
+      timestamp: new Date("2026-01-01T00:05:00.000Z"),
     });
     expect(getUnmatchedTikTokOptimistic([sameAuthor], [optimistic])).toEqual(
       [],
     );
+  });
+
+  it("reconciles an optimistic message when the sending account differs from the linked handle", () => {
+    const optimistic = msg({
+      id: "opt",
+      author: "You",
+      authorChannelId: "linkedcreator",
+      timestamp: new Date("2026-01-01T00:00:00.000Z"),
+      optimistic: true,
+    });
+    const echo = msg({
+      id: "real",
+      author: "Session Account",
+      authorChannelId: "sessionaccount",
+      timestamp: new Date("2026-01-01T00:00:03.000Z"),
+    });
+    expect(getUnmatchedTikTokOptimistic([echo], [optimistic])).toEqual([]);
   });
 });

@@ -6,15 +6,43 @@ type MessageKeyShape = Pick<
   "author" | "authorChannelId" | "parts" | "messageType"
 >;
 
+const OPTIMISTIC_MATCH_WINDOW_MS = 60_000;
+
+function normalizeText(value: string): string {
+  return value.normalize("NFKC").trim().toLowerCase();
+}
+
 export function getTikTokMessageText(msg: MessageTextShape): string {
   return msg.parts.map((p) => p.text || "").join("");
 }
 
 export function getTikTokMessageKey(msg: MessageKeyShape): string {
-  const normalize = (value: string) =>
-    value.normalize("NFKC").trim().toLowerCase();
-  const identity = normalize(msg.authorChannelId || msg.author);
-  return `${identity}|${normalize(getTikTokMessageText(msg))}|${msg.messageType ?? ""}`;
+  const identity = normalizeText(msg.authorChannelId || msg.author);
+  return `${identity}|${normalizeText(getTikTokMessageText(msg))}|${msg.messageType ?? ""}`;
+}
+
+function isApproximateMatch(
+  optimistic: TikTokMessage,
+  real: TikTokMessage,
+): boolean {
+  if ((optimistic.messageType ?? "") !== (real.messageType ?? "")) {
+    return false;
+  }
+  if (
+    normalizeText(getTikTokMessageText(optimistic)) !==
+    normalizeText(getTikTokMessageText(real))
+  ) {
+    return false;
+  }
+  const optimisticTime = optimistic.timestamp?.getTime();
+  const realTime = real.timestamp?.getTime();
+  if (
+    !Number.isFinite(optimisticTime) ||
+    !Number.isFinite(realTime)
+  ) {
+    return false;
+  }
+  return Math.abs(realTime - optimisticTime) <= OPTIMISTIC_MATCH_WINDOW_MS;
 }
 
 export function getUnmatchedTikTokOptimistic(
@@ -22,8 +50,40 @@ export function getUnmatchedTikTokOptimistic(
   optimistic: TikTokMessage[],
 ): TikTokMessage[] {
   if (!optimistic.length) return optimistic;
-  const realKeys = new Set(real.map(getTikTokMessageKey));
-  return optimistic.filter(
-    (item) => !realKeys.has(getTikTokMessageKey(item)),
-  );
+
+  const usedReal = new Set<number>();
+  const unmatched: TikTokMessage[] = [];
+
+  // Prefer exact author identity matches so a same-text message from another
+  // viewer does not clear the optimistic row.
+  for (const item of optimistic) {
+    const key = getTikTokMessageKey(item);
+    const exactIndex = real.findIndex(
+      (candidate, index) =>
+        !usedReal.has(index) && getTikTokMessageKey(candidate) === key,
+    );
+    if (exactIndex !== -1) {
+      usedReal.add(exactIndex);
+    } else {
+      unmatched.push(item);
+    }
+  }
+
+  // The sending TikTok account may differ from the linked channel handle, so
+  // the echo will not share authorChannelId. Reconcile those rows by text and
+  // approximate timestamp instead.
+  const remaining: TikTokMessage[] = [];
+  for (const item of unmatched) {
+    const approximateIndex = real.findIndex(
+      (candidate, index) =>
+        !usedReal.has(index) && isApproximateMatch(item, candidate),
+    );
+    if (approximateIndex !== -1) {
+      usedReal.add(approximateIndex);
+    } else {
+      remaining.push(item);
+    }
+  }
+
+  return remaining;
 }
