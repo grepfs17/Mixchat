@@ -42,7 +42,7 @@
 | `YT_METADATA_POLL_MIN_MS` | Minimum poll interval for metadata |
 | `YT_DEBUG` | Enable YouTube debug logging |
 | `ORIGIN` | Origin URL for referrer header |
-| `TRUST_PROXY` | Set to `"false"` for direct/desktop deployments; forwarded headers use the rightmost `X-Forwarded-For` otherwise (default true) |
+| `TRUST_PROXY` | `auto` (default) prefers the adapter address; `"true"` trusts rightmost `X-Forwarded-For` behind a proxy; `"false"` ignores forwarded headers |
 | `PUBLIC_URL` | Public-facing application URL |
 | `PUBLIC_TWITCH_ONLY` | Set to `"true"` to disable all non-Twitch integrations (YouTube, TikTok, Google Drive) |
 | `TIKTOK_API_KEY` | Euler Stream API key for TikTok Live (signing, sending) |
@@ -53,6 +53,7 @@
 | `TIKTOK_MAX_SESSIONS_PER_IP` | Max concurrent distinct TikTok sessions per client IP (default 5) |
 | `TIKTOK_MAX_SETUPS_PER_IP_PER_MINUTE` | Max new upstream TikTok connections per IP per minute (default 12) |
 | `TIKTOK_MAX_SETUPS_PER_MINUTE` | Global new upstream TikTok connection cap when no trusted client IP is available (default 120) |
+| `TIKTOK_MAX_ATTACHES_PER_MINUTE` | Max SSE reconnects/attaches to existing TikTok sessions per minute (default 60) |
 | `MIXCHAT_DESKTOP_DEV` | Set to `"1"` on the dev server when the Tauri shell uses it, enabling `/api/desktop/open` and the Google handoff routes |
 
 ## Commands

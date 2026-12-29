@@ -146,14 +146,14 @@ describe("GET /api/tiktok-stream-chat", () => {
     expect(connections.has("carol")).toBe(false);
   });
 
-  it("does not spend the generic new-session budget on reconnects to an active session", async () => {
+  it("does not spend the setup budget on reconnects to an active session", async () => {
     const res1 = await GET(makeContext("dave"));
     expect(res1.status).toBe(200);
     const first = await readFirstChunk(res1);
     expect(first.text).toContain("event: connected");
 
     mockedRateLimit.mockImplementation(
-      (key: string) => key !== "203.0.113.10:tiktok-stream-chat",
+      (key: string) => !key.endsWith(":tiktok-stream-chat-setup"),
     );
 
     const res2 = await GET(makeContext("dave"));
@@ -161,6 +161,11 @@ describe("GET /api/tiktok-stream-chat", () => {
     const second = await readFirstChunk(res2);
     expect(second.text).toContain("event: connected");
     expect(connections.size).toBe(1);
+    expect(mockedRateLimit).toHaveBeenCalledWith(
+      "203.0.113.10:tiktok-stream-chat-attach",
+      60,
+      60_000,
+    );
 
     await first.reader.cancel();
     await second.reader.cancel();

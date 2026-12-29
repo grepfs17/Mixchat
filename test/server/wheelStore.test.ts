@@ -38,7 +38,7 @@ describe("createWheel", () => {
     );
     expect(id).toHaveLength(24);
     expect(ownerToken).toHaveLength(64);
-    await expect(fs.access(path.join(baseDir, `${id}.json`))).resolves.toBeUndefined();
+    await fs.access(path.join(baseDir, `${id}.json`));
   });
 
   it("sanitizes options (trim, dedupe, drop empties)", async () => {

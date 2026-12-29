@@ -41,7 +41,7 @@ describe("createSession", () => {
     expect(sessionId).toHaveLength(24);
     expect(ownerToken).toHaveLength(64);
     const filePath = path.join(baseDir, `${sessionId}.json`);
-    await expect(fs.access(filePath)).resolves.toBeUndefined();
+    await fs.access(filePath);
   });
 
   it("persists the provided title and isPublic flag", async () => {

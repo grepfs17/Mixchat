@@ -37,8 +37,10 @@ const MAX_GLOBAL_SETUPS_PER_MINUTE = parsePositiveIntEnv(
   "TIKTOK_MAX_SETUPS_PER_MINUTE",
   120,
 );
-const MAX_ATTACHES_PER_MINUTE = 300;
-const MAX_NEW_REQUESTS_PER_MINUTE = 60;
+const MAX_ATTACHES_PER_MINUTE = parsePositiveIntEnv(
+  "TIKTOK_MAX_ATTACHES_PER_MINUTE",
+  60,
+);
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
 const SESSION_GRACE_PERIOD_MS = 30_000;
@@ -133,14 +135,18 @@ function sseStreamErrorResponse(payload: StreamErrorPayload): Response {
 function reserveIpSession(
   ip: string,
   sessionKey: string,
-  maxSessions = MAX_SESSIONS_PER_IP,
+  maxSessions: number | null = MAX_SESSIONS_PER_IP,
 ): IpReservation | null {
   let sessions = ipSessions.get(ip);
   if (!sessions) {
     sessions = new Map<string, number>();
     ipSessions.set(ip, sessions);
   }
-  if (!sessions.has(sessionKey) && sessions.size >= maxSessions) {
+  if (
+    maxSessions !== null &&
+    !sessions.has(sessionKey) &&
+    sessions.size >= maxSessions
+  ) {
     return null;
   }
   sessions.set(sessionKey, (sessions.get(sessionKey) ?? 0) + 1);
@@ -531,11 +537,8 @@ export const GET: APIRoute = async ({ request, url }) => {
   reapIdleSessions();
 
   const sessionKey = username.toLowerCase();
-  const hasExistingSession =
-    activeSessions.has(sessionKey) ||
-    Boolean(ipSessions.get(ip)?.has(sessionKey));
 
-  if (hasExistingSession) {
+  if (activeSessions.has(sessionKey)) {
     const attachKey = isSharedBucket
       ? "global:tiktok-stream-chat-attach"
       : `${ip}:tiktok-stream-chat-attach`;
@@ -547,20 +550,6 @@ export const GET: APIRoute = async ({ request, url }) => {
       });
     }
   } else {
-    const requestKey = isSharedBucket
-      ? "global:tiktok-stream-chat"
-      : `${ip}:tiktok-stream-chat`;
-    const requestLimit = isSharedBucket
-      ? MAX_GLOBAL_SETUPS_PER_MINUTE * 2
-      : MAX_NEW_REQUESTS_PER_MINUTE;
-    if (!checkRateLimit(requestKey, requestLimit, 60_000)) {
-      return sseStreamErrorResponse({
-        error: "Too many requests",
-        status: 429,
-        retryable: true,
-      });
-    }
-
     const setupKey = isSharedBucket
       ? "global:tiktok-stream-chat-setup"
       : `${ip}:tiktok-stream-chat-setup`;
@@ -579,7 +568,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   const reservation = reserveIpSession(
     ip,
     sessionKey,
-    isSharedBucket ? MAX_ACTIVE_SESSIONS : MAX_SESSIONS_PER_IP,
+    isSharedBucket ? null : MAX_SESSIONS_PER_IP,
   );
   if (!reservation) {
     return sseStreamErrorResponse({

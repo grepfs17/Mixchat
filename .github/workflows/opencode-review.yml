@@ -29,8 +29,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
       - name: Install OpenCode
-        run: npm install --global @opencode/cli
+        env:
+          OPENCODE_CLI_DIR: ${{ runner.temp }}/opencode-cli
+        run: |
+          mkdir -p "$OPENCODE_CLI_DIR"
+          cd "$OPENCODE_CLI_DIR"
+          bun add --trust @opencode/cli@2.6.7
+          echo "$OPENCODE_CLI_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Review pull request
         env:

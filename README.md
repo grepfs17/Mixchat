@@ -40,7 +40,7 @@ bun install
 1. Copy `.env.example` to `.env`.
 2. Configure your Twitch and YouTube API credentials.
 3. Optionally set the TikTok variables to send messages from Mixchat (reading TikTok live chat works without them).
-4. Set `TRUST_PROXY=false` for direct/desktop deployments. It defaults to `true` for reverse proxies that supply the rightmost `X-Forwarded-For`.
+4. Set `TRUST_PROXY=true` when behind a reverse proxy that supplies the rightmost `X-Forwarded-For`. Left unset, Mixchat prefers the adapter socket address and falls back to forwarded headers only when no adapter address is available; `false` always ignores forwarded headers.
 
 ### Development
 
