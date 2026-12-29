@@ -1002,7 +1002,7 @@ export const getAllFollowedChannels = async (
   userId: string,
 ) => {
   try {
-    let followedChannels: any[] = [];
+    const followedChannels: any[] = [];
     let cursor: string | undefined = undefined;
 
     while (true) {
@@ -1071,7 +1071,7 @@ export const getModeratedChannels = async (
   userId: string,
 ) => {
   try {
-    let moderatedChannels: any[] = [];
+    const moderatedChannels: any[] = [];
     let cursor: string | undefined = undefined;
 
     while (true) {
@@ -1391,8 +1391,9 @@ export const getRecentMessages = async (
           // Use display-name tag when available so names render with proper casing
           const author = tags["display-name"] || loginName;
 
-          let badges: Record<string, string> = {};
-          let badgeDetails: Record<string, { url: string; title: string }> = {};
+          const badges: Record<string, string> = {};
+          const badgeDetails: Record<string, { url: string; title: string }> =
+            {};
           if (tags["badges"]) {
             tags["badges"].split(",").forEach((badge: string) => {
               const [name, version] = badge.split("/");

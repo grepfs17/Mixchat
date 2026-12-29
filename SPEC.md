@@ -314,8 +314,9 @@ mixchat/
 - **Framework**: Vitest with jsdom environment.
 - **Setup**: `test/setup.ts` (global mocks for dialogs, crypto, etc.).
 - **Pattern**: Tests mirror the source tree under `test/`.
-- **Commands**: `bun run test`, `bun run type-check`.
-- **CI**: `.github/workflows/ci.yml` runs on PRs and pushes to `main` with Bun only: frozen install, `astro sync`, type-check, test, and build. Scripts run with `bun --bun` so Vitest and Astro do not fall back to Node.
+- **Commands**: `bun run test`, `bun run type-check`, `bun run lint`, `bun run fmt:check`.
+- **Lint and format**: Bun 1.5 built-in `bun lint` and `bun fmt`, configured in `bunfig.toml` (`[lint]`, `[fmt]`). `bun run lint` runs with `--max-warnings=753` as a ceiling that ratchets down as existing warnings (mostly `no-explicit-any` and `no-unused-vars`) are fixed. Lower it when that happens. `fmt` covers `src`, `test`, and root `.mjs`/`.ts` config files, not CSS or markdown.
+- **CI**: `.github/workflows/ci.yml` runs on PRs and pushes to `main` with Bun only: frozen install, `astro sync`, type-check, lint, format check, test, and build. Scripts run with `bun --bun` so Vitest and Astro do not fall back to Node.
 
 ### Storage
 - **localStorage keys** are versioned: `mixchat_{key}:v{number}`

@@ -84,18 +84,16 @@ beforeEach(() => {
   twitchChatEnabled.length = 0;
   vi.stubGlobal(
     "fetch",
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            title: "A VOD",
-            gameName: "Just Chatting",
-            gameChanges: [],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
+    vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          title: "A VOD",
+          gameName: "Just Chatting",
+          gameChanges: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
       ),
+    ),
   );
 });
 

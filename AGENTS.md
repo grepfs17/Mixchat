@@ -65,5 +65,8 @@
 | `bun run preview` | Preview production build |
 | `bun run test` | Run Vitest test suite |
 | `bun run type-check` | Run TypeScript type checker (`tsc --noEmit`) |
+| `bun run lint` | Run Bun's linter (`bun lint`), fails above the warning ceiling |
+| `bun run fmt` | Format TypeScript with Bun's formatter (`bun fmt`) |
+| `bun run fmt:check` | Check TypeScript formatting without writing |
 | `bun run astro` | Astro CLI |
 | `bun run doctor` | Run react-doctor for code quality |

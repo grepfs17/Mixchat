@@ -79,7 +79,7 @@ const RESERVED_TWITCH_PATHS = new Set([
 export function parseTwitchUrl(input: string): TwitchLinkParts | null {
   if (!input) return null;
   // Trim trailing punctuation that often trails URLs in sentences
-  let trimmed = input.trim().replace(/[)\].,;:!?]*$/, "");
+  const trimmed = input.trim().replace(/[)\].,;:!?]*$/, "");
 
   const hadScheme = /^https?:\/\//i.test(trimmed);
   const fullUrl = hadScheme ? trimmed : `https://${trimmed}`;

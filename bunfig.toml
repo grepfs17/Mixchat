@@ -35,3 +35,14 @@ minimumReleaseAgeExcludes = [
   "@oxc-parser/binding-win32-ia32-msvc@0.141.0",
   "@oxc-parser/binding-win32-x64-msvc@0.141.0",
 ]
+
+[fmt]
+# printWidth = 100
+# semi = false
+
+[lint]
+# typeAware = true   # also run the rules that need types
+
+[lint.rules]
+# "no-console" = "warn"
+# "eqeqeq" = ["error", "smart"]
