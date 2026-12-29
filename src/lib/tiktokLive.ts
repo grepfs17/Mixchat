@@ -304,8 +304,14 @@ export function parseTikTokGiftMessage(data: any): TikTokMessage | null {
   if (!user) return null;
   const common = data?.common;
   const { giftName, diamondCount, giftCount } = readGiftMeta(data);
+  const msgId = getMessageId(common, "gift");
+  const groupId = firstString(data?.groupId);
+  const senderId = firstString(user?.id, user?.displayId, user?.uniqueId);
+  const giftId = firstString(data?.gift?.id, data?.giftId);
   return {
-    id: `gift:${getMessageId(common, "gift")}`,
+    id: groupId
+      ? `gift:${[groupId, senderId, giftId].filter(Boolean).join(":")}`
+      : `gift:${msgId}`,
     ...parseTikTokAuthor(user, data?.userIdentity),
     parts: [{ type: "text", text: `${giftName} × ${giftCount}` }],
     timestamp: parseTikTokTimestamp(common),

@@ -40,6 +40,7 @@ export function useTikTokSync({
     setLastUsername(linkedTikTokUsername);
     setTtMessages([]);
     setTtOptimisticMessages([]);
+    setShowTikTokSection(true);
   }
 
   const [prevChannel, setPrevChannel] = useState(selectedTwitchChannelName);
@@ -47,6 +48,7 @@ export function useTikTokSync({
     setPrevChannel(selectedTwitchChannelName);
     setTtMessages([]);
     setTtOptimisticMessages([]);
+    setShowTikTokSection(true);
   }
 
   const handleTtMessages = useCallback((msgs: TikTokMessage[]) => {

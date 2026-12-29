@@ -33,6 +33,12 @@ const MAX_SETUPS_PER_IP_PER_MINUTE = parsePositiveIntEnv(
   "TIKTOK_MAX_SETUPS_PER_IP_PER_MINUTE",
   12,
 );
+const MAX_GLOBAL_SETUPS_PER_MINUTE = parsePositiveIntEnv(
+  "TIKTOK_MAX_SETUPS_PER_MINUTE",
+  120,
+);
+const MAX_ATTACHES_PER_MINUTE = 300;
+const MAX_NEW_REQUESTS_PER_MINUTE = 60;
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
 const SESSION_GRACE_PERIOD_MS = 30_000;
@@ -127,13 +133,14 @@ function sseStreamErrorResponse(payload: StreamErrorPayload): Response {
 function reserveIpSession(
   ip: string,
   sessionKey: string,
+  maxSessions = MAX_SESSIONS_PER_IP,
 ): IpReservation | null {
   let sessions = ipSessions.get(ip);
   if (!sessions) {
     sessions = new Map<string, number>();
     ipSessions.set(ip, sessions);
   }
-  if (!sessions.has(sessionKey) && sessions.size >= MAX_SESSIONS_PER_IP) {
+  if (!sessions.has(sessionKey) && sessions.size >= maxSessions) {
     return null;
   }
   sessions.set(sessionKey, (sessions.get(sessionKey) ?? 0) + 1);
@@ -162,6 +169,22 @@ function releaseClient(session: TikTokSession, client: SSEClient): void {
   releaseReservation(client.reservation);
 }
 
+function scheduleDestroyWhenEmpty(session: TikTokSession): void {
+  if (session.stopping) return;
+  if (session.clients.size > 0) return;
+  if (session.destroyTimer) return;
+  session.destroyTimer = setTimeout(() => {
+    session.destroyTimer = null;
+    if (session.stopping) return;
+    if (activeSessions.get(session.key) !== session) return;
+    if (session.clients.size > 0) return;
+    console.log(
+      `[TikTok Chat] Grace period expired for ${session.username}: stopping chat session`,
+    );
+    stopSession(session);
+  }, SESSION_GRACE_PERIOD_MS);
+}
+
 function broadcast(
   session: TikTokSession,
   event: string,
@@ -179,6 +202,9 @@ function broadcast(
   }
   for (const client of deadClients) {
     releaseClient(session, client);
+  }
+  if (deadClients.length > 0) {
+    scheduleDestroyWhenEmpty(session);
   }
 }
 
@@ -483,13 +509,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse("TikTok");
 
   const ip = clientAddress(request);
-  if (!checkRateLimit(`${ip}:tiktok-stream-chat`, 60, 60_000)) {
-    return sseStreamErrorResponse({
-      error: "Too many requests",
-      status: 429,
-      retryable: true,
-    });
-  }
+  const isSharedBucket = ip === "unknown";
 
   const rawUsername = url.searchParams.get("username");
   if (!rawUsername) {
@@ -511,17 +531,56 @@ export const GET: APIRoute = async ({ request, url }) => {
   reapIdleSessions();
 
   const sessionKey = username.toLowerCase();
-  if (
-    !activeSessions.has(sessionKey) &&
-    !checkRateLimit(`${ip}:tiktok-stream-chat-setup`, MAX_SETUPS_PER_IP_PER_MINUTE, 60_000)
-  ) {
-    return sseStreamErrorResponse({
-      error: "Too many TikTok chat connections, try again shortly",
-      status: 429,
-      retryable: true,
-    });
+  const hasExistingSession =
+    activeSessions.has(sessionKey) ||
+    Boolean(ipSessions.get(ip)?.has(sessionKey));
+
+  if (hasExistingSession) {
+    const attachKey = isSharedBucket
+      ? "global:tiktok-stream-chat-attach"
+      : `${ip}:tiktok-stream-chat-attach`;
+    if (!checkRateLimit(attachKey, MAX_ATTACHES_PER_MINUTE, 60_000)) {
+      return sseStreamErrorResponse({
+        error: "Too many requests",
+        status: 429,
+        retryable: true,
+      });
+    }
+  } else {
+    const requestKey = isSharedBucket
+      ? "global:tiktok-stream-chat"
+      : `${ip}:tiktok-stream-chat`;
+    const requestLimit = isSharedBucket
+      ? MAX_GLOBAL_SETUPS_PER_MINUTE * 2
+      : MAX_NEW_REQUESTS_PER_MINUTE;
+    if (!checkRateLimit(requestKey, requestLimit, 60_000)) {
+      return sseStreamErrorResponse({
+        error: "Too many requests",
+        status: 429,
+        retryable: true,
+      });
+    }
+
+    const setupKey = isSharedBucket
+      ? "global:tiktok-stream-chat-setup"
+      : `${ip}:tiktok-stream-chat-setup`;
+    const setupLimit = isSharedBucket
+      ? MAX_GLOBAL_SETUPS_PER_MINUTE
+      : MAX_SETUPS_PER_IP_PER_MINUTE;
+    if (!checkRateLimit(setupKey, setupLimit, 60_000)) {
+      return sseStreamErrorResponse({
+        error: "Too many TikTok chat connections, try again shortly",
+        status: 429,
+        retryable: true,
+      });
+    }
   }
-  const reservation = reserveIpSession(ip, sessionKey);
+
+  const reservation = reserveIpSession(
+    ip,
+    sessionKey,
+    isSharedBucket ? MAX_ACTIVE_SESSIONS : MAX_SESSIONS_PER_IP,
+  );
   if (!reservation) {
     return sseStreamErrorResponse({
       error: "Too many concurrent TikTok chats",
@@ -541,20 +600,6 @@ export const GET: APIRoute = async ({ request, url }) => {
   const clientId = `${session.key}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
   let client: SSEClient | null = null;
-
-  const scheduleDestroyWhenEmpty = () => {
-    if (session.clients.size > 0) return;
-    if (session.destroyTimer) return;
-    session.destroyTimer = setTimeout(() => {
-      session.destroyTimer = null;
-      if (activeSessions.get(session.key) !== session) return;
-      if (session.clients.size > 0) return;
-      console.log(
-        `[TikTok Chat] Grace period expired for ${session.username}: stopping chat session`,
-      );
-      stopSession(session);
-    }, SESSION_GRACE_PERIOD_MS);
-  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -606,6 +651,12 @@ export const GET: APIRoute = async ({ request, url }) => {
               clearInterval(heartbeatInterval);
               heartbeatInterval = null;
             }
+            try {
+              controller.close();
+            } catch {}
+            releaseClient(session, newClient);
+            session.lastUpdate = Date.now();
+            scheduleDestroyWhenEmpty(session);
           }
         }, 15000);
 
@@ -621,7 +672,7 @@ export const GET: APIRoute = async ({ request, url }) => {
         try {
           controller.error(err);
         } catch {}
-        scheduleDestroyWhenEmpty();
+        scheduleDestroyWhenEmpty(session);
       }
     },
     cancel() {
@@ -638,7 +689,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       console.log(
         `[TikTok Chat] SSE client disconnected: ${clientId} (${session.clients.size} remaining for ${session.username})`,
       );
-      scheduleDestroyWhenEmpty();
+      scheduleDestroyWhenEmpty(session);
     },
   });
 

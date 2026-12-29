@@ -204,9 +204,21 @@ function shouldShowHiddenYoutubeChat(
 function shouldShowHiddenTikTokChat(
   isVodPlayback: boolean,
   tiktokUsername: string | null | undefined,
+): boolean {
+  return !isVodPlayback && Boolean(tiktokUsername);
+}
+
+export function shouldMountTikTokChat(
+  isVodPlayback: boolean,
+  linkedTikTokUsername: string | null | undefined,
+  unifyChatEnabled: boolean | undefined,
   showTikTokSection: boolean,
 ): boolean {
-  return !isVodPlayback && Boolean(tiktokUsername) && showTikTokSection;
+  return (
+    !isVodPlayback &&
+    Boolean(linkedTikTokUsername) &&
+    (Boolean(unifyChatEnabled) || showTikTokSection)
+  );
 }
 
 function hasYoutubeInput(
@@ -348,7 +360,6 @@ function UnifiedChatContent({
     ytLoading,
     ytError,
     tiktokUsername,
-    showTikTokSection,
     ttMessages,
     ttOptimisticMessages,
     handleTtMessages,
@@ -422,7 +433,6 @@ function UnifiedChatContent({
   const showHiddenTikTokChat = shouldShowHiddenTikTokChat(
     isVodPlayback,
     tiktokUsername,
-    showTikTokSection,
   );
   const youtubeInputAvailable = hasYoutubeInput(
     linkedYoutubeUrl,

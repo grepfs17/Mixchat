@@ -33,6 +33,11 @@ vi.mock("../../../src/lib/clientAddress", () => ({
   clientAddress: vi.fn(() => "203.0.113.10"),
 }));
 
+import { clientAddress } from "../../../src/lib/clientAddress";
+const mockedClientAddress = clientAddress as unknown as ReturnType<
+  typeof vi.fn
+>;
+
 vi.mock("../../../src/lib/constants", () => ({
   IS_TWITCH_ONLY: false,
   twitchOnlyResponse: () => new Response(null, { status: 403 }),
@@ -103,6 +108,7 @@ function endSession(username: string) {
 describe("GET /api/tiktok-stream-chat", () => {
   beforeEach(() => {
     connections.clear();
+    mockedClientAddress.mockReset().mockReturnValue("203.0.113.10");
     mockedRateLimit.mockReset().mockReturnValue(true);
   });
 
@@ -138,6 +144,45 @@ describe("GET /api/tiktok-stream-chat", () => {
     const body = await res.text();
     expect(body).toContain("Too many TikTok chat connections");
     expect(connections.has("carol")).toBe(false);
+  });
+
+  it("does not spend the generic new-session budget on reconnects to an active session", async () => {
+    const res1 = await GET(makeContext("dave"));
+    expect(res1.status).toBe(200);
+    const first = await readFirstChunk(res1);
+    expect(first.text).toContain("event: connected");
+
+    mockedRateLimit.mockImplementation(
+      (key: string) => key !== "203.0.113.10:tiktok-stream-chat",
+    );
+
+    const res2 = await GET(makeContext("dave"));
+    expect(res2.status).toBe(200);
+    const second = await readFirstChunk(res2);
+    expect(second.text).toContain("event: connected");
+    expect(connections.size).toBe(1);
+
+    await first.reader.cancel();
+    await second.reader.cancel();
+    endSession("dave");
+  });
+
+  it("uses the shared global caps instead of a per-IP bucket when the address is unknown", async () => {
+    mockedClientAddress.mockReturnValue("unknown");
+    const res1 = await GET(makeContext("erin"));
+    expect(res1.status).toBe(200);
+    const first = await readFirstChunk(res1);
+    expect(first.text).toContain("event: connected");
+
+    const res2 = await GET(makeContext("frank"));
+    expect(res2.status).toBe(200);
+    const second = await readFirstChunk(res2);
+    expect(second.text).toContain("event: connected");
+
+    await first.reader.cancel();
+    await second.reader.cancel();
+    endSession("erin");
+    endSession("frank");
   });
 
   it("rejects invalid usernames with a non-retryable stream error", async () => {

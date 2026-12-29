@@ -103,6 +103,43 @@ describe("TikTok live parsers", () => {
     expect(msg!.parts).toEqual([{ type: "text", text: "Rose × 5" }]);
   });
 
+  it("keys gift combo updates by group, sender, and gift instead of per-tick msgId", () => {
+    const first = parseTikTokGiftMessage({
+      common: { msgId: "g1", createTime: String(now) },
+      groupId: "group-1",
+      user: { id: "5", displayId: "gifter", nickname: "Gifter" },
+      gift: { id: "5655", name: "Rose", diamondCount: 1 },
+      repeatCount: 1,
+    });
+    const second = parseTikTokGiftMessage({
+      common: { msgId: "g2", createTime: String(now + 1000) },
+      groupId: "group-1",
+      user: { id: "5", displayId: "gifter", nickname: "Gifter" },
+      gift: { id: "5655", name: "Rose", diamondCount: 1 },
+      repeatCount: 2,
+    });
+    const otherSender = parseTikTokGiftMessage({
+      common: { msgId: "g3", createTime: String(now) },
+      groupId: "group-1",
+      user: { id: "6", displayId: "other", nickname: "Other" },
+      gift: { id: "5655", name: "Rose", diamondCount: 1 },
+      repeatCount: 1,
+    });
+    expect(first!.id).toBe(second!.id);
+    expect(first!.id).toBe("gift:group-1:5:5655");
+    expect(otherSender!.id).not.toBe(first!.id);
+    expect(second!.giftCount).toBe(2);
+    expect(second!.diamondTotal).toBe(2);
+
+    const noGroup = parseTikTokGiftMessage({
+      common: { msgId: "g4" },
+      user: { id: "5", displayId: "gifter" },
+      gift: { id: "5655", name: "Rose", diamondCount: 1 },
+      repeatCount: 1,
+    });
+    expect(noGroup!.id).toBe("gift:g4");
+  });
+
   it("falls back to extended gift info when the gift payload lacks metadata", () => {
     const msg = parseTikTokGiftMessage({
       common: { msgId: "g2" },
