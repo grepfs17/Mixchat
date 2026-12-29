@@ -151,6 +151,25 @@ describe("TikTokChat SSE handling", () => {
     );
   });
 
+  it("skips re-persisting stored messages already seen on reconnect", () => {
+    const { es } = renderChat();
+    const stored = {
+      id: "stored-1",
+      author: "User",
+      parts: [{ type: "text", text: "hello" }],
+      timestamp: new Date().toISOString(),
+    };
+    act(() => {
+      es.emit("connected", { messages: [stored], count: 1, canSend: false });
+    });
+    expect(mockedSaveMessage).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      es.emit("connected", { messages: [stored], count: 1, canSend: false });
+    });
+    expect(mockedSaveMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("skips malformed stored entries in the connected payload", () => {
     const { es, onConnectionChange } = renderChat();
     act(() => {

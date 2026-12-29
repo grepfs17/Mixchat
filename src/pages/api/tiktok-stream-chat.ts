@@ -43,6 +43,7 @@ const MAX_ATTACHES_PER_MINUTE = parsePositiveIntEnv(
 );
 const MAX_IDLE_MS = 10 * 60_000;
 const MAX_SESSION_MESSAGES = 300;
+const MAX_SEEN_MESSAGE_IDS = 2000;
 const SESSION_GRACE_PERIOD_MS = 30_000;
 
 const SSE_HEADERS = {
@@ -272,10 +273,13 @@ function upsertMessage(session: TikTokSession, msg: TikTokMessage): void {
   }
   if (session.seenIds.has(msg.id)) return;
   session.seenIds.add(msg.id);
+  if (session.seenIds.size > MAX_SEEN_MESSAGE_IDS) {
+    const oldest = session.seenIds.values().next().value;
+    if (oldest !== undefined) session.seenIds.delete(oldest);
+  }
   session.messages.push(msg);
   if (session.messages.length > MAX_SESSION_MESSAGES) {
-    const removed = session.messages.shift()!;
-    session.seenIds.delete(removed.id);
+    session.messages.shift();
   }
   broadcast(session, "message", msg, msg.id);
 }

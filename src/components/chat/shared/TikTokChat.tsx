@@ -219,6 +219,7 @@ export default function TikTokChat({
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCountRef = useRef(0);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const persistedIdsRef = useRef<Set<string>>(new Set());
   const [reloadKey, setReloadKey] = useState(0);
 
   const mergedMessages = useMemo(() => {
@@ -319,10 +320,18 @@ export default function TikTokChat({
     setIsConnected(false);
     setError(null);
     onCanSendChange?.(false);
-    if (sessionChanged) setMessages([]);
+    if (sessionChanged) {
+      setMessages([]);
+      persistedIdsRef.current = new Set();
+    }
 
-    const persistMessage = (msg: TikTokMessage) => {
+    const persistMessage = (
+      msg: TikTokMessage,
+      skipIfPersisted = false,
+    ) => {
       if (channel === undefined) return;
+      if (skipIfPersisted && persistedIdsRef.current.has(msg.id)) return;
+      persistedIdsRef.current.add(msg.id);
       saveMessage(
         {
           id: msg.id,
@@ -399,7 +408,7 @@ export default function TikTokChat({
         }
         onCanSendChange?.(Boolean(data.canSend));
 
-        for (const m of fetchedMessages) persistMessage(m);
+        for (const m of fetchedMessages) persistMessage(m, true);
 
         setMessages((prev) => {
           const uniqueMap = new Map<string, TikTokMessage>();

@@ -42,7 +42,7 @@
 | `YT_METADATA_POLL_MIN_MS` | Minimum poll interval for metadata |
 | `YT_DEBUG` | Enable YouTube debug logging |
 | `ORIGIN` | Origin URL for referrer header |
-| `TRUST_PROXY` | `auto` (default) prefers the adapter address; `"true"` trusts rightmost `X-Forwarded-For` behind a proxy; `"false"` ignores forwarded headers |
+| `TRUST_PROXY` | Set to `"false"` for direct/desktop deployments; forwarded headers use the rightmost `X-Forwarded-For` otherwise (default true) |
 | `PUBLIC_URL` | Public-facing application URL |
 | `PUBLIC_TWITCH_ONLY` | Set to `"true"` to disable all non-Twitch integrations (YouTube, TikTok, Google Drive) |
 | `TIKTOK_API_KEY` | Euler Stream API key for TikTok Live (signing, sending) |

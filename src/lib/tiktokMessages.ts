@@ -7,6 +7,7 @@ type MessageKeyShape = Pick<
 >;
 
 const OPTIMISTIC_MATCH_WINDOW_MS = 60_000;
+const OPTIMISTIC_TTL_MS = 60_000;
 
 function normalizeText(value: string): string {
   return value.normalize("NFKC").trim().toLowerCase();
@@ -72,6 +73,7 @@ export function getUnmatchedTikTokOptimistic(
   // The sending TikTok account may differ from the linked channel handle, so
   // the echo will not share authorChannelId. Reconcile those rows by text and
   // approximate timestamp instead.
+  const now = Date.now();
   const remaining: TikTokMessage[] = [];
   for (const item of unmatched) {
     const approximateIndex = real.findIndex(
@@ -80,9 +82,13 @@ export function getUnmatchedTikTokOptimistic(
     );
     if (approximateIndex !== -1) {
       usedReal.add(approximateIndex);
-    } else {
-      remaining.push(item);
+      continue;
     }
+    const itemTime = item.timestamp?.getTime();
+    if (Number.isFinite(itemTime) && now - itemTime > OPTIMISTIC_TTL_MS) {
+      continue;
+    }
+    remaining.push(item);
   }
 
   return remaining;

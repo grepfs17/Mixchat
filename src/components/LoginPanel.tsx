@@ -209,6 +209,19 @@ function ChannelList({
   onToggleFavorite,
   onRequestClose,
 }: ChannelListProps) {
+  const youtubeLinkedIds = React.useMemo(
+    () => new Set(linkedYoutubeChannelIds),
+    [linkedYoutubeChannelIds],
+  );
+  const tiktokLinkedIds = React.useMemo(
+    () => new Set(linkedTikTokChannelIds),
+    [linkedTikTokChannelIds],
+  );
+  const favoriteIds = React.useMemo(
+    () => new Set(favoriteChannels),
+    [favoriteChannels],
+  );
+
   return (
     <div className="channel-list">
       {channels.map((channel) => (
@@ -216,9 +229,9 @@ function ChannelList({
           key={channel.id}
           channel={channel}
           isSelected={selectedTwitchChannel === channel.id}
-          isYoutubeLinked={new Set(linkedYoutubeChannelIds).has(channel.id)}
-          isTikTokLinked={new Set(linkedTikTokChannelIds).has(channel.id)}
-          isFavorite={new Set(favoriteChannels).has(channel.id)}
+          isYoutubeLinked={youtubeLinkedIds.has(channel.id)}
+          isTikTokLinked={tiktokLinkedIds.has(channel.id)}
+          isFavorite={favoriteIds.has(channel.id)}
           showStatus={showStatus}
           onChannelChange={onChannelChange}
           onToggleFavorite={onToggleFavorite}
