@@ -198,18 +198,16 @@ describe("delete", () => {
       { channelName: "alice", channelPlatform: "twitch" },
     );
     expect(
-      await deleteWheelByChannel(
-        { baseDir },
-        id,
-        { channelName: "bob", channelPlatform: "twitch" },
-      ),
+      await deleteWheelByChannel({ baseDir }, id, {
+        channelName: "bob",
+        channelPlatform: "twitch",
+      }),
     ).toBe("auth");
     expect(
-      await deleteWheelByChannel(
-        { baseDir },
-        id,
-        { channelName: "alice", channelPlatform: "twitch" },
-      ),
+      await deleteWheelByChannel({ baseDir }, id, {
+        channelName: "alice",
+        channelPlatform: "twitch",
+      }),
     ).toBe("ok");
   });
 });

@@ -149,9 +149,7 @@ describe("YouTube callback route", () => {
       get: vi.fn().mockReturnValue({ value: "expected-uuid:drive" }),
       delete: vi.fn(),
     } as any;
-    const url = new URL(
-      "http://localhost/?code=x&state=attacker-uuid:drive",
-    );
+    const url = new URL("http://localhost/?code=x&state=attacker-uuid:drive");
     const locals = { nonce: "nonce_test" };
 
     const res = await GET({ url, cookies, locals } as any);

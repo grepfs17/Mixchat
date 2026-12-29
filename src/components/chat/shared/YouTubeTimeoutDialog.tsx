@@ -1,6 +1,4 @@
-import TimeoutDialog, {
-  type TimeoutDialogConfig,
-} from "./TimeoutDialog";
+import TimeoutDialog, { type TimeoutDialogConfig } from "./TimeoutDialog";
 import {
   YOUTUBE_MAX_TIMEOUT_SECONDS,
   YOUTUBE_MIN_TIMEOUT_SECONDS,
@@ -29,9 +27,7 @@ const YOUTUBE_CONFIG: TimeoutDialogConfig = {
  * with YouTube-specific presets, limits, and subtitle. Maps the
  * platform's `channelId` to the dialog's `userId` prop.
  */
-export default function YouTubeTimeoutDialog(
-  props: YouTubeTimeoutDialogProps,
-) {
+export default function YouTubeTimeoutDialog(props: YouTubeTimeoutDialogProps) {
   return (
     <TimeoutDialog
       userId={props.channelId}

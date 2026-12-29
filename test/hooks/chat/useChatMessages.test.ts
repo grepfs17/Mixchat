@@ -40,7 +40,11 @@ function renderMessages(showDeletedMessages = true) {
   );
 }
 
-function makeChatMessage(id: string, userId: string, author = "User1"): TwitchMessage {
+function makeChatMessage(
+  id: string,
+  userId: string,
+  author = "User1",
+): TwitchMessage {
   return {
     id,
     platform: "twitch",
@@ -218,9 +222,9 @@ describe("useChatMessages: user message purge", () => {
     });
 
     expect(
-      result.current.messages.filter((m) => m.userId === "u-1").every(
-        (m) => m.isDeleted,
-      ),
+      result.current.messages
+        .filter((m) => m.userId === "u-1")
+        .every((m) => m.isDeleted),
     ).toBe(true);
     expect(result.current.messages.find((m) => m.id === "m3")?.isDeleted).toBe(
       undefined,

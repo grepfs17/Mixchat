@@ -67,11 +67,7 @@ function SongQueueBarListItem({
       className={`song-queue-bar-item${isActive ? " song-queue-bar-item--active" : ""}`}
       data-status={item.status}
     >
-      <img
-        className="song-queue-bar-item-thumb"
-        src={item.thumbnail}
-        alt=""
-      />
+      <img className="song-queue-bar-item-thumb" src={item.thumbnail} alt="" />
       <div className="song-queue-bar-item-meta">
         <span className="song-queue-bar-item-title">
           {truncate(item.title, 36)}
@@ -231,7 +227,10 @@ function SongQueueBarTitleButton({
           {current ? (
             <>
               {" · "}
-              <PlatformIcon platform={current.submitter.platform} size={8} />{" "}
+              <PlatformIcon
+                platform={current.submitter.platform}
+                size={8}
+              />{" "}
               {current.submitter.author}
             </>
           ) : null}

@@ -143,4 +143,3 @@ export function formatWinnerAnnouncement(
 ): string {
   return `🏆 Winner: ${winner.author} !`;
 }
-

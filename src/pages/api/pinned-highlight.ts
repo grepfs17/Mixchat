@@ -35,7 +35,9 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
 
   // Polling is expected to be frequent (every ~60s). Allow a slightly higher
   // rate than the playlist endpoint.
-  if (!checkRateLimit(`${clientAddress(request)}:pinned-highlight`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:pinned-highlight`, 60, 60_000)
+  ) {
     return jsonError("Too many requests", 429);
   }
 

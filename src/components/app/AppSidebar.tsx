@@ -130,7 +130,9 @@ export default function AppSidebar({
         linkedYoutubeChannelIds={linkedYoutubeChannelIds}
         linkedTikTokChannelIds={linkedTikTokChannelIds}
         hasYoutubeSession={IS_TWITCH_ONLY ? false : !!sessions.youtube}
-        hasDriveScope={IS_TWITCH_ONLY ? false : !!sessions.youtube?.hasDriveScope}
+        hasDriveScope={
+          IS_TWITCH_ONLY ? false : !!sessions.youtube?.hasDriveScope
+        }
         onYoutubeDriveLogin={IS_TWITCH_ONLY ? () => {} : onYoutubeDriveLogin}
         onReauthYoutube={IS_TWITCH_ONLY ? () => {} : onYoutubeLogin}
         onGoHome={onGoHome}

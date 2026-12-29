@@ -18,13 +18,13 @@ export default function WatchlistManager({
   availableChannels,
   onClose,
 }: WatchlistManagerProps) {
-  const [watchedStreamers, setWatchedStreamers] = useState(
-    () => getWatchedStreamers(),
+  const [watchedStreamers, setWatchedStreamers] = useState(() =>
+    getWatchedStreamers(),
   );
   const [selectedChannelId, setSelectedChannelId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [systemNotifications, setSystemNotifications] = useState(
-    () => getSystemNotificationsEnabled(),
+  const [systemNotifications, setSystemNotifications] = useState(() =>
+    getSystemNotificationsEnabled(),
   );
 
   const handleAddStreamer = () => {
@@ -105,7 +105,8 @@ export default function WatchlistManager({
               </div>
             ) : (
               filteredChannels.map((channel) => (
-                <button type="button"
+                <button
+                  type="button"
                   key={channel.id}
                   className="channel-list-item"
                   onClick={() => {
@@ -138,7 +139,8 @@ export default function WatchlistManager({
               }
             </div>
           )}
-          <button type="button"
+          <button
+            type="button"
             className="add-button"
             onClick={handleAddStreamer}
             disabled={!selectedChannelId}
@@ -148,10 +150,14 @@ export default function WatchlistManager({
         </div>
 
         <div className="watchlist-settings">
-  <div className="watchlist-toggle" role="group" aria-labelledby="watchlist-notif-label">
-    <span className="watchlist-toggle-label" id="watchlist-notif-label">
-      <FaEye style={{ marginRight: "6px", opacity: 0.7 }} />
-      Browser notifications
+          <div
+            className="watchlist-toggle"
+            role="group"
+            aria-labelledby="watchlist-notif-label"
+          >
+            <span className="watchlist-toggle-label" id="watchlist-notif-label">
+              <FaEye style={{ marginRight: "6px", opacity: 0.7 }} />
+              Browser notifications
               <span
                 className="watchlist-info-icon"
                 title="In-app notifications show a small popup on the page. Browser notifications are sent by your browser even when you're not actively using this tab."
@@ -159,15 +165,16 @@ export default function WatchlistManager({
                 <FaInfoCircle size={12} />
               </span>
             </span>
-    <button type="button"
-      className={`watchlist-toggle-switch${systemNotifications ? " active" : ""}`}
-      onClick={() => {
-        const next = !systemNotifications;
-        setSystemNotifications(next);
-        setSystemNotificationsEnabled(next);
-      }}
-      role="switch"
-      aria-labelledby="watchlist-notif-label"
+            <button
+              type="button"
+              className={`watchlist-toggle-switch${systemNotifications ? " active" : ""}`}
+              onClick={() => {
+                const next = !systemNotifications;
+                setSystemNotifications(next);
+                setSystemNotificationsEnabled(next);
+              }}
+              role="switch"
+              aria-labelledby="watchlist-notif-label"
               aria-checked={systemNotifications}
             >
               <span className="watchlist-toggle-knob" />
@@ -194,7 +201,8 @@ export default function WatchlistManager({
                     <div className="item-username">@{streamer.name}</div>
                   </div>
                 </div>
-                <button type="button"
+                <button
+                  type="button"
                   className="remove-button"
                   onClick={() => handleRemoveStreamer(streamer.id)}
                   title="Remove from watchlist"

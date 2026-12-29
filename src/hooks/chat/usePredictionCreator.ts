@@ -1,6 +1,15 @@
-import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import type { PredictionState } from "../../components/chat/shared/bannerTypes";
-import { createTwitchPrediction, updateTwitchPrediction } from "../../lib/twitch";
+import {
+  createTwitchPrediction,
+  updateTwitchPrediction,
+} from "../../lib/twitch";
 import {
   PREDICTION_LIMITS,
   defaultPredictionConfig,
@@ -8,11 +17,7 @@ import {
   type PredictionConfig,
 } from "../../lib/streamerTools/prediction";
 
-export type PredictionCreatorPhase =
-  | "config"
-  | "active"
-  | "locked"
-  | "ended";
+export type PredictionCreatorPhase = "config" | "active" | "locked" | "ended";
 
 export interface UsePredictionCreatorOptions {
   /** Broadcaster id or login. */
@@ -52,7 +57,9 @@ export function usePredictionCreator({
   setPrediction,
   onNotify,
 }: UsePredictionCreatorOptions): UsePredictionCreatorResult {
-  const [config, setConfig] = useState<PredictionConfig>(defaultPredictionConfig);
+  const [config, setConfig] = useState<PredictionConfig>(
+    defaultPredictionConfig,
+  );
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [acting, setActing] = useState(false);
@@ -65,10 +72,7 @@ export function usePredictionCreator({
   }, [livePrediction]);
 
   const setField = useCallback(
-    <K extends keyof PredictionConfig>(
-      key: K,
-      value: PredictionConfig[K],
-    ) => {
+    <K extends keyof PredictionConfig>(key: K, value: PredictionConfig[K]) => {
       setConfig((prev) => ({ ...prev, [key]: value }));
     },
     [],

@@ -8,7 +8,10 @@ import { isMobileDevice } from "../../../lib/device";
 import MessageBadges from "../../MessageBadges";
 import AutomodActions from "./AutomodActions";
 import TwitchLinkPreview from "../TwitchLinkPreview";
-import { rebaseEmotesForSegment, splitByTwitchLinks } from "../../../lib/twitchLink";
+import {
+  rebaseEmotesForSegment,
+  splitByTwitchLinks,
+} from "../../../lib/twitchLink";
 import { splitMessageByGifs, type TwitchGif } from "../../../lib/twitchGifs";
 import { stripReplyMention } from "../../../lib/twitchReply";
 import { hasModeratorBadge } from "../../../lib/twitchChatMessages";
@@ -66,9 +69,9 @@ function computeEventStyle(
   const activeCfg = cfg || powerUpCfg || gigantifiedCfg || firstMessageCfg;
   return activeCfg
     ? ({
-      "--event-color": activeCfg.color,
-      "--event-bg": activeCfg.bg,
-    } as React.CSSProperties)
+        "--event-color": activeCfg.color,
+        "--event-bg": activeCfg.bg,
+      } as React.CSSProperties)
     : undefined;
 }
 
@@ -130,8 +133,8 @@ function computeIdentity(
   const isModeratorMsg = hasModeratorBadge(msg.badges);
   const isUnmoderatable = Boolean(
     msg.isCurrentUser ||
-      isBroadcaster ||
-      (isModeratorMsg && !canModerateModerators),
+    isBroadcaster ||
+    (isModeratorMsg && !canModerateModerators),
   );
   return { isFirstLive, messageClasses, isUnmoderatable };
 }
@@ -145,11 +148,11 @@ function computeShowActionsStrip(
 ): boolean {
   return Boolean(
     (modActionsAlwaysVisible || !compactActions || keepModActionsVisible) &&
-      (!msg.messageType ||
-        msg.messageType === "chat" ||
-        ((msg.messageType === "timeout" || msg.messageType === "ban") &&
-          isModerator &&
-          msg.targetUsername)),
+    (!msg.messageType ||
+      msg.messageType === "chat" ||
+      ((msg.messageType === "timeout" || msg.messageType === "ban") &&
+        isModerator &&
+        msg.targetUsername)),
   );
 }
 
@@ -215,7 +218,9 @@ function TwitchReplyInfo({
       title="Jump to original message"
     >
       <span className="reply-info-label">
-        <span>response to <span>&nbsp;</span></span>
+        <span>
+          response to <span>&nbsp;</span>
+        </span>
         <span
           className="reply-author"
           style={{ "--author-color": authorColor } as React.CSSProperties}
@@ -249,7 +254,8 @@ function TwitchInlineActions({
   return (
     <div className="message-actions">
       {onReply && (
-        <button type="button"
+        <button
+          type="button"
           onClick={() => onReply(msg)}
           className="action-button"
           title="Reply to this message"
@@ -258,7 +264,8 @@ function TwitchInlineActions({
           <MdReply size={12} />
         </button>
       )}
-      <button type="button"
+      <button
+        type="button"
         onClick={() => onCopy(msg)}
         className="action-button"
         title="Copy message"
@@ -295,8 +302,11 @@ function TwitchModActionButtons({
 }) {
   if (isModAction) {
     return (
-      <div className={`message-actions${modActionsAlwaysVisible ? " message-actions--mod-active" : ""}`}>
-        <button type="button"
+      <div
+        className={`message-actions${modActionsAlwaysVisible ? " message-actions--mod-active" : ""}`}
+      >
+        <button
+          type="button"
           onClick={() => onUntimeoutUser?.(msg.targetUsername!)}
           className="action-button mod-action"
           title="Undo moderation action"
@@ -319,7 +329,14 @@ function TwitchModActionButtons({
   return (
     <MessageModActions
       onDelete={() => onDeleteMessage?.(msg.id)}
-      onTimeout={(e) => onTimeoutMenu(e?.clientX || 0, e?.clientY || 0, msg.userId || "", msg.author)}
+      onTimeout={(e) =>
+        onTimeoutMenu(
+          e?.clientX || 0,
+          e?.clientY || 0,
+          msg.userId || "",
+          msg.author,
+        )
+      }
       onBan={() => onBanUser?.(msg.userId || "", msg.author)}
       onWarn={() => onWarnUser?.(msg.author)}
       showUserActions={!isUnmoderatable}
@@ -474,9 +491,7 @@ function TwitchMessageLine({
           onWarnUser={onWarnUser}
         />
       )}
-      <span className="timestamp">
-        {msg.timestamp.toLocaleTimeString()}
-      </span>
+      <span className="timestamp">{msg.timestamp.toLocaleTimeString()}</span>
       <div className="message-flow">
         {children}
         <TwitchRedemptionBadge msg={msg} />
@@ -498,11 +513,7 @@ function TwitchMessageLine({
         />
       )}
       {inlineActionsShown && (
-        <TwitchInlineActions
-          msg={msg}
-          onReply={onReply}
-          onCopy={onCopy}
-        />
+        <TwitchInlineActions msg={msg} onReply={onReply} onCopy={onCopy} />
       )}
       {dividerShown && (
         <div
@@ -855,12 +866,7 @@ function TwitchMessageTextSegmentBase({
   );
 
   if (isTwitchLink) {
-    return (
-      <TwitchLinkPreview
-        url={segment.url}
-        parts={segment.parts}
-      />
-    );
+    return <TwitchLinkPreview url={segment.url} parts={segment.parts} />;
   }
   return <span dangerouslySetInnerHTML={{ __html: segHtml }} />;
 }

@@ -1,8 +1,5 @@
 import type { APIRoute } from "astro";
-import {
-  makeItem,
-  newItemId,
-} from "../../../../../server/songQueueStore";
+import { makeItem, newItemId } from "../../../../../server/songQueueStore";
 import {
   clientAddress,
   json,
@@ -33,7 +30,8 @@ function isAppendBody(value: unknown): value is AppendBody {
   const s = v.submitter;
   if (!s || typeof s !== "object") return false;
   const sub = s as Record<string, unknown>;
-  if (typeof sub.userId !== "string" || typeof sub.author !== "string") return false;
+  if (typeof sub.userId !== "string" || typeof sub.author !== "string")
+    return false;
   if (sub.platform !== "twitch" && sub.platform !== "youtube") return false;
   return true;
 }
@@ -45,7 +43,9 @@ type AppendResult =
 
 export const POST: APIRoute = async ({ request, params, cookies }) => {
   const sessionId = params.sessionId || "";
-  if (!checkRateLimit(`${clientAddress(request)}:song-queue-append`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:song-queue-append`, 60, 60_000)
+  ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
   let body: unknown;
@@ -91,7 +91,9 @@ export const POST: APIRoute = async ({ request, params, cookies }) => {
       const dedupeKey = `${item.submitter.platform}:${item.submitter.userId}:${item.videoId}`;
       if (
         s.items.some(
-          (it) => `${it.submitter.platform}:${it.submitter.userId}:${it.videoId}` === dedupeKey,
+          (it) =>
+            `${it.submitter.platform}:${it.submitter.userId}:${it.videoId}` ===
+            dedupeKey,
         )
       ) {
         return { session: s, result: { kind: "duplicate" } };
@@ -110,7 +112,9 @@ export const POST: APIRoute = async ({ request, params, cookies }) => {
       return json({ error: "Forbidden" }, 403);
     return json({ error: "Session already ended" }, 410);
   }
-  if (res.result.kind === "queue-full") return json({ error: "Queue is full" }, 409);
-  if (res.result.kind === "duplicate") return json({ error: "Already in queue" }, 409);
+  if (res.result.kind === "queue-full")
+    return json({ error: "Queue is full" }, 409);
+  if (res.result.kind === "duplicate")
+    return json({ error: "Already in queue" }, 409);
   return json(res.result.item, 201);
 };

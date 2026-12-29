@@ -32,11 +32,7 @@ function AutoFoldHarness({
 
   const prevChannelRef = useRef(selectedTwitchChannel);
   useEffect(() => {
-    if (
-      autoFoldSidebar &&
-      selectedTwitchChannel &&
-      !prevChannelRef.current
-    ) {
+    if (autoFoldSidebar && selectedTwitchChannel && !prevChannelRef.current) {
       setSidebarVisible(false);
     }
     prevChannelRef.current = selectedTwitchChannel;
@@ -45,9 +41,7 @@ function AutoFoldHarness({
   return (
     <div>
       <span data-testid="channel">{selectedTwitchChannel || "(none)"}</span>
-      <span data-testid="sidebar">
-        {sidebarVisible ? "visible" : "hidden"}
-      </span>
+      <span data-testid="sidebar">{sidebarVisible ? "visible" : "hidden"}</span>
     </div>
   );
 }

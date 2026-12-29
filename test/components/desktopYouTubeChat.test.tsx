@@ -42,7 +42,9 @@ beforeEach(() => {
     return 0;
   });
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(RECT);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    RECT,
+  );
   mocks.youtubeChatSync.mockReset();
   mocks.youtubeChatDetach.mockReset().mockResolvedValue(undefined);
 });
@@ -106,9 +108,7 @@ describe("DesktopYouTubeChat placement", () => {
       .mockReturnValueOnce(oldSync)
       .mockRejectedValueOnce(new Error("shell unavailable"));
 
-    const { rerender } = render(
-      <DesktopYouTubeChat videoId="oldvideo111" />,
-    );
+    const { rerender } = render(<DesktopYouTubeChat videoId="oldvideo111" />);
     await act(async () => {});
 
     rerender(<DesktopYouTubeChat videoId="newvideo222" />);
@@ -137,9 +137,7 @@ describe("DesktopYouTubeChat placement", () => {
       .mockReturnValueOnce(oldSync)
       .mockResolvedValueOnce(undefined);
 
-    const { rerender } = render(
-      <DesktopYouTubeChat videoId="oldvideo111" />,
-    );
+    const { rerender } = render(<DesktopYouTubeChat videoId="oldvideo111" />);
     await act(async () => {});
 
     rerender(<DesktopYouTubeChat videoId="newvideo222" />);

@@ -36,7 +36,10 @@ describe("useYouTubeSync: markYtMessageDeleted first-writer-wins", () => {
     expect(result.current.ytMessages[0].isDeleted).toBeFalsy();
 
     act(() => {
-      result.current.markYtMessageDeleted("msg-1", "Message deleted by a moderator");
+      result.current.markYtMessageDeleted(
+        "msg-1",
+        "Message deleted by a moderator",
+      );
     });
 
     expect(result.current.ytMessages[0].isDeleted).toBe(true);

@@ -385,7 +385,10 @@ describe("twitch prediction API", () => {
     vi.restoreAllMocks();
   });
 
-  function predictionResponse(status: string, extra: Record<string, unknown> = {}) {
+  function predictionResponse(
+    status: string,
+    extra: Record<string, unknown> = {},
+  ) {
     return {
       ok: true,
       json: async () => ({
@@ -397,8 +400,20 @@ describe("twitch prediction API", () => {
             created_at: "2026-01-01T00:00:00Z",
             prediction_window: 120,
             outcomes: [
-              { id: "a", title: "Yes", color: "blue", users: 1, channel_points: 10 },
-              { id: "b", title: "No", color: "pink", users: 0, channel_points: 0 },
+              {
+                id: "a",
+                title: "Yes",
+                color: "blue",
+                users: 1,
+                channel_points: 10,
+              },
+              {
+                id: "b",
+                title: "No",
+                color: "pink",
+                users: 0,
+                channel_points: 0,
+              },
             ],
             ...extra,
           },
@@ -500,9 +515,11 @@ describe("twitch prediction API", () => {
   it("getActiveTwitchPrediction resumes a locked prediction", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        predictionResponse("LOCKED", { locked_at: "2026-01-01T00:01:00Z" }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          predictionResponse("LOCKED", { locked_at: "2026-01-01T00:01:00Z" }),
+        ),
     );
 
     const prediction = await getActiveTwitchPrediction("123");
@@ -514,9 +531,11 @@ describe("twitch prediction API", () => {
   it("getActiveTwitchPrediction ignores a resolved prediction", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        predictionResponse("RESOLVED", { winning_outcome_id: "a" }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          predictionResponse("RESOLVED", { winning_outcome_id: "a" }),
+        ),
     );
 
     expect(await getActiveTwitchPrediction("123")).toBeNull();

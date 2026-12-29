@@ -1,9 +1,6 @@
 import type { APIRoute } from "astro";
 import { startTwitchDeviceAuth } from "../../../../../lib/twitch";
-import {
-  IS_DESKTOP,
-  TWITCH_SCOPES,
-} from "../../../../../lib/constants";
+import { IS_DESKTOP, TWITCH_SCOPES } from "../../../../../lib/constants";
 import { checkRateLimit } from "../../../../../lib/rateLimit";
 import { clientAddress } from "../../../../../lib/clientAddress";
 import { isSecureRequest } from "../../../../../lib/secureRequest";
@@ -25,7 +22,9 @@ const json = (body: unknown, status = 200) =>
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (!IS_DESKTOP) return json({ error: "Not found" }, 404);
 
-  if (!checkRateLimit(`${clientAddress(request)}:twitch-device-start`, 10, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:twitch-device-start`, 10, 60_000)
+  ) {
     return json({ error: "Too many requests" }, 429);
   }
 

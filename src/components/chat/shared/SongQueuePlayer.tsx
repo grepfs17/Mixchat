@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 // Minimal shape shared by `SongQueueItem` and `MusicPlayerItem`. The
 // component only reads `id` and `videoId`.
 export interface SongQueuePlayerItem {
@@ -28,11 +23,7 @@ interface YTPlayer {
 }
 
 export type SongQueuePlayerState =
-  | "unstarted"
-  | "playing"
-  | "paused"
-  | "ended"
-  | "loading";
+  "unstarted" | "playing" | "paused" | "ended" | "loading";
 
 declare global {
   interface Window {
@@ -307,10 +298,16 @@ const SongQueuePlayerInner = ({
               lastStateRef.current = mapped;
               onStateChangeRef.current?.(mapped);
             }
-            if (window.YT?.PlayerState.ENDED !== undefined && e.data === window.YT.PlayerState.ENDED) {
+            if (
+              window.YT?.PlayerState.ENDED !== undefined &&
+              e.data === window.YT.PlayerState.ENDED
+            ) {
               onAdvanceRef.current?.();
             }
-            if (window.YT?.PlayerState.PLAYING !== undefined && e.data === window.YT.PlayerState.PLAYING) {
+            if (
+              window.YT?.PlayerState.PLAYING !== undefined &&
+              e.data === window.YT.PlayerState.PLAYING
+            ) {
               const dur = player.getDuration?.();
               if (typeof dur === "number" && dur > 0) {
                 const current = items[currentIndexRef.current];
@@ -321,11 +318,17 @@ const SongQueuePlayerInner = ({
             // starts even after the autoplay gesture context expires.
             if (pendingPlayRef.current) {
               const isReady =
-                (window.YT?.PlayerState.CUED !== undefined && e.data === window.YT.PlayerState.CUED) ||
-                (window.YT?.PlayerState.BUFFERING !== undefined && e.data === window.YT.PlayerState.BUFFERING);
+                (window.YT?.PlayerState.CUED !== undefined &&
+                  e.data === window.YT.PlayerState.CUED) ||
+                (window.YT?.PlayerState.BUFFERING !== undefined &&
+                  e.data === window.YT.PlayerState.BUFFERING);
               if (isReady) {
                 pendingPlayRef.current = false;
-                try { player.playVideo(); } catch { /* not ready yet */ }
+                try {
+                  player.playVideo();
+                } catch {
+                  /* not ready yet */
+                }
               }
             }
           },
@@ -409,10 +412,7 @@ const SongQueuePlayerInner = ({
 
   return (
     <div className={className ?? "song-queue-player"}>
-      <div
-        ref={containerRef}
-        className="song-queue-player-iframe"
-      />
+      <div ref={containerRef} className="song-queue-player-iframe" />
     </div>
   );
 };

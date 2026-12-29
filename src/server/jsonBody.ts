@@ -1,6 +1,5 @@
 export type JsonBodyResult =
-  | { ok: true; value: unknown }
-  | { ok: false; status: number; error: string };
+  { ok: true; value: unknown } | { ok: false; status: number; error: string };
 
 /**
  * Read and parse a JSON request body with a hard size ceiling.

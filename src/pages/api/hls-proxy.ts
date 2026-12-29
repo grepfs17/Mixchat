@@ -99,7 +99,9 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
       const location = upstream.headers.get("Location");
       if (!location || !isAllowedRedirect(location)) {
         return new Response(
-          JSON.stringify({ error: "Forbidden: redirect target is not on an allowed CDN domain" }),
+          JSON.stringify({
+            error: "Forbidden: redirect target is not on an allowed CDN domain",
+          }),
           { status: 403, headers: { "Content-Type": "application/json" } },
         );
       }
@@ -109,12 +111,18 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
       });
       if (!followRes.ok) {
         return new Response(
-          JSON.stringify({ error: `CDN redirect target returned ${followRes.status}` }),
-          { status: followRes.status, headers: { "Content-Type": "application/json" } },
+          JSON.stringify({
+            error: `CDN redirect target returned ${followRes.status}`,
+          }),
+          {
+            status: followRes.status,
+            headers: { "Content-Type": "application/json" },
+          },
         );
       }
       const contentType =
-        followRes.headers.get("Content-Type") ?? "application/vnd.apple.mpegurl";
+        followRes.headers.get("Content-Type") ??
+        "application/vnd.apple.mpegurl";
       const text = await followRes.text();
       const isPlaylist =
         contentType.includes("mpegurl") || location.includes(".m3u8");

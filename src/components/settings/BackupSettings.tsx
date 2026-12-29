@@ -31,7 +31,6 @@ export interface BackupSettingsProps {
   onAutoBackupDriveChange: (v: boolean) => void;
 }
 
-
 function ExportImportSetting({
   fileInputRef,
   handleImport,
@@ -43,8 +42,9 @@ function ExportImportSetting({
   return (
     <div className="embed-config-backup-section">
       <p className="embed-config-backup-description">
-        Export your settings, favorites, and linked YouTube and TikTok channels to a json
-        file. Import them later to restore everything, even on a different device.
+        Export your settings, favorites, and linked YouTube and TikTok channels
+        to a json file. Import them later to restore everything, even on a
+        different device.
       </p>
       <div className="embed-config-backup-buttons">
         <button
@@ -184,7 +184,10 @@ function GoogleDriveSetting({
   linkCopied,
   autoBackupDrive,
   onAutoBackupDriveChange,
-}: Omit<BackupSettingsProps, "fileInputRef" | "handleImport" | "importMessage">) {
+}: Omit<
+  BackupSettingsProps,
+  "fileInputRef" | "handleImport" | "importMessage"
+>) {
   const driveDisabled =
     driveLoading !== null || !hasYoutubeSession || !hasDriveScope;
   const driveMessageIsSuccess =
@@ -241,10 +244,7 @@ function GoogleDriveSetting({
       )}
       {shareLink && (
         <div className="embed-config-share-link">
-          <span
-            className="embed-config-share-link-url"
-            title={shareLink}
-          >
+          <span className="embed-config-share-link-url" title={shareLink}>
             {shareLink}
           </span>
           <button
@@ -287,8 +287,7 @@ export function getBackupSettings(
       id: "export-import",
       group: "backup",
       label: "Export / Import settings",
-      description:
-        "Export your settings to a json file or import from one",
+      description: "Export your settings to a json file or import from one",
       render: () => (
         <ExportImportSetting
           fileInputRef={props.fileInputRef}

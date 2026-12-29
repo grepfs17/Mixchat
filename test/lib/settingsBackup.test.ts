@@ -142,23 +142,21 @@ describe("settingsBackup lib", () => {
 
       // 5 keys imported (4 compat-mapped + 1 direct)
       expect(count).toBe(5);
-      expect(
-        localStorage.getItem("mixchat_favorite_channels:v1"),
-      ).toBe(JSON.stringify(["old_channel"]));
-      expect(
-        localStorage.getItem("mixchat_watched_streamers:v1"),
-      ).toBe(JSON.stringify(["old_streamer"]));
+      expect(localStorage.getItem("mixchat_favorite_channels:v1")).toBe(
+        JSON.stringify(["old_channel"]),
+      );
+      expect(localStorage.getItem("mixchat_watched_streamers:v1")).toBe(
+        JSON.stringify(["old_streamer"]),
+      );
       expect(localStorage.getItem("mixchat_youtube_links:v1")).toBe(
         JSON.stringify([{ id: "abc" }]),
       );
-      expect(
-        localStorage.getItem("mixchat_giveaway_history:v1"),
-      ).toBe(JSON.stringify([{ winner: "user1" }]));
+      expect(localStorage.getItem("mixchat_giveaway_history:v1")).toBe(
+        JSON.stringify([{ winner: "user1" }]),
+      );
       expect(localStorage.getItem("mixchat_font_size")).toBe("16");
       // Old unversioned keys should NOT be written
-      expect(
-        localStorage.getItem("mixchat_favorite_channels"),
-      ).toBeNull();
+      expect(localStorage.getItem("mixchat_favorite_channels")).toBeNull();
     });
 
     it("accepts backup files with already-versioned key names", async () => {
@@ -170,9 +168,9 @@ describe("settingsBackup lib", () => {
       const count = await importSettings(file);
 
       expect(count).toBe(2);
-      expect(
-        localStorage.getItem("mixchat_favorite_channels:v1"),
-      ).toBe(JSON.stringify(["new_channel"]));
+      expect(localStorage.getItem("mixchat_favorite_channels:v1")).toBe(
+        JSON.stringify(["new_channel"]),
+      );
     });
 
     it("ignores unknown keys in the backup", async () => {
@@ -237,9 +235,7 @@ describe("settingsBackup lib", () => {
 
       expect(localStorage.getItem("mixchat_font_size")).toBe("18");
       // No stale unversioned alias should exist
-      expect(
-        localStorage.getItem("mixchat_favorite_channels"),
-      ).toBeNull();
+      expect(localStorage.getItem("mixchat_favorite_channels")).toBeNull();
     });
 
     it("does not touch auth tokens or caches", async () => {

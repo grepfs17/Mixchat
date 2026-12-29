@@ -6,7 +6,10 @@ import YouTubeChat from "./shared/YouTubeChat";
 import TikTokChat from "./shared/TikTokChat";
 import UnifiedChat from "./unified";
 import SplitLayout from "./SplitLayout";
-import type { ChatAppState, ChatAppStateProps } from "../../hooks/chat/useChatAppState";
+import type {
+  ChatAppState,
+  ChatAppStateProps,
+} from "../../hooks/chat/useChatAppState";
 import type { ChatFont, TwitchMessage } from "../../lib/types";
 import { MAX_DISPLAYED_MESSAGES } from "../../lib/types";
 import { getUnmatchedTikTokOptimistic } from "../../lib/tiktokMessages";
@@ -65,9 +68,7 @@ function shouldMarkFirstMessages(
   );
 }
 
-function getViewerUsername(
-  session: { username?: string } | undefined,
-): string {
+function getViewerUsername(session: { username?: string } | undefined): string {
   return session?.username ?? "";
 }
 
@@ -243,10 +244,7 @@ interface ChatAppContentProps {
   unifiedInputRef: RefObject<UnifiedInputHandle | null>;
   onMentionUser: (username: string) => void;
   onOpenModTools: () => void;
-  onNotification: (
-    message: string,
-    type: "success" | "error" | "info",
-  ) => void;
+  onNotification: (message: string, type: "success" | "error" | "info") => void;
   showModTools: boolean;
 }
 
@@ -590,8 +588,7 @@ function UnifiedChatContent({
           onYoutubeLogin={appProps.onYoutubeLogin}
           emoteAutocompleteMode={appProps.emoteAutocompleteMode}
           showEmoteAutocompleteOnYoutube={
-            renderThirdPartyEmotesOnYoutube &&
-            showEmoteAutocompleteOnYoutube
+            renderThirdPartyEmotesOnYoutube && showEmoteAutocompleteOnYoutube
           }
         />
       )}
@@ -735,9 +732,7 @@ function SplitChatContent({
               twitchConnected={isVodPlayback || isTwitchChatConnected}
               selectedPlatforms={selectedPlatforms}
               onReply={
-                isVodPlayback
-                  ? undefined
-                  : (message) => setReplyingTo(message)
+                isVodPlayback ? undefined : (message) => setReplyingTo(message)
               }
               onMentionUser={isVodPlayback ? undefined : onMentionUser}
               channelName={selectedTwitchChannelName}

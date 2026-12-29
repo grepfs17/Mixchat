@@ -78,9 +78,7 @@ vi.mock("../../../src/lib/tiktokLive", () => ({
   TIKTOK_REQUEST_TIMEOUT_MS: 20000,
 }));
 
-const { GET } = await import(
-  "../../../src/pages/api/tiktok-stream-chat"
-);
+const { GET } = await import("../../../src/pages/api/tiktok-stream-chat");
 
 function makeContext(username: string) {
   const url = new URL(

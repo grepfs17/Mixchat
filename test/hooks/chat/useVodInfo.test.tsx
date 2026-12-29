@@ -42,9 +42,7 @@ describe("useVodInfo", () => {
     };
     const playerRef = { current: player };
 
-    const { result } = renderHook(() =>
-      useVodInfo("123", playerRef),
-    );
+    const { result } = renderHook(() => useVodInfo("123", playerRef));
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);

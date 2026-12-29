@@ -83,7 +83,11 @@ function readCached(platform: string, token: string): Identity | null {
   return entry.identity;
 }
 
-function writeCached(platform: string, token: string, identity: Identity): void {
+function writeCached(
+  platform: string,
+  token: string,
+  identity: Identity,
+): void {
   identityCache.set(cacheKey(platform, token), {
     identity,
     expiresAt: Date.now() + CACHE_TTL_MS,

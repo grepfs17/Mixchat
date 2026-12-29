@@ -125,7 +125,10 @@ function safeFileName(channelKey: string): string {
   return `channel-${hash}.json`;
 }
 
-function settingsPath(opts: StreamToolsStoreOptions, channelKey: string): string {
+function settingsPath(
+  opts: StreamToolsStoreOptions,
+  channelKey: string,
+): string {
   return path.join(opts.baseDir, safeFileName(channelKey));
 }
 

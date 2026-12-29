@@ -4,9 +4,7 @@ import path from "path";
 import { randomBytes } from "crypto";
 import { promises as fs } from "fs";
 import { createSession } from "../../../src/server/songQueueStore";
-import {
-  getPublicSongQueue,
-} from "../../../src/lib/songQueue/api";
+import { getPublicSongQueue } from "../../../src/lib/songQueue/api";
 
 let baseDir: string;
 
@@ -42,9 +40,8 @@ beforeEach(async () => {
       const m = url.match(/\/api\/song-queue\/([^/]+)\/public/);
       const sessionId = m?.[1] || "";
       const opts = { baseDir };
-      const { readPublic, getSession } = await import(
-        "../../../src/server/songQueueStore"
-      );
+      const { readPublic, getSession } =
+        await import("../../../src/server/songQueueStore");
       const view = await readPublic(opts, sessionId);
       if (view) {
         return new Response(JSON.stringify(view), {
@@ -84,7 +81,10 @@ afterEach(async () => {
 
 describe("public page data flow (via /api/song-queue/:id/public)", () => {
   it("returns the public view for a public, open session", async () => {
-    const created = await createSession({ baseDir }, { title: "My Mix", isPublic: true });
+    const created = await createSession(
+      { baseDir },
+      { title: "My Mix", isPublic: true },
+    );
     const view = await getPublicSongQueue(created.sessionId);
     expect(view.title).toBe("My Mix");
     expect(view.ended).toBe(false);
@@ -97,11 +97,17 @@ describe("public page data flow (via /api/song-queue/:id/public)", () => {
     // We can't call closeSongQueue from the api helper because it hits
     // the API endpoint, not the store. We call the store directly to
     // simulate the streamer closing the queue.
-    const { mutateSession } = await import("../../../src/server/songQueueStore");
-    await mutateSession({ baseDir }, created.sessionId, created.ownerToken, (s) => ({
-      session: { ...s, ended: true, isPublic: false },
-      result: undefined,
-    }));
+    const { mutateSession } =
+      await import("../../../src/server/songQueueStore");
+    await mutateSession(
+      { baseDir },
+      created.sessionId,
+      created.ownerToken,
+      (s) => ({
+        session: { ...s, ended: true, isPublic: false },
+        result: undefined,
+      }),
+    );
 
     await expect(getPublicSongQueue(created.sessionId)).rejects.toMatchObject({
       status: 410,

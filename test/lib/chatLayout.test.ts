@@ -53,9 +53,7 @@ describe("resolveChatLayout", () => {
       unifyChatEnabled: false,
       useYoutubeEmbed: true,
     });
-    expect(
-      resolveChatLayout(true, false, overrides, " foochannel "),
-    ).toEqual({
+    expect(resolveChatLayout(true, false, overrides, " foochannel ")).toEqual({
       unifyChatEnabled: false,
       useYoutubeEmbed: true,
     });
@@ -81,9 +79,9 @@ describe("normalizeChatLayoutChannelOverrides", () => {
       "  BarChannel ": "embed",
     });
     expect(normalized).toEqual({ foochannel: "unified", barchannel: "embed" });
-    expect(resolveChatLayout(false, false, normalized ?? {}, "FooChannel")).toEqual(
-      { unifyChatEnabled: true, useYoutubeEmbed: false },
-    );
+    expect(
+      resolveChatLayout(false, false, normalized ?? {}, "FooChannel"),
+    ).toEqual({ unifyChatEnabled: true, useYoutubeEmbed: false });
   });
 
   it("migrates legacy boolean values", () => {

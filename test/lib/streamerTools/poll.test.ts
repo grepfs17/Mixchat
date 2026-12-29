@@ -28,9 +28,9 @@ describe("validatePollConfig", () => {
   });
 
   it("limits the question length", () => {
-    expect(
-      validatePollConfig(validConfig({ title: "x".repeat(61) })),
-    ).toMatch(/60 characters or fewer/);
+    expect(validatePollConfig(validConfig({ title: "x".repeat(61) }))).toMatch(
+      /60 characters or fewer/,
+    );
   });
 
   it("enforces choice count bounds", () => {
@@ -51,9 +51,9 @@ describe("validatePollConfig", () => {
     expect(
       validatePollConfig(validConfig({ choices: ["Yes", "x".repeat(26)] })),
     ).toMatch(/25 characters or fewer/);
-    expect(
-      validatePollConfig(validConfig({ choices: ["Yes", " yes "] })),
-    ).toBe("Choices must be unique.");
+    expect(validatePollConfig(validConfig({ choices: ["Yes", " yes "] }))).toBe(
+      "Choices must be unique.",
+    );
   });
 
   it("enforces the Twitch duration range", () => {
@@ -75,14 +75,10 @@ describe("validatePollConfig", () => {
       ),
     ).toMatch(/Channel Points per vote/);
     expect(
-      validatePollConfig(
-        validConfig({ bitsVoting: true, bitsPerVote: 10001 }),
-      ),
+      validatePollConfig(validConfig({ bitsVoting: true, bitsPerVote: 10001 })),
     ).toMatch(/Bits per vote/);
     expect(
-      validatePollConfig(
-        validConfig({ bitsVoting: true, bitsPerVote: 0 }),
-      ),
+      validatePollConfig(validConfig({ bitsVoting: true, bitsPerVote: 0 })),
     ).toMatch(/Bits per vote/);
     expect(
       validatePollConfig(

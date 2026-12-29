@@ -137,7 +137,9 @@ export const GET: APIRoute = async ({ request, params, cookies }) => {
 
   // Channel trust requires a server-verified identity that matches the channel.
   if (channel) {
-    const auth = await authorizeChannel(cookies, channel, { allowModerators: true });
+    const auth = await authorizeChannel(cookies, channel, {
+      allowModerators: true,
+    });
     if (auth === "ok") {
       const byChannel = await readWheelByChannel(opts, wheelId, channel);
       if (byChannel) return json({ wheel: byChannel });
@@ -167,7 +169,10 @@ export const PATCH: APIRoute = async ({ request, params, cookies }) => {
   const opts: WheelStoreOptions = getWheelStoreOptions();
   const mutator = (wheel: WheelRecord) => {
     const updated = applyPatch(wheel, patch);
-    return { wheel: updated, result: publicWheelView(updated) as WheelPublicView };
+    return {
+      wheel: updated,
+      result: publicWheelView(updated) as WheelPublicView,
+    };
   };
 
   // Owner token first. If it doesn't authorize, fall back to channel trust.
@@ -216,7 +221,9 @@ const deleteHandler: APIRoute = async ({ request, params, cookies }) => {
     }
   }
 
-  const auth = await authorizeChannel(cookies, channel!, { allowModerators: true });
+  const auth = await authorizeChannel(cookies, channel!, {
+    allowModerators: true,
+  });
   if (auth === "unauthenticated")
     return json({ error: "Not authenticated" }, 401);
   if (auth !== "ok") return json({ error: "Forbidden" }, 403);
@@ -232,7 +239,8 @@ export const DELETE: APIRoute = deleteHandler;
  *  block the DELETE verb. */
 export const POST: APIRoute = async (ctx) => {
   if (
-    ctx.request.headers.get("x-http-method-override")?.toUpperCase() !== "DELETE"
+    ctx.request.headers.get("x-http-method-override")?.toUpperCase() !==
+    "DELETE"
   ) {
     return json({ error: "Use X-HTTP-Method-Override: DELETE" }, 400);
   }

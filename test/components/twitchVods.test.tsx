@@ -201,9 +201,10 @@ describe("TwitchVods", () => {
     );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(
-      screen.getByRole("tab", { name: "Featured Clips" }),
-    ).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Featured Clips" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("refetches clips when the filters change", async () => {
@@ -384,9 +385,9 @@ describe("TwitchVods", () => {
     rerender(renderVods(null));
 
     expect(screen.getByText("First VOD")).toBeVisible();
-    expect(
-      container.querySelector(".twitch-vods__scroll")?.scrollTop,
-    ).toBe(420);
+    expect(container.querySelector(".twitch-vods__scroll")?.scrollTop).toBe(
+      420,
+    );
     // The list stays mounted, so returning must not fetch the first page again.
     expect(
       fetchMock.mock.calls.filter(([url]) =>

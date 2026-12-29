@@ -37,7 +37,9 @@ export default function AdBreakBanner({
       title={
         <span className="ads-banner-title">
           {isExpired ? "An ad break is starting" : "An ad break will start in "}
-          {!isExpired && <strong className="ads-banner-countdown">{timeDisplay}</strong>}
+          {!isExpired && (
+            <strong className="ads-banner-countdown">{timeDisplay}</strong>
+          )}
         </span>
       }
       onDismiss={onDismiss}

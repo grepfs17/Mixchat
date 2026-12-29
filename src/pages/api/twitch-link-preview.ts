@@ -68,7 +68,11 @@ async function helixGet(
 }
 
 /** Replace Helix's `{width}`/`{height}` template placeholders with explicit values. */
-function resolveTemplateUrl(templateUrl: string, width: number, height: number) {
+function resolveTemplateUrl(
+  templateUrl: string,
+  width: number,
+  height: number,
+) {
   if (!templateUrl) return "";
   return templateUrl
     .replace(/%\{width\}/g, String(width))
@@ -274,7 +278,9 @@ function json(data: unknown, init: ResponseInit = {}) {
 export const GET: APIRoute = async ({ url, cookies, request }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  if (!checkRateLimit(`${clientAddress(request)}:twitch-link-preview`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:twitch-link-preview`, 60, 60_000)
+  ) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 
@@ -310,11 +316,7 @@ export const GET: APIRoute = async ({ url, cookies, request }) => {
   try {
     let result: TwitchLinkPreviewResponse | null = null;
     if (parsed.kind === "channel" && parsed.channel) {
-      result = await fetchChannelPreview(
-        parsed.channel,
-        accessToken,
-        clientId,
-      );
+      result = await fetchChannelPreview(parsed.channel, accessToken, clientId);
     } else if (parsed.kind === "video" && parsed.videoId) {
       result = await fetchVideoPreview(parsed.videoId, accessToken, clientId);
     } else if (parsed.kind === "clip" && parsed.clipSlug) {
@@ -336,9 +338,6 @@ export const GET: APIRoute = async ({ url, cookies, request }) => {
       );
     }
     console.error("[twitch-link-preview] failed:", err?.message || err);
-    return json(
-      { error: err?.message || "Internal error" },
-      { status: 500 },
-    );
+    return json({ error: err?.message || "Internal error" }, { status: 500 });
   }
 };

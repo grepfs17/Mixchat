@@ -95,8 +95,10 @@ export const GET: APIRoute = async ({ url, cookies, locals }) => {
       timestamp: Date.now(),
     });
     // Escape </ so neither string can close the <script> block.
-    const sessionPayloadJson = JSON.stringify(sessionPayload)
-      .replace(/</g, "\\u003c");
+    const sessionPayloadJson = JSON.stringify(sessionPayload).replace(
+      /</g,
+      "\\u003c",
+    );
     const returnedStateJson = JSON.stringify(returnedState).replace(
       /</g,
       "\\u003c",

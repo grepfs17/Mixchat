@@ -230,8 +230,7 @@ export default function StreamNotesOverlay({
       .then((data: { startedAt?: unknown } | null) => {
         if (cancelled) return;
         youtubeStartMsRef.current =
-          typeof data?.startedAt === "number" &&
-          Number.isFinite(data.startedAt)
+          typeof data?.startedAt === "number" && Number.isFinite(data.startedAt)
             ? data.startedAt
             : null;
       })
@@ -405,21 +404,24 @@ export default function StreamNotesOverlay({
     [editDraft],
   );
 
-  const handleDelete = useCallback((note: StreamNote) => {
-    if (confirmDeleteId !== note.id) {
-      setConfirmDeleteId(note.id);
+  const handleDelete = useCallback(
+    (note: StreamNote) => {
+      if (confirmDeleteId !== note.id) {
+        setConfirmDeleteId(note.id);
+        if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+        confirmTimerRef.current = setTimeout(
+          () => setConfirmDeleteId(null),
+          3000,
+        );
+        return;
+      }
       if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
-      confirmTimerRef.current = setTimeout(
-        () => setConfirmDeleteId(null),
-        3000,
-      );
-      return;
-    }
-    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
-    setConfirmDeleteId(null);
-    setNotes((prev) => prev.filter((entry) => entry.id !== note.id));
-    void deleteNote(note.id);
-  }, [confirmDeleteId]);
+      setConfirmDeleteId(null);
+      setNotes((prev) => prev.filter((entry) => entry.id !== note.id));
+      void deleteNote(note.id);
+    },
+    [confirmDeleteId],
+  );
 
   const handleCopyTimestamp = useCallback((note: StreamNote) => {
     const clipboard = navigator.clipboard;
@@ -620,97 +622,99 @@ export default function StreamNotesOverlay({
                   </div>
                 )}
 
-              {editingId === note.id ? (
-                <div className="stream-notes-edit">
-                  <textarea
-                    className="stream-notes-edit-textarea"
-                    value={editDraft}
-                    maxLength={MAX_NOTE_LENGTH}
-                    rows={3}
-                    onChange={(e) => setEditDraft(e.target.value)}
-                    aria-label="Edit note text"
-                  />
-                  <div className="stream-notes-edit-actions">
+                {editingId === note.id ? (
+                  <div className="stream-notes-edit">
+                    <textarea
+                      className="stream-notes-edit-textarea"
+                      value={editDraft}
+                      maxLength={MAX_NOTE_LENGTH}
+                      rows={3}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      aria-label="Edit note text"
+                    />
+                    <div className="stream-notes-edit-actions">
+                      <button
+                        type="button"
+                        className="stream-notes-action stream-notes-action--primary"
+                        onClick={() => handleSaveEdit(note)}
+                        disabled={!editDraft.trim()}
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        className="stream-notes-action"
+                        onClick={cancelEdit}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="stream-notes-text">{note.text}</p>
+                )}
+
+                {editingId !== note.id && (
+                  <div className="stream-notes-item-actions">
                     <button
                       type="button"
-                      className="stream-notes-action stream-notes-action--primary"
-                      onClick={() => handleSaveEdit(note)}
-                      disabled={!editDraft.trim()}
+                      className="stream-notes-icon-btn"
+                      title="Edit note"
+                      aria-label="Edit note"
+                      onClick={() => startEdit(note)}
                     >
-                      Save
+                      <MdEdit size={14} />
                     </button>
                     <button
                       type="button"
-                      className="stream-notes-action"
-                      onClick={cancelEdit}
+                      className={`stream-notes-icon-btn${confirmDeleteId === note.id ? " stream-notes-icon-btn--confirm" : ""}`}
+                      title={
+                        confirmDeleteId === note.id
+                          ? "Click again to delete"
+                          : "Delete note"
+                      }
+                      aria-label={
+                        confirmDeleteId === note.id
+                          ? "Confirm delete note"
+                          : "Delete note"
+                      }
+                      onClick={() => handleDelete(note)}
                     >
-                      Cancel
+                      {confirmDeleteId === note.id ? (
+                        "Delete?"
+                      ) : (
+                        <MdDeleteOutline size={15} />
+                      )}
                     </button>
                   </div>
-                </div>
-              ) : (
-                <p className="stream-notes-text">{note.text}</p>
-              )}
-
-              {editingId !== note.id && (
-                <div className="stream-notes-item-actions">
-                  <button
-                    type="button"
-                    className="stream-notes-icon-btn"
-                    title="Edit note"
-                    aria-label="Edit note"
-                    onClick={() => startEdit(note)}
-                  >
-                    <MdEdit size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`stream-notes-icon-btn${confirmDeleteId === note.id ? " stream-notes-icon-btn--confirm" : ""}`}
-                    title={
-                      confirmDeleteId === note.id
-                        ? "Click again to delete"
-                        : "Delete note"
-                    }
-                    aria-label={
-                      confirmDeleteId === note.id
-                        ? "Confirm delete note"
-                        : "Delete note"
-                    }
-                    onClick={() => handleDelete(note)}
-                  >
-                    {confirmDeleteId === note.id ? (
-                      "Delete?"
-                    ) : (
-                      <MdDeleteOutline size={15} />
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {noteStreamKey(note) !== currentStreamKey && (
-              <div className="stream-notes-meta-row">
-                <span className="stream-notes-meta">{noteStreamLabel(note)}</span>
-                {vodUrl && (
-                  <a
-                    className="stream-notes-vod-link"
-                    href={vodUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={onOpenVod ? "Open in Mixchat" : undefined}
-                    onClick={
-                      onOpenVod
-                        ? inAppAnchorClick(() =>
-                            handleOpenVod(note.vodId, noteVodOffsetMs(note)),
-                          )
-                        : undefined
-                    }
-                  >
-                    {note.vodId ? "Watch VOD" : "VOD list"}
-                  </a>
                 )}
               </div>
-            )}
+
+              {noteStreamKey(note) !== currentStreamKey && (
+                <div className="stream-notes-meta-row">
+                  <span className="stream-notes-meta">
+                    {noteStreamLabel(note)}
+                  </span>
+                  {vodUrl && (
+                    <a
+                      className="stream-notes-vod-link"
+                      href={vodUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={onOpenVod ? "Open in Mixchat" : undefined}
+                      onClick={
+                        onOpenVod
+                          ? inAppAnchorClick(() =>
+                              handleOpenVod(note.vodId, noteVodOffsetMs(note)),
+                            )
+                          : undefined
+                      }
+                    >
+                      {note.vodId ? "Watch VOD" : "VOD list"}
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

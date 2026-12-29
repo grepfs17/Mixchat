@@ -252,7 +252,9 @@ describe("chatStats", () => {
     accumulateChatStats(store, [first, second]);
 
     const result = buildChatStats(store);
-    expect(result.entries.find((e) => e.content === "PogChamp")).toBeUndefined();
+    expect(
+      result.entries.find((e) => e.content === "PogChamp"),
+    ).toBeUndefined();
     expect(result.totalMessages).toBe(2);
   });
 

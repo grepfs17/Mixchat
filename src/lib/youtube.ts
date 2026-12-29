@@ -127,10 +127,7 @@ function extractVideoId(body: string | undefined): string | null {
   return null;
 }
 
-function getThrottleKey(
-  urlStr: string,
-  body?: string,
-): string | null {
+function getThrottleKey(urlStr: string, body?: string): string | null {
   let key: string | null = null;
   if (urlStr.includes("/live_chat/get_live_chat")) {
     const videoId = extractVideoId(body);
@@ -257,13 +254,10 @@ interface InnertubeFetchOptions {
   baseUserAgent?: string;
 }
 
-export function createInnertubeFetch({
-  baseUserAgent,
-}: InnertubeFetchOptions) {
-  const baseReferer = (process.env.ORIGIN || "https://www.youtube.com/").replace(
-    /\/?$/,
-    "/",
-  );
+export function createInnertubeFetch({ baseUserAgent }: InnertubeFetchOptions) {
+  const baseReferer = (
+    process.env.ORIGIN || "https://www.youtube.com/"
+  ).replace(/\/?$/, "/");
 
   return async (input: any, init?: any): Promise<Response> => {
     let urlStr = "";

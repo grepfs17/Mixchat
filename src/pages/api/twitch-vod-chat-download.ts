@@ -64,10 +64,7 @@ function buildJsonComment(comment: VodChatComment) {
   };
 }
 
-function buildHtmlMessage(
-  comment: VodChatComment,
-  videoId: string,
-): string {
+function buildHtmlMessage(comment: VodChatComment, videoId: string): string {
   const content = comment.fragments
     .map((fragment) => {
       if (!fragment.emote) return escapeHtml(fragment.text);
@@ -91,7 +88,11 @@ function buildHtmlMessage(
   )}">${escapeHtml(comment.author)}</span><span class="text">${content}</span></div>\n`;
 }
 
-function buildHtmlHeader(title: string, channel: string, videoId: string): string {
+function buildHtmlHeader(
+  title: string,
+  channel: string,
+  videoId: string,
+): string {
   const safeTitle = escapeHtml(title || `Twitch VOD ${videoId}`);
   const safeChannel = escapeHtml(channel);
   return `<!doctype html>
@@ -154,7 +155,10 @@ export const GET: APIRoute = async ({ url, request }) => {
 
   const videoId = url.searchParams.get("video_id")?.trim();
   if (!videoId || !/^\d+$/.test(videoId)) {
-    return json({ error: "Valid video_id parameter required" }, { status: 400 });
+    return json(
+      { error: "Valid video_id parameter required" },
+      { status: 400 },
+    );
   }
 
   const format = url.searchParams.get("format") === "html" ? "html" : "json";
@@ -195,7 +199,9 @@ export const GET: APIRoute = async ({ url, request }) => {
         for (const comment of comments) {
           if (cancelled) return;
           if (format === "json") {
-            write(`${firstComment ? "" : ","}${JSON.stringify(buildJsonComment(comment))}`);
+            write(
+              `${firstComment ? "" : ","}${JSON.stringify(buildJsonComment(comment))}`,
+            );
           } else {
             write(buildHtmlMessage(comment, videoId));
           }

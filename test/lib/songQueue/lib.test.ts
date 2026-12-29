@@ -1,7 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { parseYouTubeId, DEFAULT_SONG_QUEUE_CONFIG } from "../../../src/lib/songQueue/types";
-import { fetchVideoMeta, VideoValidationError } from "../../../src/lib/songQueue/oembed";
-import { extractSubmissions, type SongQueueOwner } from "../../../src/lib/songQueue/extract";
+import {
+  parseYouTubeId,
+  DEFAULT_SONG_QUEUE_CONFIG,
+} from "../../../src/lib/songQueue/types";
+import {
+  fetchVideoMeta,
+  VideoValidationError,
+} from "../../../src/lib/songQueue/oembed";
+import {
+  extractSubmissions,
+  type SongQueueOwner,
+} from "../../../src/lib/songQueue/extract";
 import type { SongQueueMessage } from "../../../src/lib/songQueue/types";
 import type { TwitchMessage } from "../../../src/lib/types";
 import type { YTMessage } from "../../../src/components/chat/unified/types";
@@ -53,7 +62,9 @@ describe("parseYouTubeId", () => {
   });
   it("accepts watch URLs with extra query params", () => {
     expect(
-      parseYouTubeId("https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42s"),
+      parseYouTubeId(
+        "https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42s",
+      ),
     ).toBe("dQw4w9WgXcQ");
   });
   it("accepts youtu.be short URLs", () => {
@@ -121,9 +132,9 @@ describe("fetchVideoMeta (oembed)", () => {
       called = true;
       return new Response("{}");
     }) as unknown as typeof fetch;
-    await expect(fetchVideoMeta("not-a-valid-id", fetcher)).rejects.toBeInstanceOf(
-      VideoValidationError,
-    );
+    await expect(
+      fetchVideoMeta("not-a-valid-id", fetcher),
+    ).rejects.toBeInstanceOf(VideoValidationError);
     expect(called).toBe(false);
   });
 
@@ -167,7 +178,11 @@ describe("extractSubmissions", () => {
 
   it("accepts a watch URL from Twitch chat", () => {
     const messages: SongQueueMessage[] = [
-      twitch("u1", "Alice", "!songadd https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+      twitch(
+        "u1",
+        "Alice",
+        "!songadd https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      ),
     ];
     const { accepted, rejected } = extractSubmissions(messages, baseConfig);
     expect(accepted).toHaveLength(1);
@@ -189,7 +204,11 @@ describe("extractSubmissions", () => {
   it("dedupes the same (user, videoId) within a single feed", () => {
     const messages: SongQueueMessage[] = [
       twitch("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ"),
-      twitch("u1", "Alice", "!songadd https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+      twitch(
+        "u1",
+        "Alice",
+        "!songadd https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      ),
     ];
     const { accepted } = extractSubmissions(messages, baseConfig);
     expect(accepted).toHaveLength(1);
@@ -218,7 +237,9 @@ describe("extractSubmissions", () => {
 
   it("skips deleted messages", () => {
     const messages: SongQueueMessage[] = [
-      twitch("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ", { isDeleted: true }),
+      twitch("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ", {
+        isDeleted: true,
+      }),
     ];
     const { accepted } = extractSubmissions(messages, baseConfig);
     expect(accepted).toEqual([]);
@@ -245,7 +266,11 @@ describe("extractSubmissions", () => {
   });
 
   it("skips preloaded (historical) messages", () => {
-    const base = youtube("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ");
+    const base = youtube(
+      "u1",
+      "Alice",
+      "!songadd https://youtu.be/dQw4w9WgXcQ",
+    );
     // The unified YTMessage type doesn't model isPreloaded, but live
     // chat sometimes stamps it. The extractor should still skip it.
     const message: SongQueueMessage = {
@@ -281,12 +306,9 @@ describe("extractSubmissions", () => {
   it("filters by eligibility (subscribers only)", () => {
     const messages: SongQueueMessage[] = [
       twitch("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ"),
-      twitch(
-        "u2",
-        "Bob",
-        "!songadd https://youtu.be/AAAAAAAAAAA",
-        { badges: { subscriber: "1" } },
-      ),
+      twitch("u2", "Bob", "!songadd https://youtu.be/AAAAAAAAAAA", {
+        badges: { subscriber: "1" },
+      }),
     ];
     const { accepted, rejected } = extractSubmissions(messages, {
       ...baseConfig,
@@ -294,9 +316,7 @@ describe("extractSubmissions", () => {
     });
     expect(accepted).toHaveLength(1);
     expect(accepted[0].submitter.author).toBe("Bob");
-    expect(rejected).toEqual([
-      { messageId: "u1", reason: "not eligible" },
-    ]);
+    expect(rejected).toEqual([{ messageId: "u1", reason: "not eligible" }]);
   });
 
   it("enforces perSubmitterLimit against the existing queue", () => {
@@ -304,23 +324,28 @@ describe("extractSubmissions", () => {
       twitch("u1", "Alice", "!songadd https://youtu.be/dQw4w9WgXcQ"),
       twitch("u1", "Alice", "!songadd https://youtu.be/BBBBBBBBBBB"),
     ];
-    const { accepted, rejected } = extractSubmissions(messages, baseConfig, {}, [
-      {
-        id: "existing",
-        videoId: "CCCCCCCCCCC",
-        title: "x",
-        channelTitle: "x",
-        thumbnail: "x",
-        durationSec: 0,
-        submitter: {
-          userId: "u1",
-          author: "Alice",
-          platform: "twitch",
+    const { accepted, rejected } = extractSubmissions(
+      messages,
+      baseConfig,
+      {},
+      [
+        {
+          id: "existing",
+          videoId: "CCCCCCCCCCC",
+          title: "x",
+          channelTitle: "x",
+          thumbnail: "x",
+          durationSec: 0,
+          submitter: {
+            userId: "u1",
+            author: "Alice",
+            platform: "twitch",
+          },
+          submittedAt: new Date().toISOString(),
+          status: "pending",
         },
-        submittedAt: new Date().toISOString(),
-        status: "pending",
-      },
-    ]);
+      ],
+    );
     expect(accepted).toEqual([]);
     expect(rejected).toEqual([
       { messageId: "u1", reason: "per-submitter limit reached" },

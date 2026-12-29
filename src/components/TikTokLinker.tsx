@@ -343,7 +343,10 @@ export default function TikTokLinker({
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
-                                if (e.nativeEvent.isComposing || e.keyCode === 229)
+                                if (
+                                  e.nativeEvent.isComposing ||
+                                  e.keyCode === 229
+                                )
                                   return;
                                 handleEditSave();
                               }
@@ -438,7 +441,11 @@ export default function TikTokLinker({
           )}
         </div>
 
-        <button type="button" className="ytlinker-close-button" onClick={onClose}>
+        <button
+          type="button"
+          className="ytlinker-close-button"
+          onClick={onClose}
+        >
           Close
         </button>
       </div>

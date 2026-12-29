@@ -1,10 +1,7 @@
 import type { PollState } from "../../components/chat/shared/bannerTypes";
 import type { GiveawayEntry } from "../streamerTools/giveaway";
 import type { GiveawayHistoryEntry } from "../streamerTools/history";
-import type {
-  PollRelayCommand,
-  PollRelayState,
-} from "./pollRelay";
+import type { PollRelayCommand, PollRelayState } from "./pollRelay";
 import type { SharedGiveawayState } from "./state";
 
 async function parseError(res: Response, fallback: string): Promise<string> {
@@ -94,7 +91,8 @@ export async function getSharedGiveaway(
 ): Promise<SharedGiveawayResponse> {
   const params = new URLSearchParams({ channelKey });
   const res = await fetch(`/api/stream-tools/giveaway?${params.toString()}`);
-  if (!res.ok) throw new Error(await parseError(res, "Failed to load giveaway"));
+  if (!res.ok)
+    throw new Error(await parseError(res, "Failed to load giveaway"));
   return (await res.json()) as SharedGiveawayResponse;
 }
 
@@ -130,7 +128,8 @@ export async function getSharedMusic(
 ): Promise<{ version: number; music: import("./state").SharedMusicState }> {
   const params = new URLSearchParams({ channelKey });
   const res = await fetch(`/api/stream-tools/music?${params.toString()}`);
-  if (!res.ok) throw new Error(await parseError(res, "Failed to load music state"));
+  if (!res.ok)
+    throw new Error(await parseError(res, "Failed to load music state"));
   return (await res.json()) as {
     version: number;
     music: import("./state").SharedMusicState;
@@ -157,7 +156,8 @@ export async function putSharedMusic(
     };
     return { ok: false, version: body.version, music: body.music };
   }
-  if (!res.ok) throw new Error(await parseError(res, "Failed to save music state"));
+  if (!res.ok)
+    throw new Error(await parseError(res, "Failed to save music state"));
   const body = (await res.json()) as {
     version: number;
     music: import("./state").SharedMusicState;

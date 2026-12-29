@@ -97,7 +97,9 @@ async function getAccessToken(cookies: any, request: any): Promise<string> {
     // Google requires the client secret for desktop (PKCE) clients too.
     const clientSecret = import.meta.env.YOUTUBE_CLIENT_SECRET || undefined;
     if (!clientId || !clientSecret) {
-      throw new Error("Server configuration error: missing Google credentials.");
+      throw new Error(
+        "Server configuration error: missing Google credentials.",
+      );
     }
 
     const tokenData = await refreshYoutubeToken(

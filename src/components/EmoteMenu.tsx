@@ -71,7 +71,8 @@ function EmoteItem({
     <div className={`emote-item ${isDisabled ? "emote-disabled" : ""}`}>
       {!channelDisabled && (
         <div className="emote-item-actions emote-item-actions--top">
-          <button type="button"
+          <button
+            type="button"
             className="emote-disable-btn"
             onClick={(e) => {
               e.stopPropagation();
@@ -126,7 +127,8 @@ function EmoteItem({
               placeholder={alias ? "Replace alias" : "Add alias"}
               autoFocus
             />
-            <button type="button"
+            <button
+              type="button"
               className="emote-alias-add-btn"
               onClick={onSubmitAlias}
               title={alias ? "Replace alias" : "Add alias"}
@@ -138,7 +140,8 @@ function EmoteItem({
             <div className="emote-alias-list">
               <span className="emote-alias-chip">
                 {alias}
-                <button type="button"
+                <button
+                  type="button"
                   onClick={onRemoveAlias}
                   title={`Remove alias "${alias}"`}
                 >
@@ -150,7 +153,8 @@ function EmoteItem({
         </div>
       )}
       <div className="emote-item-actions emote-item-actions--bottom">
-        <button type="button"
+        <button
+          type="button"
           className="emote-alias-btn"
           onClick={(e) => {
             e.stopPropagation();
@@ -178,7 +182,8 @@ function EmoteChannelSidebar({
 }: EmoteChannelSidebarProps) {
   return (
     <div className="emote-channel-sidebar">
-      <button type="button"
+      <button
+        type="button"
         className={`emote-channel-avatar-btn ${activeTwitchChannel === TWITCH_GLOBAL_KEY ? "active" : ""}`}
         onClick={() => onSelectChannel(TWITCH_GLOBAL_KEY)}
         title="Global"
@@ -192,7 +197,8 @@ function EmoteChannelSidebar({
       </button>
 
       {channels.map((ch) => (
-        <button type="button"
+        <button
+          type="button"
           key={ch.channelId}
           className={`emote-channel-avatar-btn ${activeTwitchChannel === ch.channelId ? "active" : ""}`}
           onClick={() => onSelectChannel(ch.channelId)}
@@ -261,9 +267,7 @@ function TwitchSearchResults({
         return acc;
       }, [])}
       {filteredEmotes.twitchGlobal.length === 0 &&
-        filteredEmotes.twitchChannels.every(
-          (ch) => ch.emotes.length === 0,
-        ) && (
+        filteredEmotes.twitchChannels.every((ch) => ch.emotes.length === 0) && (
           <div className="emote-no-results">
             No Twitch emotes match "{searchQuery}"
           </div>
@@ -304,7 +308,8 @@ function TwitchChannelView({
           ({currentTwitchEmotes.length})
         </span>
         {!isCurrentChannelGlobal && (
-          <button type="button"
+          <button
+            type="button"
             className="emote-channel-disable-btn"
             onClick={() => onToggleChannel(activeTwitchChannel)}
             title={
@@ -384,7 +389,8 @@ interface EmoteMenuTabsProps {
 function EmoteMenuTabs({ activeTab, onSelectTab }: EmoteMenuTabsProps) {
   return (
     <div className="emote-menu-tabs">
-      <button type="button"
+      <button
+        type="button"
         className={`emote-tab ${activeTab === "twitch" ? "active" : ""}`}
         onClick={() => onSelectTab("twitch")}
         style={{
@@ -396,7 +402,8 @@ function EmoteMenuTabs({ activeTab, onSelectTab }: EmoteMenuTabsProps) {
         Twitch
       </button>
       {THIRD_PARTY_SOURCES.map(({ key, label, color }) => (
-        <button type="button"
+        <button
+          type="button"
           key={key}
           className={`emote-tab ${activeTab === key ? "active" : ""}`}
           onClick={() => onSelectTab(key)}
@@ -538,10 +545,7 @@ function EmoteMenu({ emotes, onSelectEmote, isOpen, onClose }: EmoteMenuProps) {
     setAliasInput("");
   };
 
-  const renderEmoteItem = (
-    emote: EmoteNameUrl,
-    channelDisabled = false,
-  ) => (
+  const renderEmoteItem = (emote: EmoteNameUrl, channelDisabled = false) => (
     <EmoteItem
       key={emote.name}
       emote={emote}

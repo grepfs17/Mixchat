@@ -136,7 +136,6 @@ function extractFromWatchUrl(html: string): string | null {
   return m?.[1] ?? null;
 }
 
-
 function extractVideoIdFromHtml(
   html: string,
   requireLive = false,
@@ -274,11 +273,7 @@ function isActuallyLive(video: any): boolean {
 
 function extractVideoIdFromNode(video: any): string | null {
   return (
-    video?.id ??
-    video?.video_id ??
-    video?.videoId ??
-    video?.content_id ??
-    null
+    video?.id ?? video?.video_id ?? video?.videoId ?? video?.content_id ?? null
   );
 }
 
@@ -341,7 +336,9 @@ function isVerticalVideo(node: any, thumbnails: any[]): boolean {
  * Convert an Innertube video node into a live candidate, or null when the
  * node is not a currently live video.
  */
-export function toYoutubeLiveCandidate(video: any): YoutubeLiveCandidate | null {
+export function toYoutubeLiveCandidate(
+  video: any,
+): YoutubeLiveCandidate | null {
   const videoId = extractVideoIdFromNode(video);
   if (!videoId || !VIDEO_ID_RE.test(videoId)) return null;
   if (!isActuallyLive(video)) return null;
@@ -396,7 +393,8 @@ function collectLiveCandidatesFromTree(
 
   const directCandidates = [
     node.videoRenderer,
-    node.type === "LockupView" && LIVE_LOCKUP_CONTENT_TYPES.has(node.content_type)
+    node.type === "LockupView" &&
+    LIVE_LOCKUP_CONTENT_TYPES.has(node.content_type)
       ? node
       : null,
   ];
@@ -421,7 +419,10 @@ async function findLiveFromChannel(
   try {
     const liveStreams = await channel.getLiveStreams();
     const videos: any[] = liveStreams?.videos ?? [];
-    if (debug) console.log(`[YouTube Lookup] getLiveStreams() → ${videos.length} videos`);
+    if (debug)
+      console.log(
+        `[YouTube Lookup] getLiveStreams() → ${videos.length} videos`,
+      );
     const candidates = collectLiveCandidates(videos);
     if (candidates.length > 0) {
       if (debug)
@@ -451,13 +452,13 @@ async function findLiveFromChannel(
       collectLiveCandidatesFromTree(home?.contents, candidates, new Set());
       if (candidates.length > 0) return candidates;
     } catch (homeError) {
-      if (debug) console.warn("[YouTube Lookup] Failed to check home feed:", homeError);
+      if (debug)
+        console.warn("[YouTube Lookup] Failed to check home feed:", homeError);
     }
   }
 
   return [];
 }
-
 
 export async function resolveChannelId(
   channelParam: string,

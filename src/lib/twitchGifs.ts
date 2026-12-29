@@ -120,7 +120,11 @@ export function splitMessageByGifs(
   // chat renders such messages as just the GIF, so drop bracket-only
   // segments that directly flank a GIF here.
   const first = segments[0];
-  if (first?.type === "text" && first.text === "[" && segments[1]?.type === "gif") {
+  if (
+    first?.type === "text" &&
+    first.text === "[" &&
+    segments[1]?.type === "gif"
+  ) {
     segments.shift();
   }
   const last = segments[segments.length - 1];

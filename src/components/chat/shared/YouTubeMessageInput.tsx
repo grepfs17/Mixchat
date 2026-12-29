@@ -104,7 +104,8 @@ const YouTubeMessageInput = ({
       console.error("Failed to send YouTube message:", err);
       onOptimisticFailed?.(optimisticId);
       setYtMessage(text);
-      const msg = err instanceof Error ? err.message : "Failed to send YouTube message";
+      const msg =
+        err instanceof Error ? err.message : "Failed to send YouTube message";
       onError?.(msg);
     } finally {
       setYtSending(false);
@@ -153,11 +154,7 @@ const YouTubeMessageInput = ({
     [ytMessage, insertAtPosition],
   );
 
-  useImperativeHandle(
-    ref,
-    () => ({ insertMention }),
-    [insertMention],
-  );
+  useImperativeHandle(ref, () => ({ insertMention }), [insertMention]);
 
   const emoteAC = useAutocomplete<EmoteACItem>({
     onSelect: (emote) => insertWithPrefix(emote.name),
@@ -225,9 +222,7 @@ const YouTubeMessageInput = ({
         let query = currentWord;
         if (emoteAutocompleteMode === "colon") {
           // Match Twitch: typing ":" alone surfaces the top emotes.
-          query = currentWord.startsWith(":")
-            ? currentWord.substring(1)
-            : "";
+          query = currentWord.startsWith(":") ? currentWord.substring(1) : "";
         }
         const shouldShow =
           emoteAutocompleteMode === "colon"

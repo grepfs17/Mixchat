@@ -21,8 +21,18 @@ describe("parseGifsTag", () => {
       `0-10|gifA|https://media1.giphy.com/media/gifA/giphy.gif,12-22|gifB|https://media2.giphy.com/media/gifB/giphy.gif`,
     );
     expect(result).toEqual([
-      { id: "gifA", url: "https://media1.giphy.com/media/gifA/giphy.gif", start: 0, end: 10 },
-      { id: "gifB", url: "https://media2.giphy.com/media/gifB/giphy.gif", start: 12, end: 22 },
+      {
+        id: "gifA",
+        url: "https://media1.giphy.com/media/gifA/giphy.gif",
+        start: 0,
+        end: 10,
+      },
+      {
+        id: "gifB",
+        url: "https://media2.giphy.com/media/gifB/giphy.gif",
+        start: 12,
+        end: 22,
+      },
     ]);
   });
 
@@ -50,7 +60,12 @@ describe("parseGifsTag", () => {
 
 describe("splitMessageByGifs", () => {
   const caption = "[Y A Y Yes GIF by Djemilah Birnie]";
-  const gif: TwitchGif = { id: "joSNxeswxuc74Juo8X", url: GIPHY_URL, start: 0, end: caption.length };
+  const gif: TwitchGif = {
+    id: "joSNxeswxuc74Juo8X",
+    url: GIPHY_URL,
+    start: 0,
+    end: caption.length,
+  };
 
   it("returns a single text segment when there are no gifs", () => {
     expect(splitMessageByGifs("hello", [])).toEqual([
@@ -73,14 +88,23 @@ describe("splitMessageByGifs", () => {
 
   it("keeps leading/trailing text around a gif range", () => {
     const text = `prefix ${caption} suffix`;
-    const gifs: TwitchGif[] = [
-      { ...gif, start: 7, end: 7 + caption.length },
-    ];
+    const gifs: TwitchGif[] = [{ ...gif, start: 7, end: 7 + caption.length }];
     const segments = splitMessageByGifs(text, gifs);
     expect(segments).toEqual([
       { type: "text", text: "prefix ", start: 0, end: 7 },
-      { type: "gif", id: gif.id, url: gif.url, start: 7, end: 7 + caption.length },
-      { type: "text", text: " suffix", start: 7 + caption.length, end: text.length },
+      {
+        type: "gif",
+        id: gif.id,
+        url: gif.url,
+        start: 7,
+        end: 7 + caption.length,
+      },
+      {
+        type: "text",
+        text: " suffix",
+        start: 7 + caption.length,
+        end: text.length,
+      },
     ]);
   });
 
@@ -120,18 +144,38 @@ describe("splitMessageByGifs", () => {
       { id: "34PROuA0RrlvZHbh8r", url: GIPHY_URL, start: 0, end: 36 },
     ];
     expect(splitMessageByGifs(text, gifs)).toEqual([
-      { type: "gif", id: "34PROuA0RrlvZHbh8r", url: GIPHY_URL, start: 0, end: 36 },
+      {
+        type: "gif",
+        id: "34PROuA0RrlvZHbh8r",
+        url: GIPHY_URL,
+        start: 0,
+        end: 36,
+      },
     ]);
   });
 
   it("keeps brackets when they flank real user text, not just a gif", () => {
     const text = "looks like [gif] alright";
-    const gifs: TwitchGif[] = [
-      { id: "gifA", url: "uA", start: 12, end: 15 },
-    ];
+    const gifs: TwitchGif[] = [{ id: "gifA", url: "uA", start: 12, end: 15 }];
     const segments = splitMessageByGifs(text, gifs);
-    expect(segments[0]).toEqual({ type: "text", text: "looks like [", start: 0, end: 12 });
-    expect(segments[1]).toEqual({ type: "gif", id: "gifA", url: "uA", start: 12, end: 15 });
-    expect(segments[2]).toEqual({ type: "text", text: "] alright", start: 15, end: 24 });
+    expect(segments[0]).toEqual({
+      type: "text",
+      text: "looks like [",
+      start: 0,
+      end: 12,
+    });
+    expect(segments[1]).toEqual({
+      type: "gif",
+      id: "gifA",
+      url: "uA",
+      start: 12,
+      end: 15,
+    });
+    expect(segments[2]).toEqual({
+      type: "text",
+      text: "] alright",
+      start: 15,
+      end: 24,
+    });
   });
 });

@@ -30,9 +30,7 @@ describe("PinnedChatBanner", () => {
     notifyEmotesReloaded();
   });
   it("renders the PINNED label and the sender display name", () => {
-    render(
-      <PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />,
-    );
+    render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
     expect(screen.getByText("PINNED")).toBeInTheDocument();
     expect(screen.getByText("xeeija")).toBeInTheDocument();
@@ -47,9 +45,7 @@ describe("PinnedChatBanner", () => {
   });
 
   it("renders the plain-text message body", () => {
-    render(
-      <PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />,
-    );
+    render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
     expect(screen.getByText("hello world")).toBeInTheDocument();
   });
@@ -78,17 +74,13 @@ describe("PinnedChatBanner", () => {
   });
 
   it("renders the thumb-tack icon", () => {
-    render(
-      <PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />,
-    );
+    render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
     expect(screen.getByTestId("fa-thumbtack")).toBeInTheDocument();
   });
 
   it("has an accessible role and aria-live on the shell", () => {
-    render(
-      <PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />,
-    );
+    render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
     const alert = screen.getByRole("alert");
     expect(alert).toBeInTheDocument();
@@ -111,13 +103,9 @@ describe("PinnedChatBanner", () => {
   });
 
   it("does not render a pinned-by line or #channel footer", () => {
-    render(
-      <PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />,
-    );
+    render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
-    expect(
-      document.querySelector(".pinned-banner-channel"),
-    ).toBeNull();
+    expect(document.querySelector(".pinned-banner-channel")).toBeNull();
     expect(screen.queryByText(/Pinned by/)).toBeNull();
     expect(screen.queryByText(/in #/)).toBeNull();
   });
@@ -129,9 +117,7 @@ describe("PinnedChatBanner", () => {
     const withEmote = { ...baseHighlight, message: "hello Cool" };
     render(<PinnedChatBanner highlight={withEmote} onDismiss={vi.fn()} />);
 
-    expect(
-      document.querySelector(".pinned-banner-message img"),
-    ).toBeNull();
+    expect(document.querySelector(".pinned-banner-message img")).toBeNull();
     expect(screen.getByText(/hello/)).toBeInTheDocument();
 
     // Emote source resolves + maps are bumped and the reload event fires,

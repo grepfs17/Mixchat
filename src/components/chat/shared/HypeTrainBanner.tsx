@@ -58,9 +58,7 @@ export default function HypeTrainBanner({
         </>
       }
       onDismiss={onDismiss}
-      footer={
-        <span className="hype-train-timer">Ends in {timeDisplay}</span>
-      }
+      footer={<span className="hype-train-timer">Ends in {timeDisplay}</span>}
     >
       <div className="hype-train-body">
         <div className="hype-train-progress-bar">
@@ -76,7 +74,10 @@ export default function HypeTrainBanner({
           <div className="hype-train-contributors">
             <span className="hype-train-contributors-label">Top:</span>
             {hypeTrain.topContributors.slice(0, 3).map((contributor) => (
-              <span key={contributor.displayName} className="hype-train-contributor">
+              <span
+                key={contributor.displayName}
+                className="hype-train-contributor"
+              >
                 {contributor.displayName} ({contributor.points.toLocaleString()}
                 )
               </span>

@@ -12,9 +12,7 @@ export function hasLeadModeratorBadge(
   return Boolean(badges?.["lead_moderator"]);
 }
 
-export function hasModeratorBadge(
-  badges?: Record<string, unknown>,
-): boolean {
+export function hasModeratorBadge(badges?: Record<string, unknown>): boolean {
   return Boolean(badges?.["moderator"]) || hasLeadModeratorBadge(badges);
 }
 

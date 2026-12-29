@@ -37,10 +37,7 @@ function isApproximateMatch(
   }
   const optimisticTime = optimistic.timestamp?.getTime();
   const realTime = real.timestamp?.getTime();
-  if (
-    !Number.isFinite(optimisticTime) ||
-    !Number.isFinite(realTime)
-  ) {
+  if (!Number.isFinite(optimisticTime) || !Number.isFinite(realTime)) {
     return false;
   }
   return Math.abs(realTime - optimisticTime) <= OPTIMISTIC_MATCH_WINDOW_MS;

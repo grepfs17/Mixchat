@@ -6,7 +6,11 @@ export function PlatformTag({
   source: "twitch" | "youtube" | "tiktok";
 }) {
   const label =
-    source === "twitch" ? "Twitch" : source === "youtube" ? "YouTube" : "TikTok";
+    source === "twitch"
+      ? "Twitch"
+      : source === "youtube"
+        ? "YouTube"
+        : "TikTok";
   return (
     <span title={label} className={`platform-tag ${source}`}>
       {source === "twitch" ? (

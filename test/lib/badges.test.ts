@@ -165,8 +165,6 @@ describe("badges lib", () => {
     expect(calls.some((c) => c.includes("/helix/users&login=my_channel"))).toBe(
       true,
     );
-    expect(
-      calls.some((c) => c.includes("broadcaster_id=123")),
-    ).toBe(true);
+    expect(calls.some((c) => c.includes("broadcaster_id=123"))).toBe(true);
   });
 });

@@ -2,11 +2,7 @@ import type { PollState } from "../../components/chat/shared/bannerTypes";
 import type { PollConfig } from "../streamerTools/poll";
 
 export type PollRelayAction = "create" | "end";
-export type PollRelayCommandStatus =
-  | "pending"
-  | "claimed"
-  | "done"
-  | "error";
+export type PollRelayCommandStatus = "pending" | "claimed" | "done" | "error";
 
 export interface PollRelayCommand {
   id: string;

@@ -1,6 +1,4 @@
-import TimeoutDialog, {
-  type TimeoutDialogConfig,
-} from "./TimeoutDialog";
+import TimeoutDialog, { type TimeoutDialogConfig } from "./TimeoutDialog";
 import {
   TWITCH_MAX_TIMEOUT_SECONDS,
   TWITCH_MIN_TIMEOUT_SECONDS,

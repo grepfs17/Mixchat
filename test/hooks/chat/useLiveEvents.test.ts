@@ -68,9 +68,9 @@ vi.mock(
 );
 
 vi.mock("../../../src/lib/twitch", async () => {
-  const actual = await vi.importActual<typeof import("../../../src/lib/twitch")>(
-    "../../../src/lib/twitch",
-  );
+  const actual = await vi.importActual<
+    typeof import("../../../src/lib/twitch")
+  >("../../../src/lib/twitch");
   return {
     ...actual,
     getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
@@ -137,7 +137,9 @@ describe("useLiveEvents: raid subscriptions", () => {
 
   it("incoming raids: subscribes with isInitiator=false and channelId", () => {
     renderHook(() =>
-      useLiveEvents(makeOptions({ channelId: "channel-100", userId: "user-200" })),
+      useLiveEvents(
+        makeOptions({ channelId: "channel-100", userId: "user-200" }),
+      ),
     );
 
     const incoming = raidDetectionCalls[0];
@@ -148,7 +150,9 @@ describe("useLiveEvents: raid subscriptions", () => {
 
   it("self-initiator raids: subscribes with isInitiator=true and userId", () => {
     renderHook(() =>
-      useLiveEvents(makeOptions({ channelId: "channel-100", userId: "user-200" })),
+      useLiveEvents(
+        makeOptions({ channelId: "channel-100", userId: "user-200" }),
+      ),
     );
 
     const selfInit = raidDetectionCalls[1];
@@ -159,7 +163,9 @@ describe("useLiveEvents: raid subscriptions", () => {
 
   it("watched-channel raid-out: subscribes with isInitiator=true and channelId", () => {
     renderHook(() =>
-      useLiveEvents(makeOptions({ channelId: "channel-100", userId: "user-200" })),
+      useLiveEvents(
+        makeOptions({ channelId: "channel-100", userId: "user-200" }),
+      ),
     );
 
     const watchedRaidOut = raidDetectionCalls[2];
@@ -249,9 +255,7 @@ describe("useLiveEvents: raid subscriptions", () => {
   });
 
   it("pubsub redemptions: enabled with a token when watching another channel", () => {
-    renderHook(() =>
-      useLiveEvents(makeOptions({ isOnOwnChannel: false })),
-    );
+    renderHook(() => useLiveEvents(makeOptions({ isOnOwnChannel: false })));
 
     expect(pubSubRedemptionCalls).toHaveLength(1);
     expect(pubSubRedemptionCalls[0].channelId).toBe("channel-100");
@@ -262,7 +266,11 @@ describe("useLiveEvents: raid subscriptions", () => {
   it("pubsub redemptions: enabled for the broadcaster's own channel too", () => {
     renderHook(() =>
       useLiveEvents(
-        makeOptions({ channelId: "user-200", userId: "user-200", isOnOwnChannel: true }),
+        makeOptions({
+          channelId: "user-200",
+          userId: "user-200",
+          isOnOwnChannel: true,
+        }),
       ),
     );
 
@@ -270,9 +278,7 @@ describe("useLiveEvents: raid subscriptions", () => {
   });
 
   it("pubsub redemptions: disabled when there is no access token", () => {
-    renderHook(() =>
-      useLiveEvents(makeOptions({ accessToken: "" })),
-    );
+    renderHook(() => useLiveEvents(makeOptions({ accessToken: "" })));
 
     expect(pubSubRedemptionCalls[0].enabled).toBe(false);
   });

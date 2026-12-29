@@ -697,7 +697,7 @@ export function bannerIdentity(banner: any, headerText?: string): string {
     button?.text?.toString?.() ?? "",
     button?.accessibility_text?.toString?.() ?? "",
     Array.isArray(contents?.author_photo)
-      ? contents.author_photo[0]?.url ?? ""
+      ? (contents.author_photo[0]?.url ?? "")
       : "",
   ].join("\u0001");
   return `content:${hashBannerIdentity(signature)}`;
@@ -709,7 +709,10 @@ export function bannerIdentity(banner: any, headerText?: string): string {
  * session rebuild cannot re-add an old raid. Entries expire after the
  * TTL so a genuinely new raid to the same target can still be announced.
  */
-export function claimBannerEvent(sessionKey: string, identity: string): boolean {
+export function claimBannerEvent(
+  sessionKey: string,
+  identity: string,
+): boolean {
   const now = Date.now();
   let sessionBanners = emittedBanners.get(sessionKey);
   if (!sessionBanners) {
@@ -735,7 +738,10 @@ function pruneEmittedBanners(now = Date.now()): void {
   }
 }
 
-export function parseBannerRedirect(banner: any, headerText?: string): ChatMessage | null {
+export function parseBannerRedirect(
+  banner: any,
+  headerText?: string,
+): ChatMessage | null {
   const contents = banner.contents;
   if (!contents?.is?.(YTNodes.LiveChatBannerRedirect)) return null;
 
@@ -782,11 +788,13 @@ export function parseHostHandoffBanner(
   const contents = banner?.contents;
   if (!contents?.is?.(YTNodes.LiveChatBannerRedirect)) return null;
 
-  const hasAuthorPhoto = Array.isArray(contents.author_photo) &&
-    contents.author_photo.length > 0;
+  const hasAuthorPhoto =
+    Array.isArray(contents.author_photo) && contents.author_photo.length > 0;
   const hasActionButton = Boolean(contents.inline_action_button);
   const bannerType =
-    typeof banner.banner_type === "string" ? banner.banner_type.toLowerCase() : "";
+    typeof banner.banner_type === "string"
+      ? banner.banner_type.toLowerCase()
+      : "";
   // Keep original casing for host-name extraction. Lowercase only for the scan.
   const rawCombined = [
     headerText ?? "",
@@ -795,9 +803,8 @@ export function parseHostHandoffBanner(
   ].join(" ");
   const combinedText = rawCombined.toLowerCase();
 
-  const keywordMatch = /host|raid|joined from|now hosting|hand ?off|redirect/.test(
-    combinedText,
-  );
+  const keywordMatch =
+    /host|raid|joined from|now hosting|hand ?off|redirect/.test(combinedText);
   const bannerTypeMatch = bannerType.includes("redirect");
 
   const looksLikeHandoff =
@@ -827,9 +834,7 @@ export function parseHostHandoffBanner(
   if (!hostName) {
     // Match both "hosting X" and "hosted by X".
     const m1 = rawCombined.match(/hosting\s+([\w.-]+)/i);
-    const m2 = m1
-      ? null
-      : rawCombined.match(/hosted\s+(?:by\s+)?([\w.-]+)/i);
+    const m2 = m1 ? null : rawCombined.match(/hosted\s+(?:by\s+)?([\w.-]+)/i);
     const m = m1 ?? m2;
     if (m) hostName = m[1].trim();
   }
@@ -1091,33 +1096,214 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
     sessionRef.chat = chat;
     sessionRef.ready = ready;
 
-  chat.on("start", (initialData: any) => {
-    console.log(
-      `[YouTube Chat] Live chat started for video ${videoId}, viewer: ${initialData?.viewer_name || "Guest"}`,
-    );
-    if (initialData?.actions) {
-      for (const action of initialData.actions) {
-        if (!action?.is) continue;
+    chat.on("start", (initialData: any) => {
+      console.log(
+        `[YouTube Chat] Live chat started for video ${videoId}, viewer: ${initialData?.viewer_name || "Guest"}`,
+      );
+      if (initialData?.actions) {
+        for (const action of initialData.actions) {
+          if (!action?.is) continue;
+          if (action.is(YTNodes.AddChatItemAction)) {
+            const item = action.as(YTNodes.AddChatItemAction)?.item;
+            if (!item) continue;
+            const msg = parse(item);
+            if (!msg) continue;
+            if (deletedIds.has(msg.id)) {
+              broadcast(session!, "delete", {
+                messageId: msg.id,
+                deletedByText: deletedIds.get(msg.id),
+              });
+              continue;
+            }
+            const deletedByText = detectDeletedReplacementText(item);
+            if (deletedByText) {
+              deletedIds.set(msg.id, deletedByText);
+              broadcast(session!, "delete", {
+                messageId: msg.id,
+                deletedByText,
+              });
+              continue;
+            }
+            if (!seenIds.has(msg.id)) {
+              seenIds.add(msg.id);
+              messages.push(msg);
+              indexAuthor(msg);
+              if (messages.length > MAX_SESSION_MESSAGES) {
+                const removed = messages.shift()!;
+                seenIds.delete(removed.id);
+              }
+            }
+            continue;
+          }
+          if (action.is(YTNodes.MarkChatItemAsDeletedAction)) {
+            const targetId = action.target_item_id;
+            if (!targetId) continue;
+            const text = extractDeletedByText(action.deleted_state_message);
+            const deletedByText = text ?? "Message deleted by a moderator";
+            deletedIds.set(targetId, deletedByText);
+            const idx = messages.findIndex((m) => m.id === targetId);
+            if (idx !== -1) {
+              messages[idx] = {
+                ...messages[idx],
+                isDeleted: true,
+                deletedByText,
+              };
+            }
+            broadcast(session!, "delete", {
+              messageId: targetId,
+              deletedByText: text,
+            });
+            continue;
+          }
+          if (action.is(YTNodes.MarkChatItemsByAuthorAsDeletedAction)) {
+            const channelId = action.external_channel_id;
+            if (!channelId) continue;
+            const text = extractDeletedByText(action.deleted_state_message);
+            const deletedByText = text ?? "Message deleted by a moderator";
+            for (const m of messages) {
+              if (m.authorChannelId !== channelId) continue;
+              deletedIds.set(m.id, deletedByText);
+              messages[messages.indexOf(m)] = {
+                ...m,
+                isDeleted: true,
+                deletedByText,
+              };
+              broadcast(session!, "delete", { messageId: m.id, deletedByText });
+            }
+            // Skip system note during start replay: prevents re-emit on session recreation.
+            continue;
+          }
+          if (action.is(YTNodes.RemoveChatItemByAuthorAction)) {
+            const channelId = action.external_channel_id;
+            if (!channelId) continue;
+            for (const m of messages) {
+              if (m.authorChannelId !== channelId) continue;
+              deletedIds.set(m.id, "Message removed");
+              messages[messages.indexOf(m)] = {
+                ...m,
+                isDeleted: true,
+                deletedByText: "Message removed",
+              };
+              broadcast(session!, "delete", {
+                messageId: m.id,
+                deletedByText: "Message removed",
+              });
+            }
+            // Skip system note during start replay: prevents re-emit on session recreation.
+            continue;
+          }
+          if (action.is(YTNodes.RemoveChatItemAction)) {
+            const targetId = action.target_item_id;
+            if (!targetId) continue;
+            const text = "Message removed";
+            const existingText = deletedIds.get(targetId);
+            const resolvedText = existingText ?? text;
+            deletedIds.set(targetId, resolvedText);
+            const idx = messages.findIndex((m) => m.id === targetId);
+            if (idx !== -1) {
+              messages[idx] = {
+                ...messages[idx],
+                isDeleted: true,
+                deletedByText: resolvedText,
+              };
+            }
+            broadcast(session!, "delete", {
+              messageId: targetId,
+              deletedByText: resolvedText,
+            });
+            continue;
+          }
+          if (action.is(YTNodes.ReplaceChatItemAction)) {
+            const targetId = action.target_item_id;
+            const replacement = action.replacement_item;
+            if (!targetId || !replacement) continue;
+            const text = detectDeletedReplacementText(replacement);
+            if (text) {
+              deletedIds.set(targetId, text);
+              const idx = messages.findIndex((m) => m.id === targetId);
+              if (idx !== -1) {
+                messages[idx] = {
+                  ...messages[idx],
+                  isDeleted: true,
+                  deletedByText: text,
+                };
+              }
+              broadcast(session!, "delete", {
+                messageId: targetId,
+                deletedByText: text,
+              });
+            }
+            continue;
+          }
+          if (action.is(YTNodes.AddBannerToLiveChatCommand)) {
+            const banner = action.banner;
+            if (!banner) continue;
+            const headerText = banner.header?.text?.toString();
+            const identity = bannerIdentity(banner, headerText);
+            const msg = parseBannerRedirect(banner, headerText);
+            if (!msg) continue;
+            if (!claimBannerEvent(sessionKey, `redirect:${identity}`)) continue;
+            if (!seenIds.has(msg.id)) {
+              seenIds.add(msg.id);
+              messages.push(msg);
+              indexAuthor(msg);
+              if (messages.length > MAX_SESSION_MESSAGES) {
+                const removed = messages.shift()!;
+                seenIds.delete(removed.id);
+              }
+            }
+            // Skip host-handoff note during start replay: prevents re-emit on session recreation.
+            continue;
+          }
+        }
+      }
+      // On a session reconnect, the start replay carries messages posted
+      // while the connection was down. Resync existing clients so the gap
+      // isn't lost (the client merges + de-dupes by message id).
+      if (session && session.clients.size > 0) {
+        broadcast(session, "connected", {
+          messages: session.messages,
+          count: session.messages.length,
+        });
+      }
+      resolveReady();
+    });
+
+    chat.on("chat-update", (action: any) => {
+      if (!action?.is) return;
+      try {
         if (action.is(YTNodes.AddChatItemAction)) {
           const item = action.as(YTNodes.AddChatItemAction)?.item;
-          if (!item) continue;
+          if (!item) return;
           const msg = parse(item);
-          if (!msg) continue;
+          if (!msg) return;
           if (deletedIds.has(msg.id)) {
+            // Re-published after a delete. Don't re-broadcast. If any client
+            // missed the original delete, send one now so they stay in sync.
             broadcast(session!, "delete", {
               messageId: msg.id,
               deletedByText: deletedIds.get(msg.id),
             });
-            continue;
+            return;
           }
+          // InnerTube sometimes delivers a deleted message as a fresh
+          // LiveChatTextMessage whose `message` text is the "deleted by"
+          // placeholder and whose `author` is the moderator. Detect that
+          // shape and treat it as a delete event so the client tombstone
+          // sticks.
           const deletedByText = detectDeletedReplacementText(item);
           if (deletedByText) {
             deletedIds.set(msg.id, deletedByText);
-            broadcast(session!, "delete", {
-              messageId: msg.id,
-              deletedByText,
-            });
-            continue;
+            const idx = messages.findIndex((m) => m.id === msg.id);
+            if (idx !== -1) {
+              messages[idx] = {
+                ...messages[idx],
+                isDeleted: true,
+                deletedByText,
+              };
+            }
+            broadcast(session!, "delete", { messageId: msg.id, deletedByText });
+            return;
           }
           if (!seenIds.has(msg.id)) {
             seenIds.add(msg.id);
@@ -1126,398 +1312,271 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
             if (messages.length > MAX_SESSION_MESSAGES) {
               const removed = messages.shift()!;
               seenIds.delete(removed.id);
+              // The shifted message is still in deletedIds if it was
+              // marked deleted. Leave the sticky entry in place.
             }
+            broadcast(session!, "message", msg, msg.id);
           }
-          continue;
-        }
-        if (action.is(YTNodes.MarkChatItemAsDeletedAction)) {
-          const targetId = action.target_item_id;
-          if (!targetId) continue;
-          const text = extractDeletedByText(action.deleted_state_message);
-          const deletedByText = text ?? "Message deleted by a moderator";
-          deletedIds.set(targetId, deletedByText);
-          const idx = messages.findIndex((m) => m.id === targetId);
-          if (idx !== -1) {
-            messages[idx] = { ...messages[idx], isDeleted: true, deletedByText };
-          }
-          broadcast(session!, "delete", {
-            messageId: targetId,
-            deletedByText: text,
-          });
-          continue;
-        }
-        if (action.is(YTNodes.MarkChatItemsByAuthorAsDeletedAction)) {
-          const channelId = action.external_channel_id;
-          if (!channelId) continue;
-          const text = extractDeletedByText(action.deleted_state_message);
-          const deletedByText = text ?? "Message deleted by a moderator";
-          for (const m of messages) {
-            if (m.authorChannelId !== channelId) continue;
-            deletedIds.set(m.id, deletedByText);
-            messages[messages.indexOf(m)] = { ...m, isDeleted: true, deletedByText };
-            broadcast(session!, "delete", { messageId: m.id, deletedByText });
-          }
-          // Skip system note during start replay: prevents re-emit on session recreation.
-          continue;
-        }
-        if (action.is(YTNodes.RemoveChatItemByAuthorAction)) {
-          const channelId = action.external_channel_id;
-          if (!channelId) continue;
-          for (const m of messages) {
-            if (m.authorChannelId !== channelId) continue;
-            deletedIds.set(m.id, "Message removed");
-            messages[messages.indexOf(m)] = { ...m, isDeleted: true, deletedByText: "Message removed" };
-            broadcast(session!, "delete", { messageId: m.id, deletedByText: "Message removed" });
-          }
-          // Skip system note during start replay: prevents re-emit on session recreation.
-          continue;
+          return;
         }
         if (action.is(YTNodes.RemoveChatItemAction)) {
+          // No deleted_state_message here, so the deletion source is unknown.
+          // Prefer a label that the moderation endpoint already recorded.
           const targetId = action.target_item_id;
-          if (!targetId) continue;
+          if (!targetId) return;
           const text = "Message removed";
           const existingText = deletedIds.get(targetId);
           const resolvedText = existingText ?? text;
           deletedIds.set(targetId, resolvedText);
           const idx = messages.findIndex((m) => m.id === targetId);
           if (idx !== -1) {
-            messages[idx] = { ...messages[idx], isDeleted: true, deletedByText: resolvedText };
+            messages[idx] = {
+              ...messages[idx],
+              isDeleted: true,
+              deletedByText: resolvedText,
+            };
           }
-          broadcast(session!, "delete", { messageId: targetId, deletedByText: resolvedText });
-          continue;
+          broadcast(session!, "delete", {
+            messageId: targetId,
+            deletedByText: resolvedText,
+          });
+          return;
+        }
+        if (action.is(YTNodes.MarkChatItemAsDeletedAction)) {
+          const targetId = action.target_item_id;
+          if (!targetId) return;
+          const text = extractDeletedByText(action.deleted_state_message);
+          deletedIds.set(targetId, text ?? "Message deleted by a moderator");
+          const idx = messages.findIndex((m) => m.id === targetId);
+          if (idx !== -1) {
+            messages[idx] = {
+              ...messages[idx],
+              isDeleted: true,
+              deletedByText: text,
+            };
+          }
+          broadcast(session!, "delete", {
+            messageId: targetId,
+            deletedByText: text,
+          });
+          return;
+        }
+        if (action.is(YTNodes.MarkChatItemsByAuthorAsDeletedAction)) {
+          const channelId = action.external_channel_id;
+          if (!channelId) return;
+          const text = extractDeletedByText(action.deleted_state_message);
+          const deletedByText = text ?? "Message deleted by a moderator";
+          for (const m of messages) {
+            if (m.authorChannelId !== channelId) continue;
+            deletedIds.set(m.id, deletedByText);
+            const idx = messages.indexOf(m);
+            if (idx !== -1) {
+              messages[idx] = { ...m, isDeleted: true, deletedByText };
+            }
+            broadcast(session!, "delete", { messageId: m.id, deletedByText });
+          }
+          emitRemovalSystemMessage(channelId, undefined, "deleted");
+          return;
+        }
+        if (action.is(YTNodes.RemoveChatItemByAuthorAction)) {
+          // Ban/timeout: wipe all of the author's messages and announce it so
+          // viewers who can't see deletions directly still know it happened.
+          const channelId = action.external_channel_id;
+          if (!channelId) return;
+          for (const m of messages) {
+            if (m.authorChannelId !== channelId) continue;
+            deletedIds.set(m.id, "Message removed");
+            const idx = messages.indexOf(m);
+            if (idx !== -1) {
+              messages[idx] = {
+                ...m,
+                isDeleted: true,
+                deletedByText: "Message removed",
+              };
+            }
+            broadcast(session!, "delete", {
+              messageId: m.id,
+              deletedByText: "Message removed",
+            });
+          }
+          emitRemovalSystemMessage(channelId, undefined, "removed");
+          return;
         }
         if (action.is(YTNodes.ReplaceChatItemAction)) {
           const targetId = action.target_item_id;
           const replacement = action.replacement_item;
-          if (!targetId || !replacement) continue;
+          if (!targetId || !replacement) return;
           const text = detectDeletedReplacementText(replacement);
           if (text) {
             deletedIds.set(targetId, text);
             const idx = messages.findIndex((m) => m.id === targetId);
             if (idx !== -1) {
-              messages[idx] = { ...messages[idx], isDeleted: true, deletedByText: text };
+              messages[idx] = {
+                ...messages[idx],
+                isDeleted: true,
+                deletedByText: text,
+              };
             }
             broadcast(session!, "delete", {
               messageId: targetId,
               deletedByText: text,
             });
           }
-          continue;
+          return;
         }
         if (action.is(YTNodes.AddBannerToLiveChatCommand)) {
           const banner = action.banner;
-          if (!banner) continue;
+          if (!banner) return;
           const headerText = banner.header?.text?.toString();
           const identity = bannerIdentity(banner, headerText);
           const msg = parseBannerRedirect(banner, headerText);
-          if (!msg) continue;
-          if (!claimBannerEvent(sessionKey, `redirect:${identity}`)) continue;
-          if (!seenIds.has(msg.id)) {
-            seenIds.add(msg.id);
-            messages.push(msg);
-            indexAuthor(msg);
-            if (messages.length > MAX_SESSION_MESSAGES) {
-              const removed = messages.shift()!;
-              seenIds.delete(removed.id);
+          if (!msg) return;
+          if (claimBannerEvent(sessionKey, `redirect:${identity}`)) {
+            if (!seenIds.has(msg.id)) {
+              seenIds.add(msg.id);
+              messages.push(msg);
+              if (messages.length > MAX_SESSION_MESSAGES) {
+                const removed = messages.shift()!;
+                seenIds.delete(removed.id);
+              }
+              broadcast(session!, "message", msg, msg.id);
             }
           }
-          // Skip host-handoff note during start replay: prevents re-emit on session recreation.
-          continue;
-        }
-      }
-    }
-    // On a session reconnect, the start replay carries messages posted
-    // while the connection was down. Resync existing clients so the gap
-    // isn't lost (the client merges + de-dupes by message id).
-    if (session && session.clients.size > 0) {
-      broadcast(session, "connected", {
-        messages: session.messages,
-        count: session.messages.length,
-      });
-    }
-    resolveReady();
-  });
-
-  chat.on("chat-update", (action: any) => {
-    if (!action?.is) return;
-    try {
-      if (action.is(YTNodes.AddChatItemAction)) {
-        const item = action.as(YTNodes.AddChatItemAction)?.item;
-        if (!item) return;
-        const msg = parse(item);
-        if (!msg) return;
-        if (deletedIds.has(msg.id)) {
-          // Re-published after a delete. Don't re-broadcast. If any client
-          // missed the original delete, send one now so they stay in sync.
-          broadcast(session!, "delete", {
-            messageId: msg.id,
-            deletedByText: deletedIds.get(msg.id),
-          });
+          // Emit a dedicated "RAID HOST" note after the redirect banner line.
+          const hostHandoff = parseHostHandoffBanner(banner, headerText);
+          if (hostHandoff) {
+            emitHostHandoffSystemMessage(banner, hostHandoff, headerText);
+          }
           return;
         }
-        // InnerTube sometimes delivers a deleted message as a fresh
-        // LiveChatTextMessage whose `message` text is the "deleted by"
-        // placeholder and whose `author` is the moderator. Detect that
-        // shape and treat it as a delete event so the client tombstone
-        // sticks.
-        const deletedByText = detectDeletedReplacementText(item);
-        if (deletedByText) {
-          deletedIds.set(msg.id, deletedByText);
-          const idx = messages.findIndex((m) => m.id === msg.id);
-          if (idx !== -1) {
-            messages[idx] = { ...messages[idx], isDeleted: true, deletedByText };
-          }
-          broadcast(session!, "delete", { messageId: msg.id, deletedByText });
-          return;
-        }
-        if (!seenIds.has(msg.id)) {
-          seenIds.add(msg.id);
-          messages.push(msg);
-          indexAuthor(msg);
-          if (messages.length > MAX_SESSION_MESSAGES) {
-            const removed = messages.shift()!;
-            seenIds.delete(removed.id);
-            // The shifted message is still in deletedIds if it was
-            // marked deleted. Leave the sticky entry in place.
-          }
-          broadcast(session!, "message", msg, msg.id);
-        }
-        return;
+        // Log unhandled action types to help discover new YouTube chat actions
+        console.debug(
+          "[YouTube Chat] Unhandled chat-update action type:",
+          action.type || action.constructor?.name || "unknown",
+        );
+      } catch (e) {
+        console.warn(
+          "[YouTube Chat] Failed to parse chat-update action:",
+          e instanceof Error ? e.message : String(e),
+        );
       }
-      if (action.is(YTNodes.RemoveChatItemAction)) {
-        // No deleted_state_message here, so the deletion source is unknown.
-        // Prefer a label that the moderation endpoint already recorded.
-        const targetId = action.target_item_id;
-        if (!targetId) return;
-        const text = "Message removed";
-        const existingText = deletedIds.get(targetId);
-        const resolvedText = existingText ?? text;
-        deletedIds.set(targetId, resolvedText);
-        const idx = messages.findIndex((m) => m.id === targetId);
-        if (idx !== -1) {
-          messages[idx] = { ...messages[idx], isDeleted: true, deletedByText: resolvedText };
-        }
-        broadcast(session!, "delete", { messageId: targetId, deletedByText: resolvedText });
-        return;
-      }
-      if (action.is(YTNodes.MarkChatItemAsDeletedAction)) {
-        const targetId = action.target_item_id;
-        if (!targetId) return;
-        const text = extractDeletedByText(action.deleted_state_message);
-        deletedIds.set(targetId, text ?? "Message deleted by a moderator");
-        const idx = messages.findIndex((m) => m.id === targetId);
-        if (idx !== -1) {
-          messages[idx] = {
-            ...messages[idx],
-            isDeleted: true,
-            deletedByText: text,
-          };
-        }
-        broadcast(session!, "delete", {
-          messageId: targetId,
-          deletedByText: text,
-        });
-        return;
-      }
-      if (action.is(YTNodes.MarkChatItemsByAuthorAsDeletedAction)) {
-        const channelId = action.external_channel_id;
-        if (!channelId) return;
-        const text = extractDeletedByText(action.deleted_state_message);
-        const deletedByText = text ?? "Message deleted by a moderator";
-        for (const m of messages) {
-          if (m.authorChannelId !== channelId) continue;
-          deletedIds.set(m.id, deletedByText);
-          const idx = messages.indexOf(m);
-          if (idx !== -1) {
-            messages[idx] = { ...m, isDeleted: true, deletedByText };
-          }
-          broadcast(session!, "delete", { messageId: m.id, deletedByText });
-        }
-        emitRemovalSystemMessage(channelId, undefined, "deleted");
-        return;
-      }
-      if (action.is(YTNodes.RemoveChatItemByAuthorAction)) {
-        // Ban/timeout: wipe all of the author's messages and announce it so
-        // viewers who can't see deletions directly still know it happened.
-        const channelId = action.external_channel_id;
-        if (!channelId) return;
-        for (const m of messages) {
-          if (m.authorChannelId !== channelId) continue;
-          deletedIds.set(m.id, "Message removed");
-          const idx = messages.indexOf(m);
-          if (idx !== -1) {
-            messages[idx] = { ...m, isDeleted: true, deletedByText: "Message removed" };
-          }
-          broadcast(session!, "delete", { messageId: m.id, deletedByText: "Message removed" });
-        }
-        emitRemovalSystemMessage(channelId, undefined, "removed");
-        return;
-      }
-      if (action.is(YTNodes.ReplaceChatItemAction)) {
-        const targetId = action.target_item_id;
-        const replacement = action.replacement_item;
-        if (!targetId || !replacement) return;
-        const text = detectDeletedReplacementText(replacement);
-        if (text) {
-          deletedIds.set(targetId, text);
-          const idx = messages.findIndex((m) => m.id === targetId);
-          if (idx !== -1) {
-            messages[idx] = { ...messages[idx], isDeleted: true, deletedByText: text };
-          }
-          broadcast(session!, "delete", { messageId: targetId, deletedByText: text });
-        }
-        return;
-      }
-      if (action.is(YTNodes.AddBannerToLiveChatCommand)) {
-        const banner = action.banner;
-        if (!banner) return;
-        const headerText = banner.header?.text?.toString();
-        const identity = bannerIdentity(banner, headerText);
-        const msg = parseBannerRedirect(banner, headerText);
-        if (!msg) return;
-        if (claimBannerEvent(sessionKey, `redirect:${identity}`)) {
-          if (!seenIds.has(msg.id)) {
-            seenIds.add(msg.id);
-            messages.push(msg);
-            if (messages.length > MAX_SESSION_MESSAGES) {
-              const removed = messages.shift()!;
-              seenIds.delete(removed.id);
-            }
-            broadcast(session!, "message", msg, msg.id);
-          }
-        }
-        // Emit a dedicated "RAID HOST" note after the redirect banner line.
-        const hostHandoff = parseHostHandoffBanner(banner, headerText);
-        if (hostHandoff) {
-          emitHostHandoffSystemMessage(banner, hostHandoff, headerText);
-        }
-        return;
-      }
-      // Log unhandled action types to help discover new YouTube chat actions
-      console.debug(
-        "[YouTube Chat] Unhandled chat-update action type:",
-        action.type || action.constructor?.name || "unknown",
-      );
-    } catch (e) {
-      console.warn(
-        "[YouTube Chat] Failed to parse chat-update action:",
-        e instanceof Error ? e.message : String(e),
-      );
-    }
-  });
+    });
 
-  chat.on("end", () => {
-    console.log(`[YouTube Chat] Live stream ended for video ${videoId}`);
-    try {
-      chat.stop();
-    } catch {}
-    const s = activeLiveChats.get(sessionKey);
-    // Ignore events from a LiveChat that was already replaced on reconnect.
-    if (!s || s.chat !== chat) return;
-    // A transient block surfaces as an error followed by a synthetic "end"
-    // the error handler is reconnecting this session in place, so the
-    // teardown below must not run.
-    if (transientChatFailures.has(sessionKey)) return;
-    clearChatRestart(s, sessionKey);
-    if (s) {
-      for (const c of s.clients.values()) {
-        try {
-          c.controller.enqueue(
-            sseEvent(JSON.stringify({ reason: "ended" }), "end"),
-          );
-        } catch {}
-        try {
-          c.controller.close();
-        } catch {}
-      }
-      activeLiveChats.delete(sessionKey);
-    }
-  });
-
-  chat.on("error", (err: any) => {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    console.error("YouTube LiveChat error:", errMsg);
-    const body = errorBodySnippet(err);
-    if (body) console.error("[YouTube Chat] Response body:", body);
-
-    const s = activeLiveChats.get(sessionKey);
-    // Ignore events from a LiveChat that was already replaced on reconnect.
-    if (!s || s.chat !== chat) return;
-
-    if (errMsg.includes("403")) {
-      blockedChatFailures.set(sessionKey, Date.now() + CHAT_FAILURE_COOLDOWN_MS);
-      console.error(
-        "[YouTube Chat] Blocked for",
-        videoId,
-        "- cleaning up session (Innertube left intact for other videos)",
-      );
-      clearChatRestart(s, sessionKey);
-      for (const c of s.clients.values()) {
-        try {
-          c.controller.enqueue(
-            sseEvent(
-              JSON.stringify({ error: "YouTube blocked this request" }),
-              "error",
-            ),
-          );
-        } catch {}
-        try {
-          c.controller.close();
-        } catch {}
-      }
+    chat.on("end", () => {
+      console.log(`[YouTube Chat] Live stream ended for video ${videoId}`);
       try {
         chat.stop();
       } catch {}
-      activeLiveChats.delete(sessionKey);
-      return;
-    }
-
-    // Transient block (proxy 503 / bot check): reconnect in place with
-    // backoff instead of tearing the session down. The SSE stream stays
-    // open. Tell connected clients so they can surface a status.
-    if (isTransientChatBlock(errMsg)) {
-      for (const c of s.clients.values()) {
-        try {
-          c.controller.enqueue(
-            sseEvent(JSON.stringify({ status: "reconnecting" }), "notice"),
-          );
-        } catch {}
-      }
-      armTransientReconnect();
-      return;
-    }
-
-    // Non-transient error. Wait 30s, then clean up. A later transient error
-    // cancels that wait (see armTransientReconnect).
-    const scheduleTeardown = () => {
+      const s = activeLiveChats.get(sessionKey);
+      // Ignore events from a LiveChat that was already replaced on reconnect.
+      if (!s || s.chat !== chat) return;
+      // A transient block surfaces as an error followed by a synthetic "end"
+      // the error handler is reconnecting this session in place, so the
+      // teardown below must not run.
+      if (transientChatFailures.has(sessionKey)) return;
       clearChatRestart(s, sessionKey);
-      s.teardownTimer = setTimeout(() => {
-        s.teardownTimer = null;
-        const current = activeLiveChats.get(sessionKey);
-        if (current && current.chat === chat) {
-          for (const c of current.clients.values()) {
-            try {
-              c.controller.enqueue(
-                sseEvent(
-                  JSON.stringify({ error: chatLostMessage(errMsg) }),
-                  "error",
-                ),
-              );
-            } catch {}
-            try {
-              c.controller.close();
-            } catch {}
-          }
+      if (s) {
+        for (const c of s.clients.values()) {
           try {
-            chat.stop();
+            c.controller.enqueue(
+              sseEvent(JSON.stringify({ reason: "ended" }), "end"),
+            );
           } catch {}
-          activeLiveChats.delete(sessionKey);
+          try {
+            c.controller.close();
+          } catch {}
         }
-      }, 30000);
-    };
+        activeLiveChats.delete(sessionKey);
+      }
+    });
 
-    scheduleTeardown();
-  });
+    chat.on("error", (err: any) => {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.error("YouTube LiveChat error:", errMsg);
+      const body = errorBodySnippet(err);
+      if (body) console.error("[YouTube Chat] Response body:", body);
+
+      const s = activeLiveChats.get(sessionKey);
+      // Ignore events from a LiveChat that was already replaced on reconnect.
+      if (!s || s.chat !== chat) return;
+
+      if (errMsg.includes("403")) {
+        blockedChatFailures.set(
+          sessionKey,
+          Date.now() + CHAT_FAILURE_COOLDOWN_MS,
+        );
+        console.error(
+          "[YouTube Chat] Blocked for",
+          videoId,
+          "- cleaning up session (Innertube left intact for other videos)",
+        );
+        clearChatRestart(s, sessionKey);
+        for (const c of s.clients.values()) {
+          try {
+            c.controller.enqueue(
+              sseEvent(
+                JSON.stringify({ error: "YouTube blocked this request" }),
+                "error",
+              ),
+            );
+          } catch {}
+          try {
+            c.controller.close();
+          } catch {}
+        }
+        try {
+          chat.stop();
+        } catch {}
+        activeLiveChats.delete(sessionKey);
+        return;
+      }
+
+      // Transient block (proxy 503 / bot check): reconnect in place with
+      // backoff instead of tearing the session down. The SSE stream stays
+      // open. Tell connected clients so they can surface a status.
+      if (isTransientChatBlock(errMsg)) {
+        for (const c of s.clients.values()) {
+          try {
+            c.controller.enqueue(
+              sseEvent(JSON.stringify({ status: "reconnecting" }), "notice"),
+            );
+          } catch {}
+        }
+        armTransientReconnect();
+        return;
+      }
+
+      // Non-transient error. Wait 30s, then clean up. A later transient error
+      // cancels that wait (see armTransientReconnect).
+      const scheduleTeardown = () => {
+        clearChatRestart(s, sessionKey);
+        s.teardownTimer = setTimeout(() => {
+          s.teardownTimer = null;
+          const current = activeLiveChats.get(sessionKey);
+          if (current && current.chat === chat) {
+            for (const c of current.clients.values()) {
+              try {
+                c.controller.enqueue(
+                  sseEvent(
+                    JSON.stringify({ error: chatLostMessage(errMsg) }),
+                    "error",
+                  ),
+                );
+              } catch {}
+              try {
+                c.controller.close();
+              } catch {}
+            }
+            try {
+              chat.stop();
+            } catch {}
+            activeLiveChats.delete(sessionKey);
+          }
+        }, 30000);
+      };
+
+      scheduleTeardown();
+    });
 
     console.log(`[YouTube Chat] Starting live chat for video ${videoId}`);
     chat.start();
@@ -1664,7 +1723,9 @@ async function ensureChatSession(videoId: string): Promise<ChatSession> {
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  if (!checkRateLimit(`${clientAddress(request)}:youtube-stream-chat`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:youtube-stream-chat`, 60, 60_000)
+  ) {
     return new Response(JSON.stringify({ error: "Too many requests" }), {
       status: 429,
       headers: { "Content-Type": "application/json", "Retry-After": "60" },

@@ -20,7 +20,12 @@ describe("createSystemRemovalMessage", () => {
 
     it("falls back to the channelId→name reverse index when no name is given", () => {
       const lookup = new Map<string, string>([["UCxyz", "tofumushu"]]);
-      const msg = createSystemRemovalMessage(undefined, "UCxyz", lookup, "removed");
+      const msg = createSystemRemovalMessage(
+        undefined,
+        "UCxyz",
+        lookup,
+        "removed",
+      );
       expect(msg.messageType).toBe("removed");
       expect(msg.targetUsername).toBe("tofumushu");
       expect(msg.parts).toEqual([
@@ -29,7 +34,12 @@ describe("createSystemRemovalMessage", () => {
     });
 
     it('uses "A user" when neither name nor channel id is available', () => {
-      const msg = createSystemRemovalMessage(undefined, undefined, new Map(), "removed");
+      const msg = createSystemRemovalMessage(
+        undefined,
+        undefined,
+        new Map(),
+        "removed",
+      );
       expect(msg.targetUsername).toBe("A user");
       expect(msg.parts).toEqual([
         { type: "text", text: "A user was removed from the chat" },
@@ -51,7 +61,12 @@ describe("createSystemRemovalMessage", () => {
     });
 
     it("uses a unique id suffixed with the action kind", () => {
-      const msg = createSystemRemovalMessage("alice", "UC1", new Map(), "removed");
+      const msg = createSystemRemovalMessage(
+        "alice",
+        "UC1",
+        new Map(),
+        "removed",
+      );
       expect(msg.id).toMatch(/^system-removed-/);
     });
   });
@@ -76,7 +91,12 @@ describe("createSystemRemovalMessage", () => {
 
     it("falls back to the channelId→name reverse index", () => {
       const lookup = new Map([["UCabc", "bob"]]);
-      const msg = createSystemRemovalMessage(undefined, "UCabc", lookup, "deleted");
+      const msg = createSystemRemovalMessage(
+        undefined,
+        "UCabc",
+        lookup,
+        "deleted",
+      );
       expect(msg.targetUsername).toBe("bob");
       expect(msg.parts).toEqual([
         {
@@ -103,14 +123,24 @@ describe("createSystemRemovalMessage", () => {
     });
 
     it("uses a unique id suffixed with the deleted kind", () => {
-      const msg = createSystemRemovalMessage("bob", "UC1", new Map(), "deleted");
+      const msg = createSystemRemovalMessage(
+        "bob",
+        "UC1",
+        new Map(),
+        "deleted",
+      );
       expect(msg.id).toMatch(/^system-deleted-/);
     });
   });
 
   describe("common shape", () => {
     it("is always authored by System with no moderator/owner/member flags", () => {
-      const msg = createSystemRemovalMessage("alice", "UC1", new Map(), "removed");
+      const msg = createSystemRemovalMessage(
+        "alice",
+        "UC1",
+        new Map(),
+        "removed",
+      );
       expect(msg.author).toBe("System");
       expect(msg.authorChannelId).toBeUndefined();
       expect(msg.authorAvatar).toBeUndefined();
@@ -121,7 +151,12 @@ describe("createSystemRemovalMessage", () => {
 
     it("stamps the timestamp synchronously", () => {
       const before = Date.now();
-      const msg = createSystemRemovalMessage("alice", "UC1", new Map(), "removed");
+      const msg = createSystemRemovalMessage(
+        "alice",
+        "UC1",
+        new Map(),
+        "removed",
+      );
       const after = Date.now();
       expect(msg.timestamp).toBeInstanceOf(Date);
       expect(msg.timestamp.getTime()).toBeGreaterThanOrEqual(before);
@@ -129,7 +164,12 @@ describe("createSystemRemovalMessage", () => {
     });
 
     it("emits a parts array of length 1 with a single text part", () => {
-      const msg = createSystemRemovalMessage("alice", "UC1", new Map(), "removed");
+      const msg = createSystemRemovalMessage(
+        "alice",
+        "UC1",
+        new Map(),
+        "removed",
+      );
       expect(msg.parts).toHaveLength(1);
       expect(msg.parts[0].type).toBe("text");
       expect(typeof msg.parts[0].text).toBe("string");
@@ -138,7 +178,12 @@ describe("createSystemRemovalMessage", () => {
     it("never collides on id when called back-to-back", () => {
       const ids = new Set<string>();
       for (let i = 0; i < 5; i++) {
-        const msg = createSystemRemovalMessage("alice", "UC1", new Map(), "removed");
+        const msg = createSystemRemovalMessage(
+          "alice",
+          "UC1",
+          new Map(),
+          "removed",
+        );
         ids.add(msg.id);
       }
       expect(ids.size).toBe(5);

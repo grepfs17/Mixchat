@@ -141,15 +141,12 @@ export default function AppContainer() {
     hasYoutubeSession: !!sessions.youtube,
     hasDriveScope: !!sessions.youtube?.hasDriveScope,
   });
-  const {
-    linkedYoutubeUrl,
-    linkedYoutubeChannelIds,
-    notifyLinksChanged,
-  } = useYoutubeLink({
-    selectedTwitchChannel,
-    twitchSession: sessions.twitch,
-    youtubeSession: sessions.youtube,
-  });
+  const { linkedYoutubeUrl, linkedYoutubeChannelIds, notifyLinksChanged } =
+    useYoutubeLink({
+      selectedTwitchChannel,
+      twitchSession: sessions.twitch,
+      youtubeSession: sessions.youtube,
+    });
   const youtubeStreams = useYoutubeStreams({
     linkedYoutubeUrl,
     channelKey: selectedTwitchChannel || selectedTwitchChannelName,
@@ -289,7 +286,9 @@ export default function AppContainer() {
   }
 
   const notesArchiveModal = showNotesArchive ? (
-    <Suspense fallback={<div className="notes-modal-overlay" aria-busy="true" />}>
+    <Suspense
+      fallback={<div className="notes-modal-overlay" aria-busy="true" />}
+    >
       <NotesArchiveModal onClose={closeNotesArchive} />
     </Suspense>
   ) : null;

@@ -169,26 +169,22 @@ https://d2example.cloudfront.net/high.m3u8
 0.ts
 `;
     let gqlCalls = 0;
-    const fetchMock = vi.fn(
-      (input: RequestInfo | URL, _init?: RequestInit) => {
-        const url = String(input);
-        if (url === "https://gql.twitch.tv/gql") {
-          gqlCalls += 1;
-          return Promise.resolve(
-            gqlCalls === 1
-              ? textResponse("rejected", 401)
-              : tokenResponse(),
-          );
-        }
-        if (url.startsWith("https://usher.ttvnw.net/vod/123.m3u8")) {
-          return Promise.resolve(textResponse(master));
-        }
-        if (url === "https://d2example.cloudfront.net/high.m3u8") {
-          return Promise.resolve(textResponse(playlist));
-        }
-        return Promise.resolve(textResponse("not found", 404));
-      },
-    );
+    const fetchMock = vi.fn((input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === "https://gql.twitch.tv/gql") {
+        gqlCalls += 1;
+        return Promise.resolve(
+          gqlCalls === 1 ? textResponse("rejected", 401) : tokenResponse(),
+        );
+      }
+      if (url.startsWith("https://usher.ttvnw.net/vod/123.m3u8")) {
+        return Promise.resolve(textResponse(master));
+      }
+      if (url === "https://d2example.cloudfront.net/high.m3u8") {
+        return Promise.resolve(textResponse(playlist));
+      }
+      return Promise.resolve(textResponse("not found", 404));
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const media = await getVodMedia("123", "valid-token");
@@ -201,7 +197,9 @@ https://d2example.cloudfront.net/high.m3u8
       headers: expect.objectContaining({ Authorization: "OAuth valid-token" }),
     });
     expect(fetchMock.mock.calls[1][1]).toMatchObject({
-      headers: expect.not.objectContaining({ Authorization: expect.anything() }),
+      headers: expect.not.objectContaining({
+        Authorization: expect.anything(),
+      }),
     });
   });
 });

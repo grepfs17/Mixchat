@@ -186,7 +186,9 @@ function OfficialChatBar({
       <span className="yt-panel-official-label">Official YouTube chat</span>
       <button
         type="button"
-        onClick={() => void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))}
+        onClick={() =>
+          void openExternalUrl(youtubeChatPopoutUrl(youtubeVideoId))
+        }
         className="yt-panel-toolbar-btn"
       >
         Open in browser

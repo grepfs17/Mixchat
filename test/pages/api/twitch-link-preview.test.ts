@@ -21,13 +21,17 @@ afterEach(() => {
 
 import { GET } from "../../../src/pages/api/twitch-link-preview";
 
-function makeRequest(urlParam: string | null, cookies: Record<string, string> = {}) {
+function makeRequest(
+  urlParam: string | null,
+  cookies: Record<string, string> = {},
+) {
   const qs = urlParam ? `?url=${encodeURIComponent(urlParam)}` : "";
   return {
     url: new URL(`http://localhost/api/twitch-link-preview${qs}`),
     request: {
       headers: {
-        get: (name: string) => (name === "x-forwarded-for" ? "127.0.0.1" : null),
+        get: (name: string) =>
+          name === "x-forwarded-for" ? "127.0.0.1" : null,
       },
     },
     cookies: {
@@ -92,8 +96,7 @@ describe("GET /api/twitch-link-preview", () => {
               title: "Live stream right now",
               game_name: "Chilling",
               viewer_count: 42,
-              thumbnail_url:
-                "https://example.com/thumb-{width}x{height}.jpg",
+              thumbnail_url: "https://example.com/thumb-{width}x{height}.jpg",
             },
           ],
         }),
@@ -154,10 +157,9 @@ describe("GET /api/twitch-link-preview", () => {
       json: async () => ({ data: [] }),
     });
     const res = await GET(
-      makeRequest(
-        "https://twitch.tv/thischanneldoesnotexist1234567890xxx",
-        { twitch_token: "tok" },
-      ),
+      makeRequest("https://twitch.tv/thischanneldoesnotexist1234567890xxx", {
+        twitch_token: "tok",
+      }),
     );
     expect(res.status).toBe(404);
   });
@@ -173,8 +175,7 @@ describe("GET /api/twitch-link-preview", () => {
               id: videoId,
               user_id: "42",
               title: "A VOD broadcast highlight",
-              thumbnail_url:
-                "https://example.com/vod-{width}x{height}.jpg",
+              thumbnail_url: "https://example.com/vod-{width}x{height}.jpg",
               duration: "1h23m",
               view_count: 999,
             },

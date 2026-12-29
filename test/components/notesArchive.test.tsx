@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import {
   IDBFactory,
   IDBKeyRange,
@@ -74,9 +80,7 @@ describe("NotesArchive", () => {
         youtubeStartMs: 1_000,
       }),
     );
-    await saveNote(
-      makeNote("live-b", "second alpha", { timestampMs: 2_500 }),
-    );
+    await saveNote(makeNote("live-b", "second alpha", { timestampMs: 2_500 }));
     await saveNote(
       makeNote("vod", "vod moment", {
         timestampMs: 3_000,
@@ -97,10 +101,7 @@ describe("NotesArchive", () => {
     expect(screen.getByText("VOD title")).toBeInTheDocument();
 
     const timeLink = screen.getByRole("link", { name: "1m 5s" });
-    expect(timeLink).toHaveAttribute(
-      "href",
-      "/channel/alpha?vod=999&t=1m5s",
-    );
+    expect(timeLink).toHaveAttribute("href", "/channel/alpha?vod=999&t=1m5s");
 
     const exactLink = screen.getByRole("link", { name: /watch vod/i });
     expect(exactLink).toHaveAttribute("href", "/channel/alpha?vod=999");
@@ -108,9 +109,7 @@ describe("NotesArchive", () => {
     const listLink = screen.getByRole("link", { name: /view vods/i });
     expect(listLink).toHaveAttribute("href", "/channel/alpha?archive=1");
 
-    const youtubeLink = screen.getByTitle(
-      "Open YouTube stream at this time",
-    );
+    const youtubeLink = screen.getByTitle("Open YouTube stream at this time");
     expect(youtubeLink).toHaveAttribute(
       "href",
       "https://www.youtube.com/watch?v=abcdefghijk&t=1s",
@@ -268,7 +267,9 @@ describe("NotesArchive", () => {
     await screen.findByText("older youtube note");
 
     await waitFor(() => {
-      expect(screen.getByTitle("Open YouTube stream at this time")).toHaveAttribute(
+      expect(
+        screen.getByTitle("Open YouTube stream at this time"),
+      ).toHaveAttribute(
         "href",
         "https://www.youtube.com/watch?v=abcdefghijk&t=65s",
       );

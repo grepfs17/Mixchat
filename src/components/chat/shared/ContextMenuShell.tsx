@@ -34,7 +34,9 @@ export function ContextMenuShell({
       className={["context-menu", extraClass].filter(Boolean).join(" ")}
       onContextMenu={onContextMenu ?? ((e) => e.stopPropagation())}
       onClick={onClick ?? ((e) => e.stopPropagation())}
-      onKeyDown={(e) => { if (e.key === "Escape") e.stopPropagation(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.stopPropagation();
+      }}
       style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 9999 }}
     >
       {children}

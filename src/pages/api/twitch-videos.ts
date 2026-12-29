@@ -43,7 +43,11 @@ function json(data: unknown, init: ResponseInit = {}) {
   });
 }
 
-function resolveTemplateUrl(templateUrl: string, width: number, height: number) {
+function resolveTemplateUrl(
+  templateUrl: string,
+  width: number,
+  height: number,
+) {
   if (!templateUrl) return "";
   return templateUrl
     .replace(/%\{width\}/g, String(width))
@@ -69,9 +73,7 @@ async function helixGet(path: string, accessToken: string, clientId: string) {
 }
 
 export const GET: APIRoute = async ({ url, cookies, request }) => {
-  if (
-    !checkRateLimit(`${clientAddress(request)}:twitch-videos`, 60, 60_000)
-  ) {
+  if (!checkRateLimit(`${clientAddress(request)}:twitch-videos`, 60, 60_000)) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 

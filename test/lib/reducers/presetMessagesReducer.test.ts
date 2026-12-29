@@ -254,9 +254,7 @@ describe("PresetMessages reducer", () => {
   describe("CLEAR_EMOTES", () => {
     it("clears emote results and resets selected index", () => {
       const state = makeState({
-        emoteResults: [
-          { name: "a", url: "http://a", source: "7tv" },
-        ],
+        emoteResults: [{ name: "a", url: "http://a", source: "7tv" }],
         selectedEmoteIndex: 0,
       });
       const result = reducer(state, { type: "CLEAR_EMOTES" });

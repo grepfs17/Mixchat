@@ -70,9 +70,9 @@ export function computeWheelFontSize(
 ): number {
   const { radius, hubRadius, labelRadius } = wheelGeometry(size);
   const radialRun =
-    2 * (Math.min(labelRadius - hubRadius, radius - labelRadius) - LABEL_GUTTER);
-  const sinHalf =
-    optionCount <= 1 ? null : Math.sin(Math.PI / optionCount);
+    2 *
+    (Math.min(labelRadius - hubRadius, radius - labelRadius) - LABEL_GUTTER);
+  const sinHalf = optionCount <= 1 ? null : Math.sin(Math.PI / optionCount);
 
   const fits = (fontPx: number): boolean => {
     const width = textWidthAt(ctx, text, fontPx, fontFace);

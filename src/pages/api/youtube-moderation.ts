@@ -2,7 +2,11 @@ import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../lib/rateLimit";
 import { clientAddress } from "../../lib/clientAddress";
 import { googleFetch } from "../../lib/google";
-import { resolveActiveLiveChatId, resolveLiveChatMessageId, invalidateLiveChatId } from "../../lib/youtubeLiveChat";
+import {
+  resolveActiveLiveChatId,
+  resolveLiveChatMessageId,
+  invalidateLiveChatId,
+} from "../../lib/youtubeLiveChat";
 import { IS_TWITCH_ONLY, twitchOnlyResponse } from "../../lib/constants";
 
 interface ModerationBody {
@@ -56,13 +60,20 @@ function mapGoogleError(err: unknown): {
     return { status, message: "No permission to perform this action" };
   }
   if (status === 404) {
-    if (apiMessage && apiMessage.toLowerCase().includes("modificationnotallowed")) {
+    if (
+      apiMessage &&
+      apiMessage.toLowerCase().includes("modificationnotallowed")
+    ) {
       return {
         status,
         message: "Can't remove a moderator or the owner's message",
       };
     }
-    return { status, message: "Message or chat not found", invalidateChat: true };
+    return {
+      status,
+      message: "Message or chat not found",
+      invalidateChat: true,
+    };
   }
   if (status === 400) {
     if (apiMessage && apiMessage.toLowerCase().includes("invalidlivechatid")) {
@@ -80,12 +91,12 @@ function mapGoogleError(err: unknown): {
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  if (!checkRateLimit(`${clientAddress(request)}:youtube-moderation`, 30, 60_000)) {
-    return jsonResponse(
-      { error: "Too many requests" },
-      429,
-      { "Retry-After": "60" },
-    );
+  if (
+    !checkRateLimit(`${clientAddress(request)}:youtube-moderation`, 30, 60_000)
+  ) {
+    return jsonResponse({ error: "Too many requests" }, 429, {
+      "Retry-After": "60",
+    });
   }
 
   try {
@@ -112,10 +123,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     if (action === "delete") {
       if (!messageId || typeof messageId !== "string") {
-        return jsonResponse(
-          { error: "messageId is required for delete" },
-          400,
-        );
+        return jsonResponse({ error: "messageId is required for delete" }, 400);
       }
     } else {
       if (!channelId || typeof channelId !== "string") {
@@ -154,11 +162,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       let idToDelete = messageId!;
       if (channelId || (text && text.length)) {
         try {
-          const resolved = await resolveLiveChatMessageId(videoId, accessToken, {
-            channelId,
-            text,
-            publishedAtMs,
-          });
+          const resolved = await resolveLiveChatMessageId(
+            videoId,
+            accessToken,
+            {
+              channelId,
+              text,
+              publishedAtMs,
+            },
+          );
           if (resolved) idToDelete = resolved;
         } catch (err) {
           console.warn(
@@ -184,10 +196,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       } catch (err) {
         const mapped = mapGoogleError(err);
         if (mapped.invalidateChat) invalidateLiveChatId(videoId);
-        return jsonResponse(
-          { error: mapped.message },
-          mapped.status,
-        );
+        return jsonResponse({ error: mapped.message }, mapped.status);
       }
       return jsonResponse({ success: true });
     }

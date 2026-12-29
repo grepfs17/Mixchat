@@ -121,7 +121,8 @@ export function claimPollCommand(
     Date.now() - command.claimedAt > CLAIM_TTL_MS;
   if (
     !claimExpired &&
-    (command.status !== "pending" || Date.now() - command.requestedAt > CLAIM_TTL_MS)
+    (command.status !== "pending" ||
+      Date.now() - command.requestedAt > CLAIM_TTL_MS)
   ) {
     return null;
   }

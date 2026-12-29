@@ -15,7 +15,10 @@ import {
   clearSongQueueSession,
   reconcileSession,
 } from "../../../src/lib/songQueue/idb";
-import type { SongQueueItem, SongQueueSession } from "../../../src/lib/songQueue/types";
+import type {
+  SongQueueItem,
+  SongQueueSession,
+} from "../../../src/lib/songQueue/types";
 
 function makeItem(id: string, videoId: string): SongQueueItem {
   return {

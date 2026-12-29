@@ -78,8 +78,7 @@ export const GET: APIRoute = async ({ request, params, cookies }) => {
   const result = await readSessionWithAccess(request, cookies, sessionId);
   if (result.kind === "unauthenticated")
     return json({ error: "Not authenticated" }, 401);
-  if (result.kind === "forbidden")
-    return json({ error: "Forbidden" }, 403);
+  if (result.kind === "forbidden") return json({ error: "Forbidden" }, 403);
   if (result.kind === "missing") return json({ error: "Not found" }, 404);
   if (result.kind === "ended") return json({ error: "Session ended" }, 410);
   return json(result.session);
@@ -191,7 +190,10 @@ export const DELETE: APIRoute = closeHandler;
 /** POST fallback: accepts X-HTTP-Method-Override: DELETE for proxies that
  *  block the DELETE verb (e.g. Cloudflare WAF). */
 export const POST: APIRoute = async (ctx) => {
-  if (ctx.request.headers.get("x-http-method-override")?.toUpperCase() !== "DELETE") {
+  if (
+    ctx.request.headers.get("x-http-method-override")?.toUpperCase() !==
+    "DELETE"
+  ) {
     return json({ error: "Use X-HTTP-Method-Override: DELETE" }, 400);
   }
   return closeHandler(ctx);

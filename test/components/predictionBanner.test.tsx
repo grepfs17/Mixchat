@@ -55,9 +55,7 @@ describe("PredictionBanner", () => {
       <PredictionBanner prediction={basePrediction} onDismiss={vi.fn()} />,
     );
 
-    expect(
-      screen.getByText("15 predictors · 20K points"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("15 predictors · 20K points")).toBeInTheDocument();
   });
 
   it("shows Live Prediction badge for active prediction", () => {

@@ -51,9 +51,7 @@ async function flush(ms = 0) {
 }
 
 function setup(enabled = true) {
-  return renderHook(() =>
-    useAdBreakNotice({ broadcasterId: "123", enabled }),
-  );
+  return renderHook(() => useAdBreakNotice({ broadcasterId: "123", enabled }));
 }
 
 describe("useAdBreakNotice", () => {

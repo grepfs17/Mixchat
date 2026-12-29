@@ -4,9 +4,7 @@ import ChatHeader from "../../src/components/chat/display/ChatHeader";
 import { ModerationContext } from "../../src/contexts/ModerationContext";
 
 function openStatusDropdown() {
-  fireEvent.click(
-    screen.getByTitle("Event connection status"),
-  );
+  fireEvent.click(screen.getByTitle("Event connection status"));
 }
 
 describe("ChatHeader: stream tools", () => {
@@ -117,9 +115,7 @@ describe("ChatHeader: platform action menus", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Open Twitch stream popout")).toBeInTheDocument();
 
-    const modLink = screen
-      .getByText("Open Twitch moderator page")
-      .closest("a");
+    const modLink = screen.getByText("Open Twitch moderator page").closest("a");
     expect(modLink).toHaveAttribute(
       "href",
       "https://www.twitch.tv/moderator/streamer",

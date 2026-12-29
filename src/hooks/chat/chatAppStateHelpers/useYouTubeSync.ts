@@ -185,9 +185,7 @@ export function useYouTubeSync({
         const exists = prev.some((m) => m.id === id);
         if (!exists) return prev;
         return prev.map((m) =>
-          m.id === id
-            ? { ...m, isDeleted: true, deletedByText: text }
-            : m,
+          m.id === id ? { ...m, isDeleted: true, deletedByText: text } : m,
         );
       });
     },

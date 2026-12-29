@@ -26,9 +26,9 @@ export function useFirstMessageIds(
   scopeKey: string,
   streamStartMs: number | undefined,
 ): ReadonlySet<string> {
-  const firstByAuthorRef = useRef<
-    Map<string, { id: string; timeMs: number }>
-  >(new Map());
+  const firstByAuthorRef = useRef<Map<string, { id: string; timeMs: number }>>(
+    new Map(),
+  );
   const processedRef = useRef<Set<string>>(new Set());
   const scopeRef = useRef(scopeKey);
   const [firstIds, setFirstIds] = useState<ReadonlySet<string>>(

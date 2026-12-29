@@ -2,12 +2,7 @@ import type { ReactNode } from "react";
 import BannerCloseButton from "./BannerCloseButton";
 
 type BannerTone =
-  | "celebration"
-  | "hype-train"
-  | "poll"
-  | "prediction"
-  | "pinned"
-  | "ads";
+  "celebration" | "hype-train" | "poll" | "prediction" | "pinned" | "ads";
 
 interface BannerShellProps {
   tone: BannerTone;
@@ -51,7 +46,11 @@ export default function BannerShell({
   beforeChildren,
 }: BannerShellProps) {
   return (
-    <div className={`banner-shell ${tone}-banner`} role="alert" aria-live={ariaLive}>
+    <div
+      className={`banner-shell ${tone}-banner`}
+      role="alert"
+      aria-live={ariaLive}
+    >
       {beforeChildren}
       <div className={`banner-header ${tone}-header`}>
         <div className={`banner-title ${tone}-title`}>
@@ -59,12 +58,14 @@ export default function BannerShell({
           {icon}
           {title}
         </div>
-        <BannerCloseButton onDismiss={onDismiss} ariaLabel={closeAriaLabel} toneClass={tone} />
+        <BannerCloseButton
+          onDismiss={onDismiss}
+          ariaLabel={closeAriaLabel}
+          toneClass={tone}
+        />
       </div>
       <div className={`banner-body ${tone}-body`}>{children}</div>
-      {footer && (
-        <div className={`banner-footer ${tone}-footer`}>{footer}</div>
-      )}
+      {footer && <div className={`banner-footer ${tone}-footer`}>{footer}</div>}
     </div>
   );
 }

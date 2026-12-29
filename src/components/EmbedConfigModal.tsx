@@ -1,20 +1,13 @@
 import React, { useRef, useState, useCallback, useMemo } from "react";
 
-import {
-  FaTimes,
-  FaSearch,
-} from "react-icons/fa";
+import { FaTimes, FaSearch } from "react-icons/fa";
 import { importSettings } from "../lib/settingsBackup";
 import {
   backupSettingsToDrive,
   restoreSettingsFromDrive,
 } from "../lib/driveSync";
 import { useSettingsContext } from "../contexts/SettingsContext";
-import {
-  GROUPS,
-  GROUP_LABELS,
-  type GroupKey,
-} from "./settings/types";
+import { GROUPS, GROUP_LABELS, type GroupKey } from "./settings/types";
 import { getAppearanceSettings } from "./settings/AppearanceSettings";
 import { getChatSettings } from "./settings/ChatSettings";
 import { getLayoutSettings } from "./settings/LayoutSettings";
@@ -60,19 +53,22 @@ export default function EmbedConfigModal({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [needsReload, setNeedsReload] = useState(false);
 
-  const handleImport = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const count = await importSettings(file);
-      setImportMessage(`Restored ${count} settings. Reloading...`);
-      setTimeout(() => window.location.reload(), 1200);
-    } catch (err) {
-      setImportMessage(err instanceof Error ? err.message : "Import failed");
-      setTimeout(() => setImportMessage(null), 3000);
-    }
-    e.target.value = "";
-  }, []);
+  const handleImport = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const count = await importSettings(file);
+        setImportMessage(`Restored ${count} settings. Reloading...`);
+        setTimeout(() => window.location.reload(), 1200);
+      } catch (err) {
+        setImportMessage(err instanceof Error ? err.message : "Import failed");
+        setTimeout(() => setImportMessage(null), 3000);
+      }
+      e.target.value = "";
+    },
+    [],
+  );
 
   const handleDriveSave = useCallback(async () => {
     setDriveLoading("save");
@@ -160,9 +156,11 @@ export default function EmbedConfigModal({
         maxDisplayedMessages: s.maxDisplayedMessages,
         onMaxDisplayedMessagesChange: s.setMaxDisplayedMessages,
         renderThirdPartyEmotesOnYoutube: s.renderThirdPartyEmotesOnYoutube,
-        onRenderThirdPartyEmotesOnYoutubeChange: s.setRenderThirdPartyEmotesOnYoutube,
+        onRenderThirdPartyEmotesOnYoutubeChange:
+          s.setRenderThirdPartyEmotesOnYoutube,
         showEmoteAutocompleteOnYoutube: s.showEmoteAutocompleteOnYoutube,
-        onShowEmoteAutocompleteOnYoutubeChange: s.setShowEmoteAutocompleteOnYoutube,
+        onShowEmoteAutocompleteOnYoutubeChange:
+          s.setShowEmoteAutocompleteOnYoutube,
         emoteAutocompleteMode: s.emoteAutocompleteMode,
         onEmoteAutocompleteModeChange: s.setEmoteAutocompleteMode,
         compactActions: s.compactActions,
@@ -309,7 +307,9 @@ export default function EmbedConfigModal({
     ],
   );
 
-  const groupedSettings = useMemo<Record<GroupKey, typeof settingsItems>>(() => {
+  const groupedSettings = useMemo<
+    Record<GroupKey, typeof settingsItems>
+  >(() => {
     const groups = Object.fromEntries(
       GROUPS.map((g) => [g, [] as typeof settingsItems]),
     ) as Record<GroupKey, typeof settingsItems>;
@@ -360,7 +360,8 @@ export default function EmbedConfigModal({
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
               {searchQuery && (
-                <button type="button"
+                <button
+                  type="button"
                   className="embed-config-search-clear"
                   onClick={() => setSearchQuery("")}
                   title="Clear search"
@@ -369,7 +370,8 @@ export default function EmbedConfigModal({
                 </button>
               )}
             </div>
-            <button type="button"
+            <button
+              type="button"
               className="embed-config-close-btn"
               onClick={onClose}
               title="Close"
@@ -382,15 +384,24 @@ export default function EmbedConfigModal({
         {needsReload && (
           <div className="embed-config-reload-banner">
             <span>Default player changed. Reload the page to apply.</span>
-            <button type="button" onClick={() => window.location.reload()}>Reload now</button>
-            <button type="button" className="embed-config-reload-dismiss" onClick={() => setNeedsReload(false)}>Dismiss</button>
+            <button type="button" onClick={() => window.location.reload()}>
+              Reload now
+            </button>
+            <button
+              type="button"
+              className="embed-config-reload-dismiss"
+              onClick={() => setNeedsReload(false)}
+            >
+              Dismiss
+            </button>
           </div>
         )}
 
         <div className="embed-config-layout">
           <nav className="embed-config-sidebar">
             {GROUPS.map((group) => (
-              <button type="button"
+              <button
+                type="button"
                 key={group}
                 className={`embed-config-sidebar-item${activeTab === group ? " embed-config-sidebar-item--active" : ""}`}
                 onClick={() => setActiveTab(group)}
@@ -409,7 +420,8 @@ export default function EmbedConfigModal({
                       key={item.id}
                       className="embed-config-search-result-item"
                     >
-                      <button type="button"
+                      <button
+                        type="button"
                         className="embed-config-search-result-group"
                         onClick={() => handleSearchResultClick(item.group)}
                       >
@@ -443,7 +455,11 @@ export default function EmbedConfigModal({
         </div>
 
         <div className="embed-config-footer">
-          <button type="button" onClick={onClose} className="embed-config-footer-btn">
+          <button
+            type="button"
+            onClick={onClose}
+            className="embed-config-footer-btn"
+          >
             Close
           </button>
         </div>

@@ -201,4 +201,3 @@ describe("TwitchJSEmbed VOD start time", () => {
     delete (window as unknown as { Twitch?: unknown }).Twitch;
   });
 });
-

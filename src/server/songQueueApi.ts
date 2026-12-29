@@ -9,7 +9,11 @@ import { authorizeChannel } from "./wheelAuth";
 import { getSongQueueStoreOptions } from "./songQueueConfig";
 import type { SongQueueSession } from "../lib/songQueue/types";
 
-export function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+export function json(
+  body: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json", ...extraHeaders },
@@ -34,7 +38,11 @@ export async function loadSessionForOwner(
 > {
   const token = ownerTokenFromRequest(request);
   if (!token) return { kind: "no-auth" };
-  const res = await readSessionWithToken(getSongQueueStoreOptions(), sessionId, token);
+  const res = await readSessionWithToken(
+    getSongQueueStoreOptions(),
+    sessionId,
+    token,
+  );
   if (res.kind === "ok") return { kind: "ok", session: res.session };
   if (res.kind === "ended") return { kind: "ended", session: res.session };
   return { kind: "missing" };
@@ -58,9 +66,9 @@ export async function loadSessionForChannel(
   if (!session) return { kind: "missing" };
   const hasCredentials = Boolean(
     cookies.get("twitch_token")?.value ||
-      cookies.get("twitch_refresh_token")?.value ||
-      cookies.get("youtube_token")?.value ||
-      cookies.get("youtube_refresh_token")?.value,
+    cookies.get("twitch_refresh_token")?.value ||
+    cookies.get("youtube_token")?.value ||
+    cookies.get("youtube_refresh_token")?.value,
   );
   if (!hasCredentials) return { kind: "unauthenticated" };
   const auth = await authorizeChannel(

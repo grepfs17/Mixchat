@@ -140,7 +140,9 @@ export async function loadEventSounds(): Promise<Record<
             return;
           }
           const pairs = await Promise.all(
-            records.map(async (r) => [r.eventType, await blobToDataUrl(r.blob)] as const),
+            records.map(
+              async (r) => [r.eventType, await blobToDataUrl(r.blob)] as const,
+            ),
           );
           const result: Record<string, string> = Object.fromEntries(pairs);
           resolve(result);
@@ -157,12 +159,12 @@ export async function loadEventSounds(): Promise<Record<
   }
 
   // Read from the legacy unversioned key to migrate pre-existing user data
-    const legacy = localStorage.getItem("mixchat_event_sounds");
-    if (legacy) {
-      try {
-        const parsed = JSON.parse(legacy);
-        await saveEventSounds(parsed);
-        localStorage.removeItem("mixchat_event_sounds");
+  const legacy = localStorage.getItem("mixchat_event_sounds");
+  if (legacy) {
+    try {
+      const parsed = JSON.parse(legacy);
+      await saveEventSounds(parsed);
+      localStorage.removeItem("mixchat_event_sounds");
       return parsed;
     } catch {
       return null;

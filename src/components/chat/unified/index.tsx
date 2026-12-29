@@ -26,7 +26,12 @@ import EmoteTooltip from "../shared/EmoteTooltip";
 import ChatterHistoryOverlay from "../shared/ChatterHistoryOverlay";
 import ScrollToBottomButton from "../shared/ScrollToBottomButton";
 import ChatEmptyState from "../shared/ChatEmptyState";
-import type { UnifiedEntry, MessagePart, TikTokMessage, YTMessage } from "./types";
+import type {
+  UnifiedEntry,
+  MessagePart,
+  TikTokMessage,
+  YTMessage,
+} from "./types";
 import { getKey, getTime } from "./types";
 
 interface UnifiedChatProps {
@@ -95,8 +100,7 @@ function getChatEmptyStateInfo({
   ttState: UnifiedChatProps["ttConnectionState"];
   ttLoading?: boolean;
 }): ChatEmptyStateInfo {
-  const isTwitchConnecting =
-    Boolean(channelName) && twitchConnected === false;
+  const isTwitchConnecting = Boolean(channelName) && twitchConnected === false;
   const isYtConnecting =
     !!ytState &&
     !ytState.connected &&
@@ -110,9 +114,7 @@ function getChatEmptyStateInfo({
     (ttState.loading || ttState.reconnecting);
   const isTtSearching = !!ttLoading && !ttState?.connected;
   const isChatConnected =
-    twitchConnected === true ||
-    !!ytState?.connected ||
-    !!ttState?.connected;
+    twitchConnected === true || !!ytState?.connected || !!ttState?.connected;
   const hasConnectionInfo =
     twitchConnected !== undefined ||
     ytState !== undefined ||
@@ -299,10 +301,7 @@ const UnifiedChat = ({
     setChatterHistory({ author, platform, authorAvatar });
   };
 
-  const handleUsernameClick = (
-    e: React.MouseEvent,
-    author: string,
-  ) => {
+  const handleUsernameClick = (e: React.MouseEvent, author: string) => {
     e.preventDefault();
     e.stopPropagation();
     onMentionUser?.(author);
@@ -337,17 +336,34 @@ const UnifiedChat = ({
   );
 
   const entries: UnifiedEntry[] = useMemo(() => {
-    const tw: UnifiedEntry[] = twitchMessages
-      .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "twitch" as const, msg: m }] : []));
-    const yt: UnifiedEntry[] = ytMessages
-      .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "youtube" as const, msg: m }] : []));
-    const tt: UnifiedEntry[] = ttMessages
-      .flatMap((m) => (!ignoredSet.has(m.author.toLowerCase()) ? [{ source: "tiktok" as const, msg: m }] : []));
-    const merged = [...tw, ...yt, ...tt].sort((a, b) => getTime(a) - getTime(b));
+    const tw: UnifiedEntry[] = twitchMessages.flatMap((m) =>
+      !ignoredSet.has(m.author.toLowerCase())
+        ? [{ source: "twitch" as const, msg: m }]
+        : [],
+    );
+    const yt: UnifiedEntry[] = ytMessages.flatMap((m) =>
+      !ignoredSet.has(m.author.toLowerCase())
+        ? [{ source: "youtube" as const, msg: m }]
+        : [],
+    );
+    const tt: UnifiedEntry[] = ttMessages.flatMap((m) =>
+      !ignoredSet.has(m.author.toLowerCase())
+        ? [{ source: "tiktok" as const, msg: m }]
+        : [],
+    );
+    const merged = [...tw, ...yt, ...tt].sort(
+      (a, b) => getTime(a) - getTime(b),
+    );
     return merged.length > maxDisplayedMessages
       ? merged.slice(-maxDisplayedMessages)
       : merged;
-  }, [twitchMessages, ytMessages, ttMessages, ignoredSet, maxDisplayedMessages]);
+  }, [
+    twitchMessages,
+    ytMessages,
+    ttMessages,
+    ignoredSet,
+    maxDisplayedMessages,
+  ]);
 
   // Older messages loaded from IndexedDB (both platforms), kept contiguous
   // with the live window so the timeline never shows a gap.
@@ -382,8 +398,7 @@ const UnifiedChat = ({
       if (message.platform === "tiktok") {
         const stored = message as unknown as Record<string, unknown>;
         const parts = stored.parts as
-          | Array<{ type?: string; text?: string }>
-          | undefined;
+          Array<{ type?: string; text?: string }> | undefined;
         return {
           source: "tiktok",
           msg: {
@@ -463,10 +478,7 @@ const UnifiedChat = ({
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
       const target = e.target as HTMLElement;
-      if (
-        target.tagName === "IMG" &&
-        target.classList.contains("chat-emote")
-      ) {
+      if (target.tagName === "IMG" && target.classList.contains("chat-emote")) {
         const tooltipUrl = target.getAttribute("data-tooltip-url");
         const emoteName = target.getAttribute("data-emote-name") || "Emote";
         const emoteSource =
@@ -512,8 +524,7 @@ const UnifiedChat = ({
     useChatTouchGestures<UnifiedEntry>({
       onReply: onReply
         ? (entry) => {
-            if (entry.source === "twitch")
-              onReply(entry.msg as TwitchMessage);
+            if (entry.source === "twitch") onReply(entry.msg as TwitchMessage);
           }
         : undefined,
       onLongPress: (entry) =>
@@ -593,9 +604,7 @@ const UnifiedChat = ({
           } as React.CSSProperties
         }
       >
-        {renderedEntries.length === 0 && (
-          <ChatEmptyState {...emptyState} />
-        )}
+        {renderedEntries.length === 0 && <ChatEmptyState {...emptyState} />}
         {renderedEntries.map((entry, index) => {
           if (entry.source === "twitch") {
             return (
@@ -614,12 +623,8 @@ const UnifiedChat = ({
                 onTimeoutMenu={(x, y, userId, username) =>
                   setTwitchTimeoutDialog({ userId, username })
                 }
-                onMessageMenu={(x, y, e) =>
-                  setMessageMenu({ x, y, entry: e })
-                }
-                onUsernameClick={(e, author) =>
-                  handleUsernameClick(e, author)
-                }
+                onMessageMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
+                onUsernameClick={(e, author) => handleUsernameClick(e, author)}
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
                 onTouchMove={handleTouchMove}
@@ -640,9 +645,7 @@ const UnifiedChat = ({
                 onTouchEnd={handleTouchEnd}
                 onTouchMove={handleTouchMove}
                 onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
-                onUsernameClick={(e, author) =>
-                  handleUsernameClick(e, author)
-                }
+                onUsernameClick={(e, author) => handleUsernameClick(e, author)}
               />
             );
           }
@@ -661,9 +664,7 @@ const UnifiedChat = ({
               onTimeoutMenu={(x, y, channelId, username) =>
                 setYtTimeoutDialog({ channelId, username })
               }
-              onUsernameClick={(e, author) =>
-                handleUsernameClick(e, author)
-              }
+              onUsernameClick={(e, author) => handleUsernameClick(e, author)}
               showDeletedMessages={showDeletedMessages}
               renderThirdPartyEmotes={renderThirdPartyEmotesOnYoutube}
             />

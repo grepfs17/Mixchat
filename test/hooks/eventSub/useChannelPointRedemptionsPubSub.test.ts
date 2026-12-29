@@ -1,12 +1,5 @@
 import { renderHook, act } from "@testing-library/react";
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeEach,
-  afterEach,
-} from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("../../../src/hooks/chat/useEventSub", () => ({
   resolveBroadcasterId: vi.fn().mockResolvedValue("12345"),
@@ -73,9 +66,11 @@ function redemptionPayload(overrides?: {
   });
 }
 
-function renderHookWithSocket(
-  overrides?: { channelId?: string; accessToken?: string; enabled?: boolean },
-) {
+function renderHookWithSocket(overrides?: {
+  channelId?: string;
+  accessToken?: string;
+  enabled?: boolean;
+}) {
   const onRedemption = vi.fn();
   const renderResult = renderHook(() =>
     useChannelPointRedemptionsPubSub({
@@ -125,9 +120,8 @@ describe("useChannelPointRedemptionsPubSub", () => {
   });
 
   it("resolves a login channel id to a numeric id before LISTENing", async () => {
-    const { resolveBroadcasterId } = await import(
-      "../../../src/hooks/chat/useEventSub"
-    );
+    const { resolveBroadcasterId } =
+      await import("../../../src/hooks/chat/useEventSub");
     const onRedemption = vi.fn();
     renderHook(() =>
       useChannelPointRedemptionsPubSub({
@@ -193,7 +187,9 @@ describe("useChannelPointRedemptionsPubSub", () => {
     act(() => socket.open());
 
     act(() =>
-      socket.receive(redemptionPayload({ userInput: "never gonna give you up" })),
+      socket.receive(
+        redemptionPayload({ userInput: "never gonna give you up" }),
+      ),
     );
 
     expect(onRedemption).not.toHaveBeenCalled();
@@ -205,7 +201,9 @@ describe("useChannelPointRedemptionsPubSub", () => {
     act(() => socket.open());
 
     act(() =>
-      socket.receive(redemptionPayload({ topic: "community-points-channel-v1.99999" })),
+      socket.receive(
+        redemptionPayload({ topic: "community-points-channel-v1.99999" }),
+      ),
     );
 
     expect(onRedemption).not.toHaveBeenCalled();

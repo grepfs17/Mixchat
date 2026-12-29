@@ -416,7 +416,8 @@ function PresetMessages({
   return (
     <>
       <div className="preset-split-button" ref={buttonRef}>
-        <button type="button"
+        <button
+          type="button"
           className="preset-split-left"
           onClick={handleOpenModal}
           disabled={false}
@@ -424,7 +425,8 @@ function PresetMessages({
         >
           <FaBookmark size={14} />
         </button>
-        <button type="button"
+        <button
+          type="button"
           className="preset-split-right"
           onClick={() =>
             dispatch({ type: "SET_DROPDOWN", payload: !state.showDropdown })
@@ -453,7 +455,8 @@ function PresetMessages({
             {state.presets.length === 0 ? (
               <div className="preset-dropdown-empty">
                 <span>No preset messages yet</span>
-                <button type="button"
+                <button
+                  type="button"
                   className="preset-dropdown-create-btn"
                   onClick={() => {
                     dispatch({ type: "SET_DROPDOWN", payload: false });
@@ -465,13 +468,18 @@ function PresetMessages({
               </div>
             ) : (
               state.presets.map((preset) => (
-                    <div
-                      key={preset.id}
-                      role="button"
-                      tabIndex={0}
-                      className="preset-dropdown-item"
-                      onClick={() => handleInsertPreset(preset)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleInsertPreset(preset); } }}
+                <div
+                  key={preset.id}
+                  role="button"
+                  tabIndex={0}
+                  className="preset-dropdown-item"
+                  onClick={() => handleInsertPreset(preset)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleInsertPreset(preset);
+                    }
+                  }}
                 >
                   <div className="preset-dropdown-item-info">
                     <span className="preset-dropdown-item-name">
@@ -493,19 +501,26 @@ function PresetMessages({
 
       {state.showModal &&
         createPortal(
-        <div className="preset-modal-overlay" role="presentation" onClick={() => {
-          dispatch({ type: "CLOSE_MODAL" });
-        }}>
+          <div
+            className="preset-modal-overlay"
+            role="presentation"
+            onClick={() => {
+              dispatch({ type: "CLOSE_MODAL" });
+            }}
+          >
             <div
               className="preset-modal"
               ref={modalRef}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="preset-modal-header">
-                <h2>{state.editingPreset ? "Edit Preset" : "Preset Messages"}</h2>
-        <button type="button"
-          className="preset-modal-close"
-          aria-label="Close preset messages"
+                <h2>
+                  {state.editingPreset ? "Edit Preset" : "Preset Messages"}
+                </h2>
+                <button
+                  type="button"
+                  className="preset-modal-close"
+                  aria-label="Close preset messages"
                   onClick={() => {
                     dispatch({ type: "CLOSE_MODAL" });
                   }}
@@ -516,7 +531,12 @@ function PresetMessages({
 
               <div className="preset-modal-form">
                 <div className="preset-modal-field">
-                  <label className="preset-modal-label" htmlFor="preset-name-input">Name</label>
+                  <label
+                    className="preset-modal-label"
+                    htmlFor="preset-name-input"
+                  >
+                    Name
+                  </label>
                   <input
                     id="preset-name-input"
                     type="text"
@@ -524,7 +544,10 @@ function PresetMessages({
                     placeholder="e.g. Welcome message"
                     value={state.formName}
                     onChange={(e) =>
-                      dispatch({ type: "SET_FORM_NAME", payload: e.target.value })
+                      dispatch({
+                        type: "SET_FORM_NAME",
+                        payload: e.target.value,
+                      })
                     }
                     maxLength={50}
                     autoFocus
@@ -534,7 +557,12 @@ function PresetMessages({
                   className="preset-modal-field"
                   style={{ position: "relative" }}
                 >
-                  <label className="preset-modal-label" htmlFor="preset-message-input">Message</label>
+                  <label
+                    className="preset-modal-label"
+                    htmlFor="preset-message-input"
+                  >
+                    Message
+                  </label>
                   <textarea
                     id="preset-message-input"
                     ref={textareaRef}
@@ -561,15 +589,23 @@ function PresetMessages({
                         }}
                       >
                         {state.emoteResults.map((emote, index) => (
-    <div
-      key={`${emote.source}-${emote.name}`}
-      role="button"
-      tabIndex={0}
-      onClick={() => insertEmote(emote.name)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); insertEmote(emote.name); } }}
-      className={`preset-emote-item${index === state.selectedEmoteIndex ? " selected" : ""}`}
+                          <div
+                            key={`${emote.source}-${emote.name}`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => insertEmote(emote.name)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                insertEmote(emote.name);
+                              }
+                            }}
+                            className={`preset-emote-item${index === state.selectedEmoteIndex ? " selected" : ""}`}
                             onMouseEnter={() => {
-                              dispatch({ type: "SET_SELECTED_EMOTE_INDEX", payload: index });
+                              dispatch({
+                                type: "SET_SELECTED_EMOTE_INDEX",
+                                payload: index,
+                              });
                               hasEmoteSelectionRef.current = true;
                             }}
                           >
@@ -592,7 +628,8 @@ function PresetMessages({
                       document.body,
                     )}
                 </div>
-                <button type="button"
+                <button
+                  type="button"
                   className="preset-modal-save"
                   onClick={handleSavePreset}
                   disabled={!state.formName.trim() || !state.formContent.trim()}
@@ -619,14 +656,16 @@ function PresetMessages({
                       </span>
                     </div>
                     <div className="preset-modal-item-actions">
-                      <button type="button"
+                      <button
+                        type="button"
                         className="preset-modal-item-btn preset-modal-item-btn--edit"
                         onClick={() => handleEditPreset(preset)}
                         title="Edit"
                       >
                         <FaPen size={10} />
                       </button>
-                      <button type="button"
+                      <button
+                        type="button"
                         className="preset-modal-item-btn preset-modal-item-btn--delete"
                         onClick={() => handleDeletePreset(preset.id)}
                         title="Delete"

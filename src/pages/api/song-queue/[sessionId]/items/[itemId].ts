@@ -5,7 +5,10 @@ import {
   mutateSessionWithAccess,
 } from "../../../../../server/songQueueApi";
 import { checkRateLimit } from "../../../../../lib/rateLimit";
-import type { SongQueueItem, SongQueueItemStatus } from "../../../../../lib/songQueue/types";
+import type {
+  SongQueueItem,
+  SongQueueItemStatus,
+} from "../../../../../lib/songQueue/types";
 
 interface UpdateBody {
   status?: SongQueueItemStatus;
@@ -24,13 +27,16 @@ function isUpdateBody(value: unknown): value is UpdateBody {
   const v = value as Record<string, unknown>;
   if (
     v.status !== undefined &&
-    (typeof v.status !== "string" || !VALID_STATUS.has(v.status as SongQueueItemStatus))
+    (typeof v.status !== "string" ||
+      !VALID_STATUS.has(v.status as SongQueueItemStatus))
   ) {
     return false;
   }
   if (
     v.position !== undefined &&
-    (typeof v.position !== "number" || !Number.isInteger(v.position) || v.position < 0)
+    (typeof v.position !== "number" ||
+      !Number.isInteger(v.position) ||
+      v.position < 0)
   ) {
     return false;
   }
@@ -38,15 +44,16 @@ function isUpdateBody(value: unknown): value is UpdateBody {
 }
 
 type PatchResult =
-  | { kind: "ok"; item: SongQueueItem | undefined }
-  | { kind: "missing" };
+  { kind: "ok"; item: SongQueueItem | undefined } | { kind: "missing" };
 
 type DeleteResult = { kind: "ok" } | { kind: "missing" };
 
 export const PATCH: APIRoute = async ({ request, params, cookies }) => {
   const sessionId = params.sessionId || "";
   const itemId = params.itemId || "";
-  if (!checkRateLimit(`${clientAddress(request)}:song-queue-item`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:song-queue-item`, 60, 60_000)
+  ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
   let body: unknown;
@@ -73,7 +80,10 @@ export const PATCH: APIRoute = async ({ request, params, cookies }) => {
         const [moved] = items.splice(idx, 1);
         items.splice(target, 0, moved);
       }
-      return { session: { ...s, items }, result: { kind: "ok", item: items.find((it) => it.id === itemId) } };
+      return {
+        session: { ...s, items },
+        result: { kind: "ok", item: items.find((it) => it.id === itemId) },
+      };
     },
   );
   if (!res.ok) {
@@ -93,7 +103,9 @@ export const PATCH: APIRoute = async ({ request, params, cookies }) => {
 const removeItemHandler: APIRoute = async ({ request, params, cookies }) => {
   const sessionId = params.sessionId || "";
   const itemId = params.itemId || "";
-  if (!checkRateLimit(`${clientAddress(request)}:song-queue-item`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:song-queue-item`, 60, 60_000)
+  ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
   const res = await mutateSessionWithAccess<DeleteResult>(
@@ -123,7 +135,8 @@ const removeItemHandler: APIRoute = async ({ request, params, cookies }) => {
       return json({ error: "Forbidden" }, 403);
     return json({ error: "Session already ended" }, 410);
   }
-  if (res.result.kind === "missing") return json({ error: "Item not found" }, 404);
+  if (res.result.kind === "missing")
+    return json({ error: "Item not found" }, 404);
   return json({ ok: true });
 };
 
@@ -132,7 +145,10 @@ export const DELETE: APIRoute = removeItemHandler;
 /** POST fallback: accepts X-HTTP-Method-Override: DELETE for proxies that
  *  block the DELETE verb (e.g. Cloudflare WAF). */
 export const POST: APIRoute = async (ctx) => {
-  if (ctx.request.headers.get("x-http-method-override")?.toUpperCase() !== "DELETE") {
+  if (
+    ctx.request.headers.get("x-http-method-override")?.toUpperCase() !==
+    "DELETE"
+  ) {
     return json({ error: "Use X-HTTP-Method-Override: DELETE" }, 400);
   }
   return removeItemHandler(ctx);

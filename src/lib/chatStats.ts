@@ -338,9 +338,7 @@ export function buildChatStats(
   const mods: ChatStatUser[] = [];
   for (const record of store.authors.values()) {
     const count =
-      since === undefined
-        ? record.count
-        : countSince(record.timestamps, since);
+      since === undefined ? record.count : countSince(record.timestamps, since);
     if (count === 0) continue;
     chatters++;
     if (record.isMod) {

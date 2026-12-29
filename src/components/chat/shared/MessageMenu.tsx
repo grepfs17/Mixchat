@@ -69,8 +69,7 @@ function normalizeEntry(entry: MessageMenuProps["entry"]): NormalizedEntry {
     isYouTube,
     chatMsg,
     ytMsg,
-    isSystemMessage:
-      chatMsg?.messageType && chatMsg.messageType !== "chat",
+    isSystemMessage: chatMsg?.messageType && chatMsg.messageType !== "chat",
     author: chatMsg
       ? chatMsg.author
       : ytMsg
@@ -86,7 +85,8 @@ function buildBaseItems(
   moderation: ModerationContextValue,
 ): MenuItem[] {
   const { entry, onReply, onCopy, onViewHistory, onClose } = props;
-  const { isTwitch, chatMsg, isSystemMessage, author, authorAvatar } = normalized;
+  const { isTwitch, chatMsg, isSystemMessage, author, authorAvatar } =
+    normalized;
   const items: MenuItem[] = [];
 
   if (isTwitch && !isSystemMessage && onReply && chatMsg) {
@@ -164,15 +164,15 @@ function buildTwitchModerationItems(
   const items: MenuEntry[] = [];
   const canModerate = Boolean(
     isTwitch &&
-      !isSystemMessage &&
-      isModerator &&
-      modModeActive &&
-      chatMsg &&
-      !chatMsg.badges?.["broadcaster"] &&
-      !chatMsg.isCurrentUser &&
-      (moderation.isBroadcaster ||
-        moderation.isLeadModerator ||
-        !hasModeratorBadge(chatMsg.badges)),
+    !isSystemMessage &&
+    isModerator &&
+    modModeActive &&
+    chatMsg &&
+    !chatMsg.badges?.["broadcaster"] &&
+    !chatMsg.isCurrentUser &&
+    (moderation.isBroadcaster ||
+      moderation.isLeadModerator ||
+      !hasModeratorBadge(chatMsg.badges)),
   );
   const inlineActionsVisible =
     canModerate && (isMobile || !compactActions || keepModActionsVisible);
@@ -256,13 +256,13 @@ function buildYouTubeModerationItems(
   const items: MenuEntry[] = [];
   const canModerate = Boolean(
     isYouTube &&
-      ytMsg &&
-      isYouTubeModerator &&
-      youtubeModModeActive &&
-      ytMsg.authorChannelId &&
-      !ytMsg.authorIsModerator &&
-      !ytMsg.authorIsOwner &&
-      !(youtubeOwnChannelId && ytMsg.authorChannelId === youtubeOwnChannelId),
+    ytMsg &&
+    isYouTubeModerator &&
+    youtubeModModeActive &&
+    ytMsg.authorChannelId &&
+    !ytMsg.authorIsModerator &&
+    !ytMsg.authorIsOwner &&
+    !(youtubeOwnChannelId && ytMsg.authorChannelId === youtubeOwnChannelId),
   );
   const inlineActionsVisible =
     canModerate && (isMobile || !compactActions || keepModActionsVisible);
@@ -380,7 +380,8 @@ export default function MessageMenu({
         "divider" in it ? (
           <hr key={it.key} className="context-menu-divider" />
         ) : (
-          <button type="button"
+          <button
+            type="button"
             key={it.key}
             onClick={it.onClick}
             className="context-menu-item"

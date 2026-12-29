@@ -188,7 +188,7 @@ describe("YTMessageParts Twemoji rendering (Unicode emojis)", () => {
         variant="standalone"
       />,
     );
-    const emojiImgs = container.querySelectorAll('img.emoji');
+    const emojiImgs = container.querySelectorAll("img.emoji");
     expect(emojiImgs.length).toBe(2);
     expect(emojiImgs[0].getAttribute("src")).toContain("1f1e8-1f1e6.svg");
   });
@@ -200,7 +200,7 @@ describe("YTMessageParts Twemoji rendering (Unicode emojis)", () => {
         variant="standalone"
       />,
     );
-    const emojiImgs = container.querySelectorAll('img.emoji');
+    const emojiImgs = container.querySelectorAll("img.emoji");
     expect(emojiImgs.length).toBe(1);
     expect(emojiImgs[0].getAttribute("src")).toContain("1f600.svg");
     expect(container.textContent).toContain("Hello");
@@ -225,11 +225,11 @@ describe("YTMessageParts Twemoji rendering (Unicode emojis)", () => {
       />,
     );
     // YouTube custom emoji should remain unchanged
-    const ytEmoji = container.querySelector('.yt-emoji');
+    const ytEmoji = container.querySelector(".yt-emoji");
     expect(ytEmoji).toBeTruthy();
     expect(ytEmoji!.getAttribute("src")).toBe("https://yt.emoji/custom.webp");
     // The Unicode emoji should be converted
-    const twemojiImgs = container.querySelectorAll('img.emoji');
+    const twemojiImgs = container.querySelectorAll("img.emoji");
     expect(twemojiImgs.length).toBe(1);
   });
 
@@ -240,7 +240,7 @@ describe("YTMessageParts Twemoji rendering (Unicode emojis)", () => {
         variant="unified"
       />,
     );
-    const emojiImgs = container.querySelectorAll('img.emoji');
+    const emojiImgs = container.querySelectorAll("img.emoji");
     expect(emojiImgs.length).toBe(1);
     expect(emojiImgs[0].getAttribute("src")).toContain("1f1e8-1f1e6.svg");
   });
@@ -252,7 +252,7 @@ describe("YTMessageParts Twemoji rendering (Unicode emojis)", () => {
         variant="standalone"
       />,
     );
-    expect(container.querySelectorAll('img.emoji').length).toBe(0);
+    expect(container.querySelectorAll("img.emoji").length).toBe(0);
     expect(container.textContent).toBe("Hello World");
   });
 

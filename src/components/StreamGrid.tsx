@@ -112,21 +112,24 @@ export default function StreamGrid({
             />
           </div>
           <div className="stream-sort-group" role="group" aria-label="Sort by">
-            <button type="button"
+            <button
+              type="button"
               className={`sort-btn${sortBy === "favorites" ? " active" : ""}`}
               onClick={() => setSortBy("favorites")}
               title="Sort by favorites first"
             >
               <StarIcon /> Favorites
             </button>
-            <button type="button"
+            <button
+              type="button"
               className={`sort-btn${sortBy === "name" ? " active" : ""}`}
               onClick={() => setSortBy("name")}
               title="Sort alphabetically"
             >
               <SortAlphaIcon /> A-Z
             </button>
-            <button type="button"
+            <button
+              type="button"
               className={`sort-btn${sortBy === "viewers" ? " active" : ""}`}
               onClick={() => setSortBy("viewers")}
               title="Sort by viewer count"
@@ -179,7 +182,10 @@ export default function StreamGrid({
               const game = channel.gameName || channel.title || "";
 
               return (
-                <div key={channel.id} className={`stream-card${isFav ? " is-favorite" : ""}`}>
+                <div
+                  key={channel.id}
+                  className={`stream-card${isFav ? " is-favorite" : ""}`}
+                >
                   <button
                     type="button"
                     className="stream-card-clickable"
@@ -188,7 +194,9 @@ export default function StreamGrid({
                       const thumbEl = clickable.querySelector(
                         ".stream-card-thumb",
                       ) as HTMLElement | null;
-                      const rect = (thumbEl ?? clickable).getBoundingClientRect();
+                      const rect = (
+                        thumbEl ?? clickable
+                      ).getBoundingClientRect();
                       const info: StreamTransitionInfo = {
                         thumbnailUrl: thumbSrc,
                         rect,
@@ -198,67 +206,66 @@ export default function StreamGrid({
                     }}
                     aria-label={`Watch ${channel.displayName}`}
                   >
-                  <div className="stream-card-thumb">
-                    {thumbFailed ? (
-                      <div className="stream-card-thumb-placeholder">📺</div>
-                    ) : (
-                      <img
-                        src={thumbSrc}
-                        alt={`${channel.displayName} stream preview`}
-                        loading="lazy"
-                        onError={() =>
-                          setThumbErrors((prev) =>
-                            new Set(prev).add(channel.id),
-                          )
-                        }
-                      />
-                    )}
-                    {channel.viewerCount !== undefined &&
-                      channel.viewerCount > 0 && (
-                        <span className="stream-card-viewers">
-                          <EyeIcon />
-                          {formatViewers(channel.viewerCount)}
-                        </span>
-                      )}
-                  </div>
-
-                  <div className="stream-card-info">
-                    <div className="stream-card-avatar-row">
-                      {channel.profileImageUrl && (
+                    <div className="stream-card-thumb">
+                      {thumbFailed ? (
+                        <div className="stream-card-thumb-placeholder">📺</div>
+                      ) : (
                         <img
-                          src={channel.profileImageUrl}
-                          alt=""
-                          className="stream-card-avatar"
-                          aria-hidden="true"
+                          src={thumbSrc}
+                          alt={`${channel.displayName} stream preview`}
+                          loading="lazy"
+                          onError={() =>
+                            setThumbErrors((prev) =>
+                              new Set(prev).add(channel.id),
+                            )
+                          }
                         />
                       )}
-                      <div className="stream-card-names">
-                        <span className="stream-card-display-name">
-                          {channel.displayName}
-                        </span>
-                      </div>
-                      {new Set(linkedYoutubeChannelIds).has(channel.id) && (
-                        <FaYoutube
-                          size={18}
-                          className="stream-card-yt-badge"
-                          title="YouTube linked"
-                        />
-                      )}
+                      {channel.viewerCount !== undefined &&
+                        channel.viewerCount > 0 && (
+                          <span className="stream-card-viewers">
+                            <EyeIcon />
+                            {formatViewers(channel.viewerCount)}
+                          </span>
+                        )}
                     </div>
 
-                    {game && (
-                      <div className="stream-card-game" title={game}>
-                        {game}
+                    <div className="stream-card-info">
+                      <div className="stream-card-avatar-row">
+                        {channel.profileImageUrl && (
+                          <img
+                            src={channel.profileImageUrl}
+                            alt=""
+                            className="stream-card-avatar"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="stream-card-names">
+                          <span className="stream-card-display-name">
+                            {channel.displayName}
+                          </span>
+                        </div>
+                        {new Set(linkedYoutubeChannelIds).has(channel.id) && (
+                          <FaYoutube
+                            size={18}
+                            className="stream-card-yt-badge"
+                            title="YouTube linked"
+                          />
+                        )}
                       </div>
-                    )}
-                  </div>
+
+                      {game && (
+                        <div className="stream-card-game" title={game}>
+                          {game}
+                        </div>
+                      )}
+                    </div>
                   </button>
-                  <button type="button"
+                  <button
+                    type="button"
                     className={`stream-card-fav-btn${isFav ? " active" : ""}`}
                     onClick={() => onToggleFavorite(channel.id)}
-                    title={
-                      isFav ? "Remove from favorites" : "Add to favorites"
-                    }
+                    title={isFav ? "Remove from favorites" : "Add to favorites"}
                     aria-label={
                       isFav ? "Remove from favorites" : "Add to favorites"
                     }
@@ -303,7 +310,8 @@ export default function StreamGrid({
           >
             <img height="42" src="/icons/tce.svg" alt="Clip Explorer" />
           </a>
-          <button type="button"
+          <button
+            type="button"
             className="stream-grid-kofi-close"
             onClick={() => {
               setKofiClosed(true);

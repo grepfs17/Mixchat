@@ -615,8 +615,8 @@ describe("useEventSub", () => {
     const newCalls = mockFetch.mock.calls.slice(fetchCountBefore);
     expect(newCalls).toHaveLength(3);
 
-    const subscribedTypes = newCalls.map((call: any[]) =>
-      JSON.parse(call[1].body).type,
+    const subscribedTypes = newCalls.map(
+      (call: any[]) => JSON.parse(call[1].body).type,
     );
     expect(subscribedTypes).toContain("automod.message.hold");
     expect(subscribedTypes).toContain("automod.message.update");

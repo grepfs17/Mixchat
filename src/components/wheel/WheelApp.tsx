@@ -151,7 +151,11 @@ function WheelSidebar({
           title="Create wheel"
           aria-label="Create wheel"
         >
-          {busy ? <FaSpinner className="wheel-spinner" /> : <FaPlus size={13} />}
+          {busy ? (
+            <FaSpinner className="wheel-spinner" />
+          ) : (
+            <FaPlus size={13} />
+          )}
         </button>
       </div>
       <ul className="wheel-list">
@@ -774,7 +778,10 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
       setDraftAllowDuplicates(Boolean(wheel.allowDuplicates));
       setBulkText("");
       setNewOption("");
-      if (typeof window !== "undefined" && /\/wheel\/?$/.test(window.location.pathname)) {
+      if (
+        typeof window !== "undefined" &&
+        /\/wheel\/?$/.test(window.location.pathname)
+      ) {
         const params = new URLSearchParams(window.location.search);
         params.set("wheel", id);
         window.history.replaceState({}, "", `/wheel?${params.toString()}`);
@@ -819,13 +826,16 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
           list = await listWheels(ch);
         } catch (err) {
           if (!cancelled) {
-            setError(err instanceof Error ? err.message : "Failed to load wheels");
+            setError(
+              err instanceof Error ? err.message : "Failed to load wheels",
+            );
           }
         }
       }
       if (cancelled) return;
       setWheels(list);
-      const target = initialWheelId || params.get("wheel") || list[0]?.id || null;
+      const target =
+        initialWheelId || params.get("wheel") || list[0]?.id || null;
       if (target) {
         await selectWheel(target);
       }
@@ -854,10 +864,7 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
     : false;
   // Stable empty array so `history` identity does not change every render
   // when no wheel is selected (which would recreate dependent callbacks).
-  const history = useMemo(
-    () => active?.history ?? [],
-    [active?.history],
-  );
+  const history = useMemo(() => active?.history ?? [], [active?.history]);
 
   // Mirrored into refs so the sync interval does not restart on every edit.
   const activeRef = useRef<WheelPublicView | null>(active);
@@ -1296,7 +1303,9 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
             <p>A streamer tool by Mixchat</p>
           </div>
         </div>
-        {channelKey && <span className="wheel-header-channel">{channelKey}</span>}
+        {channelKey && (
+          <span className="wheel-header-channel">{channelKey}</span>
+        )}
       </header>
 
       <WheelBanners

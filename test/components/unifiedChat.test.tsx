@@ -18,7 +18,12 @@ function makeTwitchMessage(
   return { id, platform: "twitch", author, content, timestamp };
 }
 
-function makeYtMessage(id: string, author: string, text: string, timestamp: Date) {
+function makeYtMessage(
+  id: string,
+  author: string,
+  text: string,
+  timestamp: Date,
+) {
   return {
     id,
     author,

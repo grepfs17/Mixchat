@@ -12,7 +12,14 @@ import {
  * `.is()` matches any class whose `name === "LiveChatBannerRedirect"`,
  * the class name that youtubei.js actually exports.
  */
-function makeBannerRedirect({ authorPhotoUrl, actionText, actionTooltip, actionUrl, bannerMessage, hasInlineAction }: {
+function makeBannerRedirect({
+  authorPhotoUrl,
+  actionText,
+  actionTooltip,
+  actionUrl,
+  bannerMessage,
+  hasInlineAction,
+}: {
   authorPhotoUrl?: string | undefined;
   actionText?: string | undefined;
   actionTooltip?: string | undefined;
@@ -34,7 +41,10 @@ function makeBannerRedirect({ authorPhotoUrl, actionText, actionTooltip, actionU
       : [],
     inline_action_button: hasInlineAction
       ? {
-          text: actionText !== undefined ? { toString: () => actionText } : undefined,
+          text:
+            actionText !== undefined
+              ? { toString: () => actionText }
+              : undefined,
           accessibility_text: actionTooltip
             ? { toString: () => actionTooltip }
             : undefined,
@@ -146,7 +156,10 @@ describe("parseHostHandoffBanner", () => {
         hasInlineAction: false,
         headerText: "Joined from ChampionHost's stream",
       });
-      const msg = parseHostHandoffBanner(banner, "Joined from ChampionHost's stream");
+      const msg = parseHostHandoffBanner(
+        banner,
+        "Joined from ChampionHost's stream",
+      );
       expect(msg).not.toBeNull();
     });
 
@@ -212,7 +225,7 @@ describe("parseHostHandoffBanner", () => {
       expect(msg?.parts[0].text).toBe("A new raid joined the chat");
     });
 
-    it('prefers @handle from URL over action button text', () => {
+    it("prefers @handle from URL over action button text", () => {
       const banner = buildBanner({
         actionUrl: "https://youtube.com/@actualhandle/about",
         actionText: "Watch MisleadingLabel",
@@ -302,7 +315,9 @@ describe("parseBannerRedirect", () => {
     first.action_id = undefined;
     second.action_id = undefined;
 
-    expect(parseBannerRedirect(first)?.id).toBe(parseBannerRedirect(second)?.id);
+    expect(parseBannerRedirect(first)?.id).toBe(
+      parseBannerRedirect(second)?.id,
+    );
     expect(parseBannerRedirect(first)?.id).toMatch(/^redirect-content:/);
   });
 
@@ -326,8 +341,12 @@ describe("claimBannerEvent", () => {
 
   it("keeps sessions independent", () => {
     const identity = "redirect:content:shared";
-    expect(claimBannerEvent(`claim-session-a-${Date.now()}`, identity)).toBe(true);
-    expect(claimBannerEvent(`claim-session-b-${Date.now()}`, identity)).toBe(true);
+    expect(claimBannerEvent(`claim-session-a-${Date.now()}`, identity)).toBe(
+      true,
+    );
+    expect(claimBannerEvent(`claim-session-b-${Date.now()}`, identity)).toBe(
+      true,
+    );
   });
 
   it("allows the same event again after the TTL", () => {

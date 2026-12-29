@@ -58,10 +58,10 @@ export default function YouTubeBanDialog({
         Ban {username}?
       </div>
       <p className="yt-ban-dialog-note">
-        YouTube's Data API can only ban this user from the current live
-        stream. It cannot hide the user from your channel. To hide them
-        across your channel, open the YouTube chat popout and choose Hide
-        user from their message menu.
+        YouTube's Data API can only ban this user from the current live stream.
+        It cannot hide the user from your channel. To hide them across your
+        channel, open the YouTube chat popout and choose Hide user from their
+        message menu.
       </p>
       {videoId && (
         <button

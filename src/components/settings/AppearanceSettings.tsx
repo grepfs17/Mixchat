@@ -7,7 +7,6 @@ import {
 } from "../../lib/types";
 import type { SettingsItemDef } from "./types";
 
-
 export interface AppearanceSettingsProps {
   fontSize: number;
   onFontSizeChange: (v: number) => void;
@@ -21,7 +20,6 @@ export interface AppearanceSettingsProps {
   onHideChatTimestampsChange: (v: boolean) => void;
 }
 
-
 function FontSizeSetting({
   fontSize,
   onFontSizeChange,
@@ -29,8 +27,7 @@ function FontSizeSetting({
   return (
     <div className="embed-config-section">
       <label className="embed-config-label" htmlFor="embed-font-size">
-        Chat Font Size:{" "}
-        <span className="embed-config-value">{fontSize}px</span>
+        Chat Font Size: <span className="embed-config-value">{fontSize}px</span>
       </label>
       <div className="embed-config-range-row">
         <span className="embed-config-range-bound">12px</span>
@@ -225,8 +222,7 @@ export function getAppearanceSettings(
       id: "chat-theme",
       group: "appearance",
       label: "Chat Theme",
-      description:
-        "Choose the background and hover colors for chat messages",
+      description: "Choose the background and hover colors for chat messages",
       render: () => (
         <ChatThemeSetting
           chatTheme={props.chatTheme}

@@ -104,11 +104,14 @@ export default function MusicPlayerMinimizedBar({
     playerRef.current?.setVolume(player.volume);
   }, [player.volume, player.isAudioHost]);
 
-  const handleVolume = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = Number(e.target.value);
-    playerRef.current?.setVolume(val);
-    player.setVolume(val);
-  }, [player]);
+  const handleVolume = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const val = Number(e.target.value);
+      playerRef.current?.setVolume(val);
+      player.setVolume(val);
+    },
+    [player],
+  );
 
   const handleToggleMute = useCallback(() => {
     const next = volume === 0 ? 100 : 0;
@@ -129,7 +132,9 @@ export default function MusicPlayerMinimizedBar({
   return (
     <div
       className={`music-player-bar${hidden ? " music-player-bar--hidden" : ""}${
-        expanded ? " music-player-bar--expanded" : " music-player-bar--collapsed"
+        expanded
+          ? " music-player-bar--expanded"
+          : " music-player-bar--collapsed"
       }`}
       data-testid="music-player-bar"
     >
@@ -357,11 +362,7 @@ function PlaybackControls({
           title={volume === 0 ? "Unmute" : "Mute"}
           aria-label={volume === 0 ? "Unmute" : "Mute"}
         >
-          {volume === 0 ? (
-            <FaVolumeMute size={11} />
-          ) : (
-            <FaVolumeUp size={11} />
-          )}
+          {volume === 0 ? <FaVolumeMute size={11} /> : <FaVolumeUp size={11} />}
         </button>
         <input
           type="range"

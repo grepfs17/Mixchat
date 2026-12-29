@@ -129,7 +129,9 @@ describe("TWITCH_URL_REGEX", () => {
     const re = new RegExp(TWITCH_URL_REGEX.source, TWITCH_URL_REGEX.flags);
     expect("HTTPS://WWW.TWITCH.TV/lunateac".match(re)).not.toBeNull();
     const re2 = new RegExp(TWITCH_URL_REGEX.source, TWITCH_URL_REGEX.flags);
-    expect("twitch.tv/lunateac lala".match(re2)?.[0]).toBe("twitch.tv/lunateac");
+    expect("twitch.tv/lunateac lala".match(re2)?.[0]).toBe(
+      "twitch.tv/lunateac",
+    );
   });
 
   it("does not match other hosts", () => {

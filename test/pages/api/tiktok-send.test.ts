@@ -31,16 +31,12 @@ import {
 } from "../../../src/lib/tiktokLive";
 import { POST } from "../../../src/pages/api/tiktok-send";
 
-const mockedAuthorize = authorizeChannel as unknown as ReturnType<
-  typeof vi.fn
->;
+const mockedAuthorize = authorizeChannel as unknown as ReturnType<typeof vi.fn>;
 const mockedSend = sendTikTokMessage as unknown as ReturnType<typeof vi.fn>;
 const mockedConfigured = tiktokSendConfigured as unknown as ReturnType<
   typeof vi.fn
 >;
-const mockedOwner = getTikTokOwnerTwitch as unknown as ReturnType<
-  typeof vi.fn
->;
+const mockedOwner = getTikTokOwnerTwitch as unknown as ReturnType<typeof vi.fn>;
 
 function makeRequest(body: unknown) {
   return {

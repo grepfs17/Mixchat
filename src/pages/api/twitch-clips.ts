@@ -48,7 +48,11 @@ function json(data: unknown, init: ResponseInit = {}) {
   });
 }
 
-function resolveTemplateUrl(templateUrl: string, width: number, height: number) {
+function resolveTemplateUrl(
+  templateUrl: string,
+  width: number,
+  height: number,
+) {
   if (!templateUrl) return "";
   return templateUrl
     .replace(/%\{width\}/g, String(width))

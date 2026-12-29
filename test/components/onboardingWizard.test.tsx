@@ -119,11 +119,7 @@ interface HarnessState {
   renderThirdPartyEmotesOnYoutube: boolean;
 }
 
-function StatefulHarness({
-  initial,
-}: {
-  initial?: Partial<HarnessState>;
-}) {
+function StatefulHarness({ initial }: { initial?: Partial<HarnessState> }) {
   const [state, setState] = useState<HarnessState>({
     chatTheme: "default",
     fontSize: 14,
@@ -145,13 +141,11 @@ function StatefulHarness({
   const settings: UseChatSettingsResult = {
     ...makeSettings(),
     chatTheme: state.chatTheme,
-    setChatTheme: (v) =>
-      setState((s) => ({ ...s, chatTheme: v as ChatTheme })),
+    setChatTheme: (v) => setState((s) => ({ ...s, chatTheme: v as ChatTheme })),
     fontSize: state.fontSize,
     setFontSize: (v) => setState((s) => ({ ...s, fontSize: v as number })),
     chatFont: state.chatFont,
-    setChatFont: (v) =>
-      setState((s) => ({ ...s, chatFont: v as ChatFont })),
+    setChatFont: (v) => setState((s) => ({ ...s, chatFont: v as ChatFont })),
     streamerToolsEnabled: state.streamerToolsEnabled,
     setStreamerToolsEnabled: (v) =>
       setState((s) => ({ ...s, streamerToolsEnabled: v as boolean })),
@@ -381,9 +375,9 @@ describe("OnboardingWizard component", () => {
       .join("|");
     expect(html).toMatch(/On/);
     expect(html).toMatch(/Off/);
-    expect(document.querySelectorAll(".onboarding-toggle").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      document.querySelectorAll(".onboarding-toggle").length,
+    ).toBeGreaterThan(0);
   });
 
   it("locks double-click confirm for viewers (no toggle, shows Off pill)", async () => {
@@ -465,9 +459,7 @@ describe("OnboardingWizard component", () => {
   it("renders a chat preview on the theme step", async () => {
     render(<StatefulHarness />);
     await userEvent.click(screen.getByText("Continue"));
-    expect(
-      document.querySelector(".onboarding-preview"),
-    ).toBeInTheDocument();
+    expect(document.querySelector(".onboarding-preview")).toBeInTheDocument();
     expect(
       document.querySelectorAll(".onboarding-preview .message").length,
     ).toBeGreaterThanOrEqual(2);
@@ -515,13 +507,9 @@ describe("OnboardingWizard component", () => {
     render(<StatefulHarness />);
     await userEvent.click(screen.getByText("Continue"));
     expect(
-      document.querySelector(
-        ".onboarding-preview .messages-container",
-      ),
+      document.querySelector(".onboarding-preview .messages-container"),
     ).toBeInTheDocument();
-    const messages = document.querySelectorAll(
-      ".onboarding-preview .message",
-    );
+    const messages = document.querySelectorAll(".onboarding-preview .message");
     expect(messages.length).toBeGreaterThanOrEqual(4);
     messages.forEach((m) => {
       expect(m.querySelector(".message-single-line")).not.toBeNull();
@@ -531,9 +519,7 @@ describe("OnboardingWizard component", () => {
   it("renders each preview part with the real chat classes", async () => {
     render(<StatefulHarness />);
     await userEvent.click(screen.getByText("Continue"));
-    const first = document.querySelector(
-      ".onboarding-preview .message",
-    );
+    const first = document.querySelector(".onboarding-preview .message");
     expect(first).not.toBeNull();
     expect(first!.querySelector(".timestamp")).not.toBeNull();
     expect(first!.querySelector(".author.author-link")).not.toBeNull();
@@ -565,9 +551,7 @@ describe("OnboardingWizard component", () => {
   it("marks the YouTube message with the real yt-event class and platform tag", async () => {
     render(<StatefulHarness />);
     await userEvent.click(screen.getByText("Continue"));
-    const yt = document.querySelector(
-      ".onboarding-preview .message.yt-event",
-    );
+    const yt = document.querySelector(".onboarding-preview .message.yt-event");
     expect(yt).not.toBeNull();
     expect(yt!.querySelector(".platform-tag.youtube")).not.toBeNull();
     expect(yt!.querySelector(".avatar")).toBeNull();
@@ -618,9 +602,7 @@ describe("OnboardingWizard component", () => {
     const header = document.querySelector(".onboarding-preview-header");
     expect(header).not.toBeNull();
     expect(header!.textContent).toMatch(/chat preview/i);
-    const headerText = header!.querySelector(
-      ".onboarding-preview-header-text",
-    );
+    const headerText = header!.querySelector(".onboarding-preview-header-text");
     expect(headerText).not.toBeNull();
   });
 
@@ -703,9 +685,7 @@ describe("OnboardingWizard component", () => {
 
   it("invokes the YT third-party emote setter when the toggle is clicked", async () => {
     const setRenderThirdPartyEmotesOnYoutube = vi.fn();
-    renderWizard(
-      makeSettings({ setRenderThirdPartyEmotesOnYoutube }),
-    );
+    renderWizard(makeSettings({ setRenderThirdPartyEmotesOnYoutube }));
     await userEvent.click(screen.getByText("Continue"));
     await userEvent.click(screen.getByText("Next"));
     await userEvent.click(screen.getByText("I'm a viewer"));
@@ -719,23 +699,17 @@ describe("OnboardingWizard component", () => {
     );
     expect(checkbox).not.toBeNull();
     await userEvent.click(checkbox!);
-    expect(
-      setRenderThirdPartyEmotesOnYoutube,
-    ).toHaveBeenCalledWith(true);
+    expect(setRenderThirdPartyEmotesOnYoutube).toHaveBeenCalledWith(true);
   });
 
   it("applies the streamer default (off) for the YT third-party emote setting", async () => {
     const setRenderThirdPartyEmotesOnYoutube = vi.fn();
-    renderWizard(
-      makeSettings({ setRenderThirdPartyEmotesOnYoutube }),
-    );
+    renderWizard(makeSettings({ setRenderThirdPartyEmotesOnYoutube }));
     await userEvent.click(screen.getByText("Continue"));
     await userEvent.click(screen.getByText("Next"));
     await userEvent.click(screen.getByText("I'm a streamer"));
 
-    expect(
-      setRenderThirdPartyEmotesOnYoutube,
-    ).toHaveBeenCalledWith(false);
+    expect(setRenderThirdPartyEmotesOnYoutube).toHaveBeenCalledWith(false);
   });
 
   it("shows the YouTube emote autocomplete suboption only after third-party emotes are enabled", async () => {

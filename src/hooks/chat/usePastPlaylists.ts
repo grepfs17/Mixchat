@@ -61,14 +61,13 @@ export function usePastPlaylists(
   const [localEntries, setLocalEntries] = useState<PastPlaylistEntry[]>(() =>
     getPastPlaylists(),
   );
-  const [serverEntries, setServerEntries] = useState<PastPlaylistSummary[]>(
-    [],
-  );
+  const [serverEntries, setServerEntries] = useState<PastPlaylistSummary[]>([]);
   const [loadingServer, setLoadingServer] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [serverDetail, setServerDetail] =
-    useState<SongQueuePublicView | null>(null);
+  const [serverDetail, setServerDetail] = useState<SongQueuePublicView | null>(
+    null,
+  );
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -300,9 +299,7 @@ export function usePastPlaylists(
       if (sessionIds.length > 0) {
         try {
           await deletePastSongQueues(
-            channelKey
-              ? { channelKey, sessionIds }
-              : { sessions },
+            channelKey ? { channelKey, sessionIds } : { sessions },
           );
         } catch (err) {
           void alertAction(
@@ -317,7 +314,7 @@ export function usePastPlaylists(
   }, [channelParts, combined, refreshLocal, refreshServer, channelKey]);
 
   const openMeta = useMemo(
-    () => (openKey ? combined.find((c) => c.key === openKey) ?? null : null),
+    () => (openKey ? (combined.find((c) => c.key === openKey) ?? null) : null),
     [openKey, combined],
   );
 
@@ -350,9 +347,7 @@ export function usePastPlaylists(
         setCopiedItemId(itemId);
         window.setTimeout(
           () =>
-            setCopiedItemId((current) =>
-              current === itemId ? null : current,
-            ),
+            setCopiedItemId((current) => (current === itemId ? null : current)),
           1500,
         );
       })

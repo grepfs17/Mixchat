@@ -36,9 +36,7 @@ export default function CelebrationBanner({
       badge={<span className="celebration-badge">CELEBRATION</span>}
       icon={<FaStar className="celebration-icon" size={16} />}
       title={
-        <span className="celebration-user">
-          {celebration.userDisplayName}
-        </span>
+        <span className="celebration-user">{celebration.userDisplayName}</span>
       }
       onDismiss={onDismiss}
       footer={<span className="celebration-timer">{timeLeft}s</span>}

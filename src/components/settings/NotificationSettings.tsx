@@ -6,7 +6,6 @@ import {
 } from "../../hooks/chat/useTwitchChat";
 import type { SettingsItemDef } from "./types";
 
-
 export interface NotificationSettingsProps {
   mentionSoundEnabled: boolean;
   onMentionSoundEnabledChange: (v: boolean) => void;
@@ -15,7 +14,6 @@ export interface NotificationSettingsProps {
   mentionSoundType: MentionSoundType;
   onMentionSoundTypeChange: (v: MentionSoundType) => void;
 }
-
 
 function MentionSoundSetting({
   mentionSoundEnabled,
@@ -36,8 +34,8 @@ function MentionSoundSetting({
         <span>Play sound on mention</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        Plays a notification sound when someone mentions your name or replies
-        to your message.
+        Plays a notification sound when someone mentions your name or replies to
+        your message.
       </p>
       {mentionSoundEnabled && (
         <div className="embed-config-mention-options">
@@ -101,7 +99,6 @@ function MentionSoundSetting({
   );
 }
 
-
 export function getNotificationSettings(
   props: NotificationSettingsProps,
 ): SettingsItemDef[] {
@@ -110,8 +107,7 @@ export function getNotificationSettings(
       id: "mention-sound",
       group: "notifications",
       label: "Play sound on mention",
-      description:
-        "Plays a notification sound when someone mentions your name",
+      description: "Plays a notification sound when someone mentions your name",
       render: () => <MentionSoundSetting {...props} />,
     },
   ];

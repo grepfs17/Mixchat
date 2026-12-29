@@ -5,7 +5,9 @@ import { IS_TWITCH_ONLY } from "../../src/lib/constants";
 
 const noop = vi.fn();
 
-function renderLoginPanel(overrides: Partial<Parameters<typeof LoginPanel>[0]> = {}) {
+function renderLoginPanel(
+  overrides: Partial<Parameters<typeof LoginPanel>[0]> = {},
+) {
   return render(
     <LoginPanel
       twitchConnected={false}

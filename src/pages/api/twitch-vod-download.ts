@@ -35,10 +35,7 @@ async function checkTwitchSession(token: string): Promise<SessionCheck> {
     });
     if (res.ok) return "valid";
     if (res.status === 401 || res.status === 403) return "invalid";
-    console.warn(
-      "[twitch-vod-download] token validation failed:",
-      res.status,
-    );
+    console.warn("[twitch-vod-download] token validation failed:", res.status);
     return "unavailable";
   } catch (error) {
     console.warn("[twitch-vod-download] token validation unavailable:", error);
@@ -76,7 +73,10 @@ async function gateRequest(
 
   const videoId = url.searchParams.get("video_id")?.trim();
   if (!videoId || !/^\d+$/.test(videoId)) {
-    return json({ error: "Valid video_id parameter required" }, { status: 400 });
+    return json(
+      { error: "Valid video_id parameter required" },
+      { status: 400 },
+    );
   }
 
   const twitchToken = cookies.get("twitch_token")?.value;

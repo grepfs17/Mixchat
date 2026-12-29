@@ -64,9 +64,7 @@ export default function LinkChannelPicker({
                 <div className="ytlinker-channel-display-name">
                   {channel.displayName}
                 </div>
-                <div className="ytlinker-channel-username">
-                  @{channel.name}
-                </div>
+                <div className="ytlinker-channel-username">@{channel.name}</div>
               </div>
             </button>
           ))

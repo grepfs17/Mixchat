@@ -192,9 +192,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       }
     }
     const error =
-      typeof body.error === "string"
-        ? body.error.slice(0, 500)
-        : undefined;
+      typeof body.error === "string" ? body.error.slice(0, 500) : undefined;
     const ok = ackPollCommand(access.key, body.commandId, poll, error);
     if (!ok) return json({ error: "Unknown command" }, 409);
     return relayResponse(getPollRelay(access.key));

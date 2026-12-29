@@ -23,10 +23,18 @@ function isPlayBody(value: unknown): value is PlayBody {
   if (typeof v.currentIndex !== "number" || !Number.isInteger(v.currentIndex)) {
     return false;
   }
-  if (v.durationSec !== undefined && (typeof v.durationSec !== "number" || v.durationSec < 0)) {
+  if (
+    v.durationSec !== undefined &&
+    (typeof v.durationSec !== "number" || v.durationSec < 0)
+  ) {
     return false;
   }
-  if (v.status !== undefined && v.status !== "playing" && v.status !== "played" && v.status !== "skipped") {
+  if (
+    v.status !== undefined &&
+    v.status !== "playing" &&
+    v.status !== "played" &&
+    v.status !== "skipped"
+  ) {
     return false;
   }
   if (v.isPlaying !== undefined && typeof v.isPlaying !== "boolean") {
@@ -45,7 +53,9 @@ type PlayResult = { currentIndex: number; item: SongQueueItem | undefined };
 
 export const POST: APIRoute = async ({ request, params, cookies }) => {
   const sessionId = params.sessionId || "";
-  if (!checkRateLimit(`${clientAddress(request)}:song-queue-play`, 120, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:song-queue-play`, 120, 60_000)
+  ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
   let body: unknown;
@@ -112,5 +122,9 @@ export const POST: APIRoute = async ({ request, params, cookies }) => {
       return json({ error: "Forbidden" }, 403);
     return json({ error: "Session already ended" }, 410);
   }
-  return json({ ok: true, currentIndex: res.result.currentIndex, item: res.result.item });
+  return json({
+    ok: true,
+    currentIndex: res.result.currentIndex,
+    item: res.result.item,
+  });
 };

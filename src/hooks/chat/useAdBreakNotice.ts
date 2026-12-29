@@ -153,7 +153,10 @@ export function useAdBreakNotice({
     setSnoozing(true);
     setError(null);
     try {
-      const next = await snoozeTwitchNextAd(broadcasterId, schedule ?? undefined);
+      const next = await snoozeTwitchNextAd(
+        broadcasterId,
+        schedule ?? undefined,
+      );
       setSchedule(next);
       // The new timestamp is outside the dismissed key, so the banner stays.
       setDismissedNextAdAt(null);

@@ -106,12 +106,12 @@ describe("Stream tools navigation", () => {
 
     const row = screen.getByText("Poll").closest("li");
     expect(row).toBeTruthy();
-    fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Open" }));
+    fireEvent.click(
+      within(row as HTMLElement).getByRole("button", { name: "Open" }),
+    );
 
     expect(screen.getByText("Question")).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "Start poll" }),
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start poll" })).toBeTruthy();
   });
 
   it("switches panels when a new tool is requested while open", () => {
@@ -143,7 +143,9 @@ describe("Stream tools moderator access", () => {
   it("opens a modal summarising what moderators can and cannot do", () => {
     renderModal();
 
-    fireEvent.click(screen.getByRole("button", { name: "What can moderators do?" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "What can moderators do?" }),
+    );
 
     const dialog = screen.getByRole("dialog", {
       name: "What moderators can do",
@@ -164,7 +166,9 @@ describe("Stream tools moderator access", () => {
   it("closes the info dialog on Escape before Stream tools", () => {
     const props = renderModal();
 
-    fireEvent.click(screen.getByRole("button", { name: "What can moderators do?" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "What can moderators do?" }),
+    );
     expect(
       screen.getByRole("dialog", { name: "What moderators can do" }),
     ).toBeTruthy();
@@ -187,7 +191,9 @@ describe("Stream tools moderator access", () => {
     expect(
       screen.queryByRole("button", { name: "What can moderators do?" }),
     ).toBeNull();
-    expect(screen.getByText(/controlling stream tools as a moderator/i)).toBeTruthy();
+    expect(
+      screen.getByText(/controlling stream tools as a moderator/i),
+    ).toBeTruthy();
   });
 });
 
@@ -251,7 +257,9 @@ describe("Stream tools moderator selection", () => {
     expect(
       screen.getByRole("radio", { name: "Only selected moderators" }),
     ).not.toBeChecked();
-    expect(screen.queryByRole("group", { name: "Select moderators" })).toBeNull();
+    expect(
+      screen.queryByRole("group", { name: "Select moderators" }),
+    ).toBeNull();
   });
 
   it("lists moderators and saves the ones the streamer picks", async () => {

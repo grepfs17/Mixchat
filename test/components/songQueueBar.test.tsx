@@ -23,7 +23,9 @@ function makeItem(overrides: Partial<SongQueueItem> = {}): SongQueueItem {
   };
 }
 
-function makeQueue(overrides: Partial<UseSongQueueResult> = {}): UseSongQueueResult {
+function makeQueue(
+  overrides: Partial<UseSongQueueResult> = {},
+): UseSongQueueResult {
   return {
     phase: "open",
     config: {
@@ -50,8 +52,15 @@ function makeQueue(overrides: Partial<UseSongQueueResult> = {}): UseSongQueueRes
     },
     session: null,
     currentItem: makeItem(),
-    items: [makeItem(), makeItem({ id: "i2" }), makeItem({ id: "i3", videoId: "AAAAAAAAAAA" })],
-    pending: [makeItem({ id: "i2" }), makeItem({ id: "i3", videoId: "AAAAAAAAAAA" })],
+    items: [
+      makeItem(),
+      makeItem({ id: "i2" }),
+      makeItem({ id: "i3", videoId: "AAAAAAAAAAA" }),
+    ],
+    pending: [
+      makeItem({ id: "i2" }),
+      makeItem({ id: "i3", videoId: "AAAAAAAAAAA" }),
+    ],
     history: [],
     loading: false,
     error: null,
@@ -90,25 +99,47 @@ beforeEach(() => {
 
 describe("SongQueueMinimizedBar", () => {
   it("renders the now-playing title from the current item", () => {
-    render(<SongQueueMinimizedBar queue={makeQueue()} onOpen={vi.fn()} onEnd={vi.fn()} />);
-    expect(screen.getAllByText(/Never Gonna Give You Up/).length).toBeGreaterThanOrEqual(1);
+    render(
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getAllByText(/Never Gonna Give You Up/).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("renders the queued-count subheader", () => {
-    render(<SongQueueMinimizedBar queue={makeQueue()} onOpen={vi.fn()} onEnd={vi.fn()} />);
+    render(
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    );
     expect(screen.getByText(/2 queued · 0 played/)).toBeInTheDocument();
   });
 
   it("calls onOpen when the title is clicked", () => {
     const onOpen = vi.fn();
-    render(<SongQueueMinimizedBar queue={makeQueue()} onOpen={onOpen} onEnd={vi.fn()} />);
+    render(
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={onOpen}
+        onEnd={vi.fn()}
+      />,
+    );
     fireEvent.click(screen.getByTitle("Open song queue in Stream tools"));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it("wires the next/prev/end buttons to the hook", () => {
     const queue = makeQueue();
-    render(<SongQueueMinimizedBar queue={queue} onOpen={vi.fn()} onEnd={vi.fn()} />);
+    render(
+      <SongQueueMinimizedBar queue={queue} onOpen={vi.fn()} onEnd={vi.fn()} />,
+    );
     fireEvent.click(screen.getByTitle("Next"));
     fireEvent.click(screen.getByTitle("Previous"));
     expect(queue.next).toHaveBeenCalledTimes(1);
@@ -117,7 +148,13 @@ describe("SongQueueMinimizedBar", () => {
 
   it("calls onEnd when the end button is clicked", () => {
     const onEnd = vi.fn();
-    render(<SongQueueMinimizedBar queue={makeQueue()} onOpen={vi.fn()} onEnd={onEnd} />);
+    render(
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={vi.fn()}
+        onEnd={onEnd}
+      />,
+    );
     fireEvent.click(screen.getByTitle("End queue"));
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
@@ -128,7 +165,9 @@ describe("SongQueueMinimizedBar", () => {
       <SongQueueMinimizedBar queue={queue} onOpen={vi.fn()} onEnd={vi.fn()} />,
     );
     // Player is always in the DOM but body is collapsed
-    expect(container.querySelector(".song-queue-bar-player")).toBeInTheDocument();
+    expect(
+      container.querySelector(".song-queue-bar-player"),
+    ).toBeInTheDocument();
     // Chevron says "Expand queue bar" because it starts collapsed
     const expandBtn = screen.getByLabelText("Expand queue bar");
     fireEvent.click(expandBtn);
@@ -141,7 +180,11 @@ describe("SongQueueMinimizedBar", () => {
 
   it("toggles the expand state when the chevron is clicked", () => {
     const { container } = render(
-      <SongQueueMinimizedBar queue={makeQueue()} onOpen={vi.fn()} onEnd={vi.fn()} />,
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={vi.fn()}
+        onEnd={vi.fn()}
+      />,
     );
     // Starts collapsed
     expect(screen.getByLabelText("Expand queue bar")).toBeInTheDocument();
@@ -155,7 +198,9 @@ describe("SongQueueMinimizedBar", () => {
 
   it("disables next/prev when there is no current item", () => {
     const queue = makeQueue({ currentItem: undefined, items: [] });
-    render(<SongQueueMinimizedBar queue={queue} onOpen={vi.fn()} onEnd={vi.fn()} />);
+    render(
+      <SongQueueMinimizedBar queue={queue} onOpen={vi.fn()} onEnd={vi.fn()} />,
+    );
     expect(screen.getByTitle("Next")).toBeDisabled();
     expect(screen.getByTitle("Previous")).toBeDisabled();
   });
@@ -166,7 +211,13 @@ describe("SongQueueMinimizedBar", () => {
       value: { writeText: write },
       configurable: true,
     });
-    render(<SongQueueMinimizedBar queue={makeQueue()} onOpen={vi.fn()} onEnd={vi.fn()} />);
+    render(
+      <SongQueueMinimizedBar
+        queue={makeQueue()}
+        onOpen={vi.fn()}
+        onEnd={vi.fn()}
+      />,
+    );
     fireEvent.click(screen.getByTitle("Copy public link"));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     const url = write.mock.calls[0]?.[0] as string;
@@ -183,7 +234,9 @@ describe("SongQueueMinimizedBar", () => {
       />,
     );
     expect(
-      container.querySelector(".song-queue-bar-player .song-queue-player-iframe"),
+      container.querySelector(
+        ".song-queue-bar-player .song-queue-player-iframe",
+      ),
     ).toBeInTheDocument();
     unmount();
 
@@ -220,7 +273,9 @@ describe("SongQueueMinimizedBar", () => {
     // Server controls and shared volume stay available to moderators.
     fireEvent.click(screen.getByTitle("Next"));
     expect(queue.next).toHaveBeenCalledTimes(1);
-    fireEvent.change(screen.getByLabelText("Volume"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Volume"), {
+      target: { value: "40" },
+    });
     expect(queue.setVolume).toHaveBeenCalledWith(40);
   });
 
@@ -260,7 +315,9 @@ describe("SongQueueMinimizedBar", () => {
     // Bar unmounts at the chrome layer for ended; when still mounted with a
     // non-open phase it must not keep driving playback.
     expect(
-      document.querySelector('[data-testid="song-queue-bar"]')?.getAttribute("data-phase"),
+      document
+        .querySelector('[data-testid="song-queue-bar"]')
+        ?.getAttribute("data-phase"),
     ).toBe("ended");
   });
 });

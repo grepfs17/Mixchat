@@ -11,10 +11,9 @@ vi.mock("../../../src/lib/rateLimit", () => ({
 }));
 
 vi.mock("../../../src/lib/songQueue/oembed", async () => {
-  const actual =
-    await vi.importActual<typeof import("../../../src/lib/songQueue/oembed")>(
-      "../../../src/lib/songQueue/oembed",
-    );
+  const actual = await vi.importActual<
+    typeof import("../../../src/lib/songQueue/oembed")
+  >("../../../src/lib/songQueue/oembed");
   return {
     ...actual,
     fetchVideoMeta: vi.fn(),
@@ -25,15 +24,26 @@ vi.mock("../../../src/server/songQueueConfig", () => ({
   getSongQueueStoreOptions: () => ({ baseDir }),
 }));
 
-import { fetchVideoMeta, VideoValidationError } from "../../../src/lib/songQueue/oembed";
+import {
+  fetchVideoMeta,
+  VideoValidationError,
+} from "../../../src/lib/songQueue/oembed";
 import { POST as createSession } from "../../../src/pages/api/song-queue/index";
-import { GET as ownerGet, DELETE as closeSession } from "../../../src/pages/api/song-queue/[sessionId]";
+import {
+  GET as ownerGet,
+  DELETE as closeSession,
+} from "../../../src/pages/api/song-queue/[sessionId]";
 import { POST as appendItem } from "../../../src/pages/api/song-queue/[sessionId]/items";
-import { PATCH as updateItem, DELETE as deleteItem } from "../../../src/pages/api/song-queue/[sessionId]/items/[itemId]";
+import {
+  PATCH as updateItem,
+  DELETE as deleteItem,
+} from "../../../src/pages/api/song-queue/[sessionId]/items/[itemId]";
 import { POST as playItem } from "../../../src/pages/api/song-queue/[sessionId]/play";
 import { GET as publicGet } from "../../../src/pages/api/song-queue/[sessionId]/public";
 
-const mockedFetchVideoMeta = fetchVideoMeta as unknown as ReturnType<typeof vi.fn>;
+const mockedFetchVideoMeta = fetchVideoMeta as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 function makeRequest(
   url: string,
@@ -141,7 +151,9 @@ describe("POST /api/song-queue", () => {
 
   it("rejects an invalid body", async () => {
     const res = await createSession(
-      makeContext(makeRequest("http://localhost/api/song-queue", { title: 123 })),
+      makeContext(
+        makeRequest("http://localhost/api/song-queue", { title: 123 }),
+      ),
     );
     expect(res.status).toBe(400);
   });
@@ -150,7 +162,15 @@ describe("POST /api/song-queue", () => {
 describe("GET /api/song-queue/:sessionId (owner)", () => {
   it("returns the session for the right token", async () => {
     const { sessionId, ownerToken } = await createTestSession();
-    const res = await ownerGet(makeContext(ownerGetRequest(`http://localhost/api/song-queue/${sessionId}`, ownerToken), { sessionId }));
+    const res = await ownerGet(
+      makeContext(
+        ownerGetRequest(
+          `http://localhost/api/song-queue/${sessionId}`,
+          ownerToken,
+        ),
+        { sessionId },
+      ),
+    );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.sessionId).toBe(sessionId);
@@ -159,10 +179,9 @@ describe("GET /api/song-queue/:sessionId (owner)", () => {
   it("returns 401 when the token is missing", async () => {
     const { sessionId } = await createTestSession();
     const res = await ownerGet(
-      makeContext(
-        new Request(`http://localhost/api/song-queue/${sessionId}`),
-        { sessionId },
-      ),
+      makeContext(new Request(`http://localhost/api/song-queue/${sessionId}`), {
+        sessionId,
+      }),
     );
     expect(res.status).toBe(401);
   });
@@ -433,7 +452,10 @@ describe("DELETE /api/song-queue/:sessionId (close)", () => {
     const { sessionId, ownerToken } = await createTestSession();
     const res = await closeSession(
       makeContext(
-        authedDelete(`http://localhost/api/song-queue/${sessionId}`, ownerToken),
+        authedDelete(
+          `http://localhost/api/song-queue/${sessionId}`,
+          ownerToken,
+        ),
         { sessionId },
       ),
     );
@@ -482,7 +504,10 @@ describe("GET /api/song-queue/:sessionId/public", () => {
     const body = await res.json();
     expect(body.title).toBe("Test");
     expect(body.items).toHaveLength(1);
-    expect(body.items[0].submitter).toEqual({ author: "Alice", platform: "twitch" });
+    expect(body.items[0].submitter).toEqual({
+      author: "Alice",
+      platform: "twitch",
+    });
     expect(body.version).toBeGreaterThan(0);
   });
 
@@ -517,7 +542,10 @@ describe("GET /api/song-queue/:sessionId/public", () => {
     const { sessionId, ownerToken } = await createTestSession(true);
     await closeSession(
       makeContext(
-        authedDelete(`http://localhost/api/song-queue/${sessionId}`, ownerToken),
+        authedDelete(
+          `http://localhost/api/song-queue/${sessionId}`,
+          ownerToken,
+        ),
         { sessionId },
       ),
     );

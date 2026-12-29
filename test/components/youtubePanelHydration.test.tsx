@@ -43,9 +43,9 @@ describe("YouTubePanel embed hydration", () => {
     await waitFor(() => {
       expect(container.querySelector("iframe")).not.toBeNull();
     });
-    expect(
-      container.querySelector("iframe")?.getAttribute("src"),
-    ).toContain("youtube.com/live_chat");
+    expect(container.querySelector("iframe")?.getAttribute("src")).toContain(
+      "youtube.com/live_chat",
+    );
 
     container.remove();
   });

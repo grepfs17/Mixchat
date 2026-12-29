@@ -23,16 +23,18 @@ import {
 import { subscribeTo7TVChannelUpdates } from "./7tv";
 import { migrateEmoteCachesFromLocalStorage } from "./emoteStorage";
 
-export type {
-  EmotesBySource,
-} from "./types";
+export type { EmotesBySource } from "./types";
 
 export { parseMessageWithEmotes } from "./parser";
 export { applyMentionColors } from "./parser";
 export { tokenizeThirdPartyEmotesForYoutube } from "./parser";
 export type { YoutubeEmoteToken } from "./parser";
 
-export { describeEffects, normalizeEffects, isFfzEffectWord } from "./modifiers";
+export {
+  describeEffects,
+  normalizeEffects,
+  isFfzEffectWord,
+} from "./modifiers";
 export type { EmoteEffect } from "./modifiers";
 
 export { getEmoteUsage } from "./usage";

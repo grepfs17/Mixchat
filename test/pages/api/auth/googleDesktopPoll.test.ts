@@ -4,8 +4,7 @@ vi.mock("astro", () => ({
   APIRoute: {} as any,
 }));
 
-const POLL_ROUTE =
-  "../../../../src/pages/api/auth/google/desktop/poll";
+const POLL_ROUTE = "../../../../src/pages/api/auth/google/desktop/poll";
 const HANDOFF = "../../../../src/server/googleHandoff";
 
 async function loadPoll() {
@@ -29,7 +28,11 @@ describe("POST /api/auth/google/desktop/poll", () => {
     const { POST } = await import(POLL_ROUTE);
     const request = new Request(
       "http://localhost/api/auth/google/desktop/poll",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      },
     );
     const res = await POST({ request, cookies: { set: vi.fn() } } as any);
     expect(res.status).toBe(404);
@@ -39,7 +42,11 @@ describe("POST /api/auth/google/desktop/poll", () => {
     const POST = await loadPoll();
     const request = new Request(
       "http://localhost/api/auth/google/desktop/poll",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" },
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      },
     );
     const res = await POST({ request, cookies: { set: vi.fn() } } as any);
     expect(res.status).toBe(400);
@@ -124,10 +131,7 @@ describe("POST /api/auth/google/desktop/poll", () => {
     expect(body.session.userId).toBe("u1");
 
     const cookieNames = set.mock.calls.map((call) => call[0]);
-    expect(cookieNames).toEqual([
-      "youtube_token",
-      "youtube_refresh_token",
-    ]);
+    expect(cookieNames).toEqual(["youtube_token", "youtube_refresh_token"]);
     expect(set.mock.calls[0][1]).toBe("access-token");
     expect(set.mock.calls[0][2]).toMatchObject({
       httpOnly: true,

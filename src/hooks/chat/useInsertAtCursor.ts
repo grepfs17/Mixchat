@@ -89,5 +89,10 @@ export function useInsertAtCursor({
     [message, setMessage, inputRef, focusInput],
   );
 
-  return { insertWithPrefix, insertAtPosition, replaceCurrentWord, insertMention };
+  return {
+    insertWithPrefix,
+    insertAtPosition,
+    replaceCurrentWord,
+    insertMention,
+  };
 }

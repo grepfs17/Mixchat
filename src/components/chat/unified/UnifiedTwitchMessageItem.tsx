@@ -86,13 +86,16 @@ function UnifiedTwitchMessageItemBase({
  * Twitch message item for the merged chat surface, with a `PlatformTag`.
  * `unifyChatEnabled` selects this vs. `DisplayTwitchMessageItem`.
  */
-export const UnifiedTwitchMessageItem = memo(UnifiedTwitchMessageItemBase, (prev, next) => {
-  return (
-    prev.entry === next.entry &&
-    prev.entry.msg.id === next.entry.msg.id &&
-    prev.index === next.index &&
-    prev.currentUserDisplayName === next.currentUserDisplayName &&
-    prev.mentionColors === next.mentionColors &&
-    prev.showFirstMessage === next.showFirstMessage
-  );
-});
+export const UnifiedTwitchMessageItem = memo(
+  UnifiedTwitchMessageItemBase,
+  (prev, next) => {
+    return (
+      prev.entry === next.entry &&
+      prev.entry.msg.id === next.entry.msg.id &&
+      prev.index === next.index &&
+      prev.currentUserDisplayName === next.currentUserDisplayName &&
+      prev.mentionColors === next.mentionColors &&
+      prev.showFirstMessage === next.showFirstMessage
+    );
+  },
+);

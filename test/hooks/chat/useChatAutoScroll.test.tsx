@@ -51,7 +51,14 @@ function createContainer() {
   );
 
   // Cast so TS allows assignment to the redefined properties.
-  return { el: el as any as HTMLDivElement & { scrollHeight: number; scrollTop: number; clientHeight: number }, listeners };
+  return {
+    el: el as any as HTMLDivElement & {
+      scrollHeight: number;
+      scrollTop: number;
+      clientHeight: number;
+    },
+    listeners,
+  };
 }
 
 /**
@@ -164,7 +171,12 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 0;
 
     // Add a new message
-    rerender({ messages: [{ id: "a", text: "hello" }, { id: "b", text: "world" }] });
+    rerender({
+      messages: [
+        { id: "a", text: "hello" },
+        { id: "b", text: "world" },
+      ],
+    });
 
     // scrollTop should NOT be set yet (deferred to rAF)
     expect(container.el.scrollTop).toBe(0);
@@ -183,9 +195,7 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 0;
     container.el.clientHeight = 400;
 
-    const { result, rerender } = renderAutoScroll(container.el, [
-      { id: "a" },
-    ]);
+    const { result, rerender } = renderAutoScroll(container.el, [{ id: "a" }]);
 
     // Flush the initial auto-scroll rAFs so isAutoScrollingRef is cleared
     flushAllRAF();
@@ -333,7 +343,8 @@ describe("useChatAutoScroll", () => {
     expect(result.current.newMessagesCount).toBe(1);
 
     // User scrolls to bottom
-    container.el.scrollTop = container.el.scrollHeight - container.el.clientHeight;
+    container.el.scrollTop =
+      container.el.scrollHeight - container.el.clientHeight;
     act(() => handler(new Event("scroll")));
     expect(result.current.isAtBottom).toBe(true);
     expect(result.current.newMessagesCount).toBe(0);
@@ -373,9 +384,7 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 1000 - 400; // at bottom
     container.el.clientHeight = 400;
 
-    const { rerender } = renderAutoScroll(container.el, [
-      { id: "a" },
-    ]);
+    const { rerender } = renderAutoScroll(container.el, [{ id: "a" }]);
 
     // Add new message to trigger auto-scroll
     rerender({ messages: [{ id: "a" }, { id: "b" }] });
@@ -429,7 +438,10 @@ describe("useChatAutoScroll", () => {
     );
 
     rerender({
-      messages: [{ id: "a", text: "first" }, { id: "b", text: "second\nthird\nfourth" }],
+      messages: [
+        { id: "a", text: "first" },
+        { id: "b", text: "second\nthird\nfourth" },
+      ],
     });
 
     // The rAF callback was called inline by our mock above,
@@ -478,9 +490,7 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 0;
     container.el.clientHeight = 400;
 
-    const { rerender } = renderAutoScroll(container.el, [
-      { id: "initial" },
-    ]);
+    const { rerender } = renderAutoScroll(container.el, [{ id: "initial" }]);
 
     // Simulate rapid message arrivals
     for (let i = 0; i < 5; i++) {
@@ -504,7 +514,9 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 1000 - 400;
     container.el.clientHeight = 400;
 
-    const oldMessages = Array.from({ length: 150 }, (_, i) => ({ id: `old${i}` }));
+    const oldMessages = Array.from({ length: 150 }, (_, i) => ({
+      id: `old${i}`,
+    }));
     const { result, rerender } = renderAutoScroll(container.el, oldMessages);
 
     // Clear initial rAF
@@ -590,7 +602,8 @@ describe("useChatAutoScroll", () => {
     const { unmount } = renderAutoScroll(container.el, [{ id: "a" }]);
 
     expect(resizeObserverDisconnects.length).toBeGreaterThanOrEqual(1);
-    const disconnect = resizeObserverDisconnects[resizeObserverDisconnects.length - 1];
+    const disconnect =
+      resizeObserverDisconnects[resizeObserverDisconnects.length - 1];
 
     unmount();
 
@@ -603,9 +616,7 @@ describe("useChatAutoScroll", () => {
     container.el.scrollTop = 500 - 400;
     container.el.clientHeight = 400;
 
-    const { rerender } = renderAutoScroll(container.el, [
-      { id: "a" },
-    ]);
+    const { rerender } = renderAutoScroll(container.el, [{ id: "a" }]);
 
     // Trigger auto-scroll (sets isAutoScrollingRef = true)
     rerender({ messages: [{ id: "a" }, { id: "b" }] });

@@ -64,9 +64,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.getByTitle("Timeout"),
-      ).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
       expect(screen.getByTitle(/Ban \(this chat\)/)).toBeInTheDocument();
     });
 
@@ -78,9 +76,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.queryByTitle("Delete message")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle(/Ban \(this chat\)/)).not.toBeInTheDocument();
     });
 
@@ -109,9 +105,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle(/Ban \(this chat\)/)).not.toBeInTheDocument();
     });
 
@@ -127,9 +121,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle(/Ban \(this chat\)/)).not.toBeInTheDocument();
     });
 
@@ -146,9 +138,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle(/Ban \(this chat\)/)).not.toBeInTheDocument();
     });
 
@@ -183,7 +173,10 @@ describe("YouTube Moderator Mode", () => {
       const onTimeoutMenu = vi.fn();
       render(
         withModeration(
-          <YouTubeMessageContent msg={makeYTMsg()} onTimeoutMenu={onTimeoutMenu} />,
+          <YouTubeMessageContent
+            msg={makeYTMsg()}
+            onTimeoutMenu={onTimeoutMenu}
+          />,
           {
             isYouTubeModerator: true,
             youtubeModModeActive: true,
@@ -193,9 +186,7 @@ describe("YouTube Moderator Mode", () => {
           },
         ),
       );
-      fireEvent.click(
-        screen.getByTitle("Timeout"),
-      );
+      fireEvent.click(screen.getByTitle("Timeout"));
       expect(onTimeout).not.toHaveBeenCalled();
       expect(onTimeoutMenu).toHaveBeenCalledWith(expect.anything());
     });
@@ -267,9 +258,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.getByTitle("Timeout"),
-      ).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
       expect(screen.getByTitle(/Ban \(this chat\)/)).toBeInTheDocument();
     });
 
@@ -301,9 +290,7 @@ describe("YouTube Moderator Mode", () => {
           },
         ),
       );
-      const timeoutBtn = screen.getByTitle(
-        "Timeout",
-      );
+      const timeoutBtn = screen.getByTitle("Timeout");
       fireEvent.click(timeoutBtn);
       expect(onTimeoutMenu).toHaveBeenCalledWith(
         expect.any(Number),
@@ -327,9 +314,7 @@ describe("YouTube Moderator Mode", () => {
         }),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
     });
   });
 

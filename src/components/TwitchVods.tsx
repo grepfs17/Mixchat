@@ -352,7 +352,7 @@ function VodList({
       if (!ownsRequest) return;
       const nextVideos = Array.isArray(data.videos) ? data.videos : [];
       setVideos((prev) => (ownsRequest ? [...prev, ...nextVideos] : prev));
-      setCursor((prev) => (ownsRequest ? data.cursor ?? null : prev));
+      setCursor((prev) => (ownsRequest ? (data.cursor ?? null) : prev));
     } catch (err) {
       const ownsRequest =
         !controller.signal.aborted && abortRef.current === controller;
@@ -522,7 +522,7 @@ function ClipList({
       if (!ownsRequest) return;
       const nextClips = Array.isArray(data.clips) ? data.clips : [];
       setClips((prev) => (ownsRequest ? [...prev, ...nextClips] : prev));
-      setCursor((prev) => (ownsRequest ? data.cursor ?? null : prev));
+      setCursor((prev) => (ownsRequest ? (data.cursor ?? null) : prev));
     } catch (err) {
       const ownsRequest =
         !controller.signal.aborted && abortRef.current === controller;

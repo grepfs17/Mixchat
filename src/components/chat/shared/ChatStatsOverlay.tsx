@@ -61,7 +61,11 @@ function UserChip({ user }: { user: ChatStatUser }) {
       title={`${user.author} · ${user.count} message${user.count === 1 ? "" : "s"}`}
     >
       {user.authorAvatar ? (
-        <img src={user.authorAvatar} alt="" className="chat-stats-user-avatar" />
+        <img
+          src={user.authorAvatar}
+          alt=""
+          className="chat-stats-user-avatar"
+        />
       ) : (
         platformIcon(user.platform)
       )}
@@ -235,7 +239,10 @@ function ChatStatsIgnoredSection({
   if (ignoredUserCounts.size === 0) return null;
 
   const entries = Array.from(ignoredUserCounts.entries());
-  const hiddenTotal = entries.reduce((total, [, user]) => total + user.count, 0);
+  const hiddenTotal = entries.reduce(
+    (total, [, user]) => total + user.count,
+    0,
+  );
 
   return (
     <div className="chat-stats-ignored">
@@ -303,9 +310,7 @@ function RepeatedSectionHeader({
         aria-expanded={repeatedOpen}
       >
         {repeatedOpen ? <MdExpandLess size={16} /> : <MdExpandMore size={16} />}
-        <span className="chat-stats-section-title">
-          Most repeated messages
-        </span>
+        <span className="chat-stats-section-title">Most repeated messages</span>
         <span className="chat-stats-section-count">{repeatedTotal}</span>
       </button>
       {onResetEntries && repeatedTotal > 0 && (
@@ -388,9 +393,7 @@ function RepeatedMessagesList({
               ) : (
                 <MdContentCopy size={12} />
               )}
-              <span>
-                {copiedKey === entry.key ? "Copied" : "Copy names"}
-              </span>
+              <span>{copiedKey === entry.key ? "Copied" : "Copy names"}</span>
             </button>
           </div>
         </div>
@@ -457,9 +460,7 @@ export default function ChatStatsOverlay({
   }, [confirmReset, onResetEntries]);
 
   const handleCopyUsers = useCallback((key: string, users: ChatStatUser[]) => {
-    const text = users
-      .map((user) => user.author.replace(/^@+/, ""))
-      .join("\n");
+    const text = users.map((user) => user.author.replace(/^@+/, "")).join("\n");
     navigator.clipboard
       .writeText(text)
       .then(() => {
@@ -522,10 +523,7 @@ export default function ChatStatsOverlay({
         onTimeWindowChange={onTimeWindowChange}
       />
 
-      <ChatStatsSummary
-        chatters={chatters}
-        totalMessages={totalMessages}
-      />
+      <ChatStatsSummary chatters={chatters} totalMessages={totalMessages} />
 
       <div className="chat-stats-body custom-scrollbar">
         {loading && (

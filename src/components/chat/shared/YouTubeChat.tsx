@@ -7,7 +7,10 @@ import { useLazyChatHistory } from "../../../hooks/chat/useLazyChatHistory";
 import { useFirstMessageIds } from "../../../hooks/chat/useFirstMessageIds";
 import { saveMessage } from "../../../lib/chatHistoryStorage";
 import { YouTubeMessageContent } from "./YouTubeMessageContent";
-import type { MessagePart, YTMessage as UnifiedYTMessage } from "../unified/types";
+import type {
+  MessagePart,
+  YTMessage as UnifiedYTMessage,
+} from "../unified/types";
 
 /**
  * Standalone YouTubeChat's message type mirrors the SSE stream shape.
@@ -357,9 +360,7 @@ export default function YouTubeChat({
     return older.length === 0 ? mergedMessages : [...older, ...mergedMessages];
   }, [olderMessages, mergedMessages]);
 
-  const streamStartMs = streamStartedAt
-    ? streamStartedAt.getTime()
-    : undefined;
+  const streamStartMs = streamStartedAt ? streamStartedAt.getTime() : undefined;
   const firstScanScope = `${channel ?? ""}:${streamStartMs ?? "session"}`;
   const firstScanItems = useMemo(
     () =>
@@ -411,7 +412,10 @@ export default function YouTubeChat({
       const sseUrl = `/api/youtube-stream-chat?videoId=${encodeURIComponent(videoId)}`;
 
       try {
-        const probeRes = await fetch(sseUrl, { method: "GET", signal: probeAbort.signal });
+        const probeRes = await fetch(sseUrl, {
+          method: "GET",
+          signal: probeAbort.signal,
+        });
         if (!probeRes.ok) {
           let errorMsg = `Connection failed (${probeRes.status})`;
           try {
@@ -567,8 +571,7 @@ export default function YouTubeChat({
       es.addEventListener("update", (e: Event) => {
         if (!isMounted) return;
         const payload = JSON.parse((e as MessageEvent).data) as
-          | ChatMessage
-          | { message: ChatMessage; previousId?: string };
+          ChatMessage | { message: ChatMessage; previousId?: string };
         const msg = "message" in payload ? payload.message : payload;
         const previousId =
           "previousId" in payload ? payload.previousId : undefined;
@@ -719,8 +722,8 @@ export default function YouTubeChat({
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
       }
-    };    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [videoId, reloadKey, authUserId]);
+    }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [videoId, reloadKey, authUserId]);
 
   // Track whether the view is pinned to the bottom so auto-scroll does not
   // fight the user reading older history.

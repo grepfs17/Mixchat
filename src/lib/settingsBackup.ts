@@ -83,8 +83,7 @@ const BACKUP_KEY_COMPAT_MAP: Record<string, string> = {
   mixchat_watched_streamers: "mixchat_watched_streamers:v1",
   mixchat_youtube_links: "mixchat_youtube_links:v1",
   mixchat_giveaway_history: "mixchat_giveaway_history:v1",
-  mixchat_song_queue_past_playlists:
-    "mixchat_song_queue_past_playlists:v1",
+  mixchat_song_queue_past_playlists: "mixchat_song_queue_past_playlists:v1",
   mixchat_event_sounds: "mixchat_event_sounds:v1",
   mixchat_notified_streamers: "mixchat_notified_streamers:v1",
   mixchat_default_hls_quality: "mixchat_default_resolution",

@@ -48,10 +48,7 @@ const player = {
 };
 
 class MockTwitchEmbed {
-  constructor(
-    _elementId: string,
-    options: Record<string, unknown>,
-  ) {
+  constructor(_elementId: string, options: Record<string, unknown>) {
     embedOptions.push(options);
   }
 
@@ -119,9 +116,7 @@ describe("Twitch embed default resolution", () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(setQuality).toHaveBeenCalledWith(QUALITIES[1]),
-    );
+    await waitFor(() => expect(setQuality).toHaveBeenCalledWith(QUALITIES[1]));
 
     setQuality.mockClear();
     rerender(
@@ -132,9 +127,7 @@ describe("Twitch embed default resolution", () => {
       />,
     );
 
-    await waitFor(() =>
-      expect(setQuality).toHaveBeenCalledWith(QUALITIES[2]),
-    );
+    await waitFor(() => expect(setQuality).toHaveBeenCalledWith(QUALITIES[2]));
 
     unmount();
   });

@@ -47,9 +47,7 @@ export default function LoadingScreen({ steps }: LoadingScreenProps) {
 
   const statusLabel =
     activeStep?.label ??
-    (allComplete
-      ? "Ready"
-      : (steps[steps.length - 1]?.label ?? "Loading"));
+    (allComplete ? "Ready" : (steps[steps.length - 1]?.label ?? "Loading"));
   const statusDetail =
     activeStep?.detail ?? (allComplete ? "Opening Mixchat" : "");
 
@@ -102,7 +100,11 @@ export default function LoadingScreen({ steps }: LoadingScreenProps) {
       <div className="loading-screen__card">
         <Logo className="loading-screen__logo" />
 
-        <div className="loading-screen__status" role="status" aria-live="polite">
+        <div
+          className="loading-screen__status"
+          role="status"
+          aria-live="polite"
+        >
           <span className="loading-screen__status-label">
             {statusLabel}
             {!allComplete && (
@@ -114,7 +116,9 @@ export default function LoadingScreen({ steps }: LoadingScreenProps) {
             )}
           </span>
           {statusDetail && (
-            <span className="loading-screen__status-detail">{statusDetail}</span>
+            <span className="loading-screen__status-detail">
+              {statusDetail}
+            </span>
           )}
         </div>
 

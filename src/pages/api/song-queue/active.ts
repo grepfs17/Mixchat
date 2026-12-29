@@ -18,11 +18,7 @@ import { authorizeChannel } from "../../../server/wheelAuth";
  */
 export const GET: APIRoute = async ({ request, cookies }) => {
   if (
-    !checkRateLimit(
-      `${clientAddress(request)}:song-queue-active`,
-      120,
-      60_000,
-    )
+    !checkRateLimit(`${clientAddress(request)}:song-queue-active`, 120, 60_000)
   ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }

@@ -49,7 +49,8 @@ export default function WheelStage({
     // larger than the box the wheel is actually drawn into.
     const size = canvas.clientWidth || stage.clientWidth;
     if (size <= 0) return;
-    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const dpr =
+      typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
     const ctx = canvas.getContext("2d");
@@ -92,25 +93,28 @@ export default function WheelStage({
     }
   }, []);
 
-  const fadeOutSpinSound = useCallback((delayMs: number, durationMs: number) => {
-    window.setTimeout(() => {
-      const audio = spinAudioRef.current;
-      if (!audio) return;
-      const startVolume = audio.volume;
-      const start = performance.now();
-      const tick = () => {
-        const elapsed = performance.now() - start;
-        const progress = Math.min(elapsed / durationMs, 1);
-        audio.volume = startVolume * (1 - progress);
-        if (progress < 1) {
-          fadeRafRef.current = requestAnimationFrame(tick);
-        } else {
-          audio.pause();
-        }
-      };
-      fadeRafRef.current = requestAnimationFrame(tick);
-    }, delayMs);
-  }, []);
+  const fadeOutSpinSound = useCallback(
+    (delayMs: number, durationMs: number) => {
+      window.setTimeout(() => {
+        const audio = spinAudioRef.current;
+        if (!audio) return;
+        const startVolume = audio.volume;
+        const start = performance.now();
+        const tick = () => {
+          const elapsed = performance.now() - start;
+          const progress = Math.min(elapsed / durationMs, 1);
+          audio.volume = startVolume * (1 - progress);
+          if (progress < 1) {
+            fadeRafRef.current = requestAnimationFrame(tick);
+          } else {
+            audio.pause();
+          }
+        };
+        fadeRafRef.current = requestAnimationFrame(tick);
+      }, delayMs);
+    },
+    [],
+  );
 
   const spin = useCallback(() => {
     if (spinning || options.length === 0 || disabled) return;

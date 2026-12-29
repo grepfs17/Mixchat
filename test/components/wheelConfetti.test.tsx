@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render } from "@testing-library/react";
-import WheelConfetti, { buildConfetti } from "../../src/components/wheel/WheelConfetti";
+import WheelConfetti, {
+  buildConfetti,
+} from "../../src/components/wheel/WheelConfetti";
 
 afterEach(() => {
   delete (window as unknown as Record<string, unknown>).matchMedia;
@@ -48,18 +50,24 @@ describe("WheelConfetti", () => {
     const layer = document.querySelector(".wheel-confetti");
     expect(layer).toBeTruthy();
     expect(layer?.getAttribute("aria-hidden")).toBe("true");
-    expect(document.querySelectorAll(".wheel-confetti__piece")).toHaveLength(12);
+    expect(document.querySelectorAll(".wheel-confetti__piece")).toHaveLength(
+      12,
+    );
   });
 
   it("bakes the fall animation onto each piece", () => {
     render(<WheelConfetti count={4} />);
 
-    const piece = document.querySelector(".wheel-confetti__piece") as HTMLElement;
+    const piece = document.querySelector(
+      ".wheel-confetti__piece",
+    ) as HTMLElement;
     expect(piece).toBeTruthy();
     // The keyframe name itself lives in wheel.css; only these are inline.
     expect(piece.style.animationDelay).toMatch(/^\d+(\.\d+)?s$/);
     expect(Number.parseFloat(piece.style.animationDuration)).toBeGreaterThan(0);
-    expect(piece.style.getPropertyValue("--confetti-drift")).toMatch(/^-?\d+(\.\d+)?px$/);
+    expect(piece.style.getPropertyValue("--confetti-drift")).toMatch(
+      /^-?\d+(\.\d+)?px$/,
+    );
   });
 
   it("renders nothing when the user prefers reduced motion", () => {

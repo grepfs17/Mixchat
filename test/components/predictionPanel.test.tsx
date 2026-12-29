@@ -56,7 +56,9 @@ const resolvedPrediction: PredictionState = {
 
 describe("PredictionPanel", () => {
   it("renders the config form", () => {
-    render(<PredictionPanel prediction={makeCreator()} livePrediction={null} />);
+    render(
+      <PredictionPanel prediction={makeCreator()} livePrediction={null} />,
+    );
 
     expect(screen.getByText("Title")).toBeInTheDocument();
     expect(screen.getByLabelText("Outcome 1")).toBeInTheDocument();
@@ -70,9 +72,7 @@ describe("PredictionPanel", () => {
     const creator = makeCreator();
     render(<PredictionPanel prediction={creator} livePrediction={null} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Start prediction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Start prediction" }));
 
     expect(creator.start).toHaveBeenCalledTimes(1);
   });
@@ -86,14 +86,10 @@ describe("PredictionPanel", () => {
     });
     render(<PredictionPanel prediction={creator} livePrediction={null} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /add outcome/i }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /add outcome/i }));
     expect(creator.addOutcome).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove outcome 1" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove outcome 1" }));
     expect(creator.removeOutcome).toHaveBeenCalledWith(0);
   });
 
@@ -147,9 +143,7 @@ describe("PredictionPanel", () => {
     expect(screen.getByText("5 predictors")).toBeInTheDocument();
     expect(screen.getByText("50 points")).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Lock prediction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Lock prediction" }));
     expect(creator.lock).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -187,9 +181,7 @@ describe("PredictionPanel", () => {
     expect(screen.getByText("Resolved")).toBeInTheDocument();
     expect(screen.getByText("Winner")).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "New prediction" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "New prediction" }));
     expect(creator.startNew).toHaveBeenCalledTimes(1);
   });
 });

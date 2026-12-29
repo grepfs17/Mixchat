@@ -6,7 +6,10 @@ import {
   setAutoDriveBackupStatus,
   useAutoDriveBackup,
 } from "../../../src/hooks/app/useAutoDriveBackup";
-import { backupSettingsToDrive, cancelPendingAutoBackups } from "../../../src/lib/driveSync";
+import {
+  backupSettingsToDrive,
+  cancelPendingAutoBackups,
+} from "../../../src/lib/driveSync";
 
 vi.mock("../../../src/lib/driveSync", () => ({
   backupSettingsToDrive: vi.fn(),

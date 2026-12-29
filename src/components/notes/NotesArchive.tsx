@@ -302,9 +302,7 @@ export default function NotesArchive({
   );
 
   return (
-    <div
-      className={`notes-archive${onClose ? " notes-archive--modal" : ""}`}
-    >
+    <div className={`notes-archive${onClose ? " notes-archive--modal" : ""}`}>
       <header className="notes-archive-header">
         <div className="notes-archive-heading">
           <MdEditNote size={28} className="notes-archive-heading-icon" />

@@ -33,7 +33,10 @@ const JSON_HEADERS = {
   "Content-Type": "application/json",
   "Cache-Control": "public, max-age=60",
 };
-const RATE_LIMIT_HEADERS = { "Content-Type": "application/json", "Retry-After": "60" };
+const RATE_LIMIT_HEADERS = {
+  "Content-Type": "application/json",
+  "Retry-After": "60",
+};
 
 export const GET: APIRoute = async ({ request, url, cookies }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();

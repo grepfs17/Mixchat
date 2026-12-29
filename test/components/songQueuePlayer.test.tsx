@@ -91,7 +91,7 @@ afterEach(() => {
 });
 
 describe("SongQueuePlayer", () => {
-    it("calls loadVideoById for the current item when items change", async () => {
+  it("calls loadVideoById for the current item when items change", async () => {
     const created = installFakeYT();
     const items = [makeItem("a", "AAAAAAAAAAA"), makeItem("b", "BBBBBBBBBBB")];
     render(<SongQueuePlayer items={items} currentIndex={0} />);
@@ -154,9 +154,7 @@ describe("SongQueuePlayer", () => {
 
     // Simulate !songadd: a new item is appended at index 1 while index 0
     // is still playing. loadVideoById must NOT be called again.
-    rerender(
-      <SongQueuePlayer items={[itemA, itemB]} currentIndex={0} />,
-    );
+    rerender(<SongQueuePlayer items={[itemA, itemB]} currentIndex={0} />);
     // Race-safe: positively verify stability before the negative check
     // (vi.waitFor cannot retry on a never-failing toHaveBeenCalled).
     await vi.waitFor(() => {
@@ -168,7 +166,9 @@ describe("SongQueuePlayer", () => {
   it("calls destroy on unmount", async () => {
     const created = installFakeYT();
     const items = [makeItem("a", "AAAAAAAAAAA")];
-    const { unmount } = render(<SongQueuePlayer items={items} currentIndex={0} />);
+    const { unmount } = render(
+      <SongQueuePlayer items={items} currentIndex={0} />,
+    );
     await new Promise((r) => setTimeout(r, 0));
     expect(created[0].destroy).not.toHaveBeenCalled();
     unmount();

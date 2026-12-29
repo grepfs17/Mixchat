@@ -43,7 +43,9 @@ function setup(livePoll: PollState | null = null, canManage = true) {
   return { ...hook, setPoll, onNotify };
 }
 
-function fillValidConfig(result: { current: ReturnType<typeof usePollCreator> }) {
+function fillValidConfig(result: {
+  current: ReturnType<typeof usePollCreator>;
+}) {
   act(() => {
     result.current.setField("title", "Pick one");
     result.current.setChoice(0, "A");
@@ -116,9 +118,7 @@ describe("usePollCreator", () => {
       await result.current.start();
     });
 
-    expect(result.current.error).toBe(
-      "Only the broadcaster can create polls.",
-    );
+    expect(result.current.error).toBe("Only the broadcaster can create polls.");
     expect(createTwitchPoll).not.toHaveBeenCalled();
   });
 

@@ -11,7 +11,13 @@ type Data = TwitchLinkPreviewResponse | null;
  * deleted channel…), it silently renders a styled text link instead.
  * Clicking the card opens the linked URL in a new tab.
  */
-function TwitchLinkPreviewBase({ url, parts }: { url: string; parts: TwitchLinkParts }) {
+function TwitchLinkPreviewBase({
+  url,
+  parts,
+}: {
+  url: string;
+  parts: TwitchLinkParts;
+}) {
   const [data, setData] = useState<Data>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const reqIdRef = useRef(0);
@@ -79,8 +85,7 @@ function PreviewSkeleton({
   href: string;
 }) {
   const showKindBadge = parts.kind !== "clip";
-  const kindLabel =
-    parts.kind === "video" ? "VOD" : "TWITCH";
+  const kindLabel = parts.kind === "video" ? "VOD" : "TWITCH";
   return (
     <a
       href={href}
@@ -193,9 +198,7 @@ function PreviewBody({ data }: { data: TwitchLinkPreviewResponse }) {
         )}
         <span className="twitch-link-preview__meta-text">
           <strong>
-            {data.author?.displayName ||
-              data.author?.login ||
-              "Twitch channel"}
+            {data.author?.displayName || data.author?.login || "Twitch channel"}
           </strong>
           <span className="twitch-link-preview__meta-divider"> · </span>
           <span>{meta}</span>

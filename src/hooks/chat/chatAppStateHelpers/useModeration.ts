@@ -79,7 +79,12 @@ function parseTimeoutDuration(raw: string): number {
   if (match) {
     const val = parseInt(match[1]);
     const unit = (match[2] || "s").toLowerCase();
-    const multipliers: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
+    const multipliers: Record<string, number> = {
+      s: 1,
+      m: 60,
+      h: 3600,
+      d: 86400,
+    };
     return val * (multipliers[unit] || 1);
   }
   return 600;
@@ -106,7 +111,13 @@ function makeSystemMessage(targetUser: string): TwitchMessage {
 
 interface ModCommandDeps {
   notificationIdRef: React.RefObject<number>;
-  setNotification: (n: { message: string; type: "success" | "error" | "info"; id?: number } | null) => void;
+  setNotification: (
+    n: {
+      message: string;
+      type: "success" | "error" | "info";
+      id?: number;
+    } | null,
+  ) => void;
   setMessages: React.Dispatch<React.SetStateAction<TwitchMessage[]>>;
   setPendingRaid: (raid: RaidOutEvent | null) => void;
   setIsRaidInitiator: (v: boolean) => void;
@@ -130,19 +141,27 @@ async function executeModCommand(
   isOwner: boolean,
   deps: ModCommandDeps,
 ): Promise<{ handled: boolean; error?: string }> {
-  const catchErr = (err: any, cmd: string) =>
-    ({ handled: true, error: err.message || `Failed to execute ${cmd}` });
+  const catchErr = (err: any, cmd: string) => ({
+    handled: true,
+    error: err.message || `Failed to execute ${cmd}`,
+  });
 
   // Commands that require no target user
   if (action === "/clear") {
     try {
       await clearChat(channelId, session.userId);
       return { handled: true };
-    } catch (err) { return catchErr(err, action); }
+    } catch (err) {
+      return catchErr(err, action);
+    }
   }
 
   if (action === "/raid" || action === "/unraid") {
-    if (!isOwner) return { handled: false, error: "Only the broadcaster can start or cancel a raid" };
+    if (!isOwner)
+      return {
+        handled: false,
+        error: "Only the broadcaster can start or cancel a raid",
+      };
     try {
       if (action === "/unraid") {
         await cancelRaid(channelId);
@@ -152,7 +171,8 @@ async function executeModCommand(
         return { handled: true };
       }
       const targetUser = parts[1];
-      if (!targetUser) return { handled: false, error: "/raid requires a username" };
+      if (!targetUser)
+        return { handled: false, error: "/raid requires a username" };
       const resolvedId = await resolveBroadcasterId(targetUser);
       if (resolvedId === targetUser && !/^\d+$/.test(resolvedId))
         return { handled: false, error: `Could not find user ${targetUser}` };
@@ -167,7 +187,9 @@ async function executeModCommand(
       });
       deps.setIsRaidInitiator(true);
       return { handled: true };
-    } catch (err) { return catchErr(err, action); }
+    } catch (err) {
+      return catchErr(err, action);
+    }
   }
 
   if (action === "/announce") {
@@ -177,7 +199,9 @@ async function executeModCommand(
       await sendAnnouncement(channelId, session.userId, text);
       notify(deps, "Announcement sent!", "success");
       return { handled: true };
-    } catch (err) { return catchErr(err, action); }
+    } catch (err) {
+      return catchErr(err, action);
+    }
   }
 
   if (action === "/pin") {
@@ -188,18 +212,24 @@ async function executeModCommand(
       if (!messageId) {
         return {
           handled: true,
-          error: "Message was sent but could not be pinned (no message ID returned)",
+          error:
+            "Message was sent but could not be pinned (no message ID returned)",
         };
       }
       await pinTwitchMessage(channelId, session.userId, messageId);
       notify(deps, "Message pinned!", "success");
       return { handled: true };
-    } catch (err) { return catchErr(err, action); }
+    } catch (err) {
+      return catchErr(err, action);
+    }
   }
 
   if (action === "/unpin") {
     try {
-      const messageId = await getPinnedTwitchMessageId(channelId, session.userId);
+      const messageId = await getPinnedTwitchMessageId(
+        channelId,
+        session.userId,
+      );
       if (!messageId) {
         notify(deps, "No pinned message to unpin", "error");
         return { handled: true };
@@ -207,13 +237,18 @@ async function executeModCommand(
       await unpinTwitchMessage(channelId, session.userId, messageId);
       notify(deps, "Message unpinned!", "success");
       return { handled: true };
-    } catch (err) { return catchErr(err, action); }
+    } catch (err) {
+      return catchErr(err, action);
+    }
   }
 
   // Commands that require a target user
   const targetUser = parts[1];
   if (!targetUser) {
-    const usage = action === "/warn" ? "Usage: /warn <username> [reason]" : `${action} requires a username`;
+    const usage =
+      action === "/warn"
+        ? "Usage: /warn <username> [reason]"
+        : `${action} requires a username`;
     return { handled: false, error: usage };
   }
 
@@ -229,24 +264,42 @@ async function executeModCommand(
         deps.setMessages((prev) => [...prev, makeSystemMessage(targetUser)]);
         notify(deps, `Removed timeout/ban for ${targetUser}`, "success");
         return { handled: true };
-      } catch (err) { return catchErr(err, action); }
+      } catch (err) {
+        return catchErr(err, action);
+      }
 
     case "/timeout": {
       const duration = parseTimeoutDuration(parts[2] || "600");
       const reasonIdx = /^\d+([smhd])?$/i.test(parts[2] || "") ? 3 : 2;
       const reason = parts.slice(reasonIdx).join(" ") || null;
       try {
-        await createBan(channelId, session.userId, resolvedId, duration, reason);
+        await createBan(
+          channelId,
+          session.userId,
+          resolvedId,
+          duration,
+          reason,
+        );
         return { handled: true };
-      } catch (err) { return catchErr(err, action); }
+      } catch (err) {
+        return catchErr(err, action);
+      }
     }
 
     case "/ban": {
       const reason = parts.slice(2).join(" ") || null;
       try {
-        await createBan(channelId, session.userId, resolvedId, undefined, reason);
+        await createBan(
+          channelId,
+          session.userId,
+          resolvedId,
+          undefined,
+          reason,
+        );
         return { handled: true };
-      } catch (err) { return catchErr(err, action); }
+      } catch (err) {
+        return catchErr(err, action);
+      }
     }
 
     case "/shoutout":
@@ -254,7 +307,9 @@ async function executeModCommand(
         await sendShoutout(channelId, resolvedId, session.userId);
         notify(deps, `Shoutout sent to ${targetUser}!`, "success");
         return { handled: true };
-      } catch (err) { return catchErr(err, action); }
+      } catch (err) {
+        return catchErr(err, action);
+      }
 
     case "/warn": {
       const reason = parts.slice(2).join(" ") || undefined;
@@ -262,7 +317,9 @@ async function executeModCommand(
         await warnChatUser(channelId, session.userId, resolvedId, reason);
         notify(deps, `Warning sent to ${targetUser}`, "success");
         return { handled: true };
-      } catch (err) { return catchErr(err, action); }
+      } catch (err) {
+        return catchErr(err, action);
+      }
     }
 
     default:
@@ -339,7 +396,11 @@ export function useModeration({
     return () => {
       cancelled = true;
     };
-  }, [twitchSession?.userId, twitchSession?.accessToken, selectedTwitchChannel]);
+  }, [
+    twitchSession?.userId,
+    twitchSession?.accessToken,
+    selectedTwitchChannel,
+  ]);
 
   const handleOwnBadgesLoaded = useCallback(
     (
@@ -557,11 +618,7 @@ export function useModeration({
       const target = userName.replace(/^@/, "").trim();
       if (!target) return;
       try {
-        await sendShoutout(
-          selectedTwitchChannel,
-          target,
-          twitchSession.userId,
-        );
+        await sendShoutout(selectedTwitchChannel, target, twitchSession.userId);
         notificationIdRef.current += 1;
         setNotification({
           message: `Shoutout sent to ${target}!`,
@@ -665,7 +722,13 @@ export function useModeration({
         selectedTwitchChannel,
         selectedTwitchChannelName,
         isOwner,
-        { notificationIdRef, setNotification, setMessages, setPendingRaid, setIsRaidInitiator },
+        {
+          notificationIdRef,
+          setNotification,
+          setMessages,
+          setPendingRaid,
+          setIsRaidInitiator,
+        },
       );
     },
     [

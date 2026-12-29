@@ -90,9 +90,7 @@ export default function GiveawayPanel({
   // hidden entirely so the streamer only sees the relevant choice.
   const scopeOptions = youtubeConnected
     ? ALL_SCOPES
-    : (ALL_SCOPES.filter(
-        (s) => s === "twitch",
-      ) as ReadonlyArray<"twitch">);
+    : (ALL_SCOPES.filter((s) => s === "twitch") as ReadonlyArray<"twitch">);
 
   return (
     <div className="giveaway-panel">
@@ -162,8 +160,8 @@ export default function GiveawayPanel({
               ))}
             </div>
             <span className="giveaway-field-hint">
-              Time viewers have to enter. {MIN_DURATION}–{MAX_DURATION}{" "}
-              seconds, or <strong>0 for unlimited</strong> (you reveal manually).
+              Time viewers have to enter. {MIN_DURATION}–{MAX_DURATION} seconds,
+              or <strong>0 for unlimited</strong> (you reveal manually).
             </span>
           </div>
 
@@ -206,7 +204,8 @@ export default function GiveawayPanel({
           {error && <p className="giveaway-error">{error}</p>}
 
           <div className="giveaway-actions">
-            <button type="button"
+            <button
+              type="button"
               className="giveaway-btn giveaway-btn--primary"
               onClick={start}
             >
@@ -340,13 +339,15 @@ function GiveawayRunning({
         </ul>
       )}
       <div className="giveaway-actions">
-        <button type="button"
+        <button
+          type="button"
           className="giveaway-btn giveaway-btn--secondary"
           onClick={onCancel}
         >
           Cancel
         </button>
-        <button type="button"
+        <button
+          type="button"
           className="giveaway-btn giveaway-btn--primary"
           onClick={onReveal}
           disabled={liveEntries.length === 0}
@@ -424,13 +425,15 @@ function GiveawayRevealed({
             the winner&apos;s platform
           </p>
           <div className="giveaway-actions">
-            <button type="button"
+            <button
+              type="button"
               className="giveaway-btn giveaway-btn--secondary"
               onClick={onStartNew}
             >
               New giveaway
             </button>
-            <button type="button"
+            <button
+              type="button"
               className="giveaway-btn giveaway-btn--primary"
               onClick={async () => {
                 await onAnnounce(
@@ -455,7 +458,8 @@ function GiveawayRevealed({
             keyword or eligibility.
           </p>
           <div className="giveaway-actions">
-            <button type="button"
+            <button
+              type="button"
               className="giveaway-btn giveaway-btn--primary"
               onClick={onStartNew}
             >
@@ -474,9 +478,7 @@ function labelForScope(scope: "twitch" | "youtube" | "both"): string {
   return "Twitch + YouTube";
 }
 
-function labelForEligibility(
-  eligibility: "everyone" | "subscribers",
-): string {
+function labelForEligibility(eligibility: "everyone" | "subscribers"): string {
   return eligibility === "everyone"
     ? "Everyone"
     : "Subscribers (Twitch) / Members (YouTube)";

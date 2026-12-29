@@ -131,8 +131,8 @@ export default function MusicPlayerPanel({
     if (match && activePlaylist?.id !== match.id) {
       setActivePlaylist(match.id);
     }
-    autoSelectedRef.current = true;    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hydrated, streamGameId, playlists, setActivePlaylist]);
+    autoSelectedRef.current = true; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, streamGameId, playlists, setActivePlaylist]);
 
   const category = useCategorySearch(onSearchCategories);
 
@@ -492,7 +492,22 @@ function AddTrackForm({
 }) {
   return (
     <div className="music-player-add">
-      <label htmlFor="music-player-url-input" style={{position:'absolute',width:'1px',height:'1px',padding:0,margin:'-1px',overflow:'hidden',clip:'rect(0,0,0,0)',whiteSpace:'nowrap',border:0}}>Add YouTube URL</label>
+      <label
+        htmlFor="music-player-url-input"
+        style={{
+          position: "absolute",
+          width: "1px",
+          height: "1px",
+          padding: 0,
+          margin: "-1px",
+          overflow: "hidden",
+          clip: "rect(0,0,0,0)",
+          whiteSpace: "nowrap",
+          border: 0,
+        }}
+      >
+        Add YouTube URL
+      </label>
       <input
         id="music-player-url-input"
         type="text"
@@ -615,7 +630,10 @@ function NowPlayingRow({
       />
       <div className="music-player-now-playing-meta">
         <span className="music-player-now-playing-label">
-          Now playing <span className="music-player-now-playing-position">{trackPosition}</span>
+          Now playing{" "}
+          <span className="music-player-now-playing-position">
+            {trackPosition}
+          </span>
         </span>
         <span className="music-player-now-playing-title">
           {currentItem.title}
@@ -729,11 +747,7 @@ function Hydrating() {
   // playlists don't see a flash of an "empty" UI before hydration
   // completes.
   return (
-    <div
-      className="music-player-panel"
-      aria-busy="true"
-      aria-live="polite"
-    >
+    <div className="music-player-panel" aria-busy="true" aria-live="polite">
       <p className="music-player-hydrating">Loading playlists…</p>
     </div>
   );
@@ -761,8 +775,8 @@ function MusicPlayerEmptyState({
         Build a playlist in seconds
       </p>
       <p className="music-player-empty-state-desc">
-        Create a named playlist, then paste any YouTube URL to start
-        playing it through the mini player.
+        Create a named playlist, then paste any YouTube URL to start playing it
+        through the mini player.
       </p>
       <label className="music-player-field">
         <span className="music-player-field-label">Playlist name</span>
@@ -776,7 +790,9 @@ function MusicPlayerEmptyState({
         />
       </label>
       <label className="music-player-field">
-        <span className="music-player-field-label">First YouTube URL (optional)</span>
+        <span className="music-player-field-label">
+          First YouTube URL (optional)
+        </span>
         <input
           type="text"
           className="music-player-input"

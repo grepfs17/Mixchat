@@ -236,11 +236,13 @@ export function subscribeTo7TVChannelUpdates(
         const pushed = body.pushed || [];
         const pulled = body.pulled || [];
 
-        const emotesAdded = pushed
-          .flatMap((p: any) => (p.key === "emotes" ? [p.value] : []));
+        const emotesAdded = pushed.flatMap((p: any) =>
+          p.key === "emotes" ? [p.value] : [],
+        );
 
-        const emotesRemoved = pulled
-          .flatMap((p: any) => (p.key === "emotes" ? [p.old_value] : []));
+        const emotesRemoved = pulled.flatMap((p: any) =>
+          p.key === "emotes" ? [p.old_value] : [],
+        );
 
         if (emotesAdded.length > 0 || emotesRemoved.length > 0) {
           console.log(
@@ -280,7 +282,12 @@ export function subscribeTo7TVChannelUpdates(
         setReconnect7tvDelay(
           Math.min(reconnect7tvDelay * 2, RECONNECT_7TV_MAX),
         );
-        subscribeTo7TVChannelUpdates(channelId, channelName, reinitialize, true);
+        subscribeTo7TVChannelUpdates(
+          channelId,
+          channelName,
+          reinitialize,
+          true,
+        );
       }, reconnect7tvDelay),
     );
   };

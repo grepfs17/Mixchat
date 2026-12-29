@@ -33,9 +33,7 @@ import type { UsePredictionCreatorResult } from "../../../hooks/chat/usePredicti
 import type { UseSongQueueResult } from "../../../hooks/chat/useSongQueue";
 import type { UseMusicPlayerResult } from "../../../hooks/chat/useMusicPlayer";
 import type { UseAdBreakNoticeResult } from "../../../hooks/chat/useAdBreakNotice";
-import {
-  type GiveawayHistoryEntry,
-} from "../../../lib/streamerTools/history";
+import { type GiveawayHistoryEntry } from "../../../lib/streamerTools/history";
 import {
   usePastPlaylists,
   type CombinedItem,
@@ -88,9 +86,7 @@ interface StreamerToolsModalProps {
   adBreakNotice?: UseAdBreakNoticeResult;
   /** Server-backed access settings. The owner can edit `allowMods`, `modAccess` and `allowedMods`. */
   settings?: StreamToolsSettings;
-  onUpdateSettings?: (
-    patch: Partial<StreamToolsSettings>,
-  ) => Promise<void>;
+  onUpdateSettings?: (patch: Partial<StreamToolsSettings>) => Promise<void>;
 }
 
 export type ToolId =
@@ -154,8 +150,7 @@ const TOOLS: ToolDescriptor[] = [
   {
     id: "ads",
     label: "Ads Manager",
-    description:
-      "See your next ad break, snooze it, or run an ad break now.",
+    description: "See your next ad break, snooze it, or run an ad break now.",
   },
 ];
 
@@ -209,7 +204,8 @@ function HistorySection({
     <div className="streamer-tools-history">
       <div className="streamer-tools-history-header">
         <span className="streamer-tools-history-title">Recent winners</span>
-        <button type="button"
+        <button
+          type="button"
           className="streamer-tools-history-clear"
           onClick={handleClear}
           title="Clear all history"
@@ -303,10 +299,7 @@ function PastPlaylistDetailItem({
   onCopySongUrl: (itemId: string, videoId: string) => void;
 }) {
   return (
-    <li
-      className="past-playlists-detail-item"
-      data-status={item.status}
-    >
+    <li className="past-playlists-detail-item" data-status={item.status}>
       <a
         className="past-playlists-detail-thumb"
         href={`https://www.youtube.com/watch?v=${item.videoId}`}
@@ -320,41 +313,30 @@ function PastPlaylistDetailItem({
         </span>
       </a>
       <div className="past-playlists-detail-info">
-        <span className="past-playlists-detail-song-title">
-          {item.title}
-        </span>
+        <span className="past-playlists-detail-song-title">{item.title}</span>
         <span className="past-playlists-detail-song-channel">
           {item.channelTitle}
         </span>
         <span className="past-playlists-detail-submitter">
           by {item.submitter.author}
           {item.submitter.platform === "twitch" ? (
-            <FaTwitch
-              size={10}
-              className="past-playlists-detail-platform"
-            />
+            <FaTwitch size={10} className="past-playlists-detail-platform" />
           ) : (
-            <FaYoutube
-              size={10}
-              className="past-playlists-detail-platform"
-            />
+            <FaYoutube size={10} className="past-playlists-detail-platform" />
           )}
         </span>
       </div>
-      <button type="button"
+      <button
+        type="button"
         className="past-playlists-detail-copy"
         onClick={() => onCopySongUrl(item.id, item.videoId)}
         title={`Copy https://www.youtube.com/watch?v=${item.videoId}`}
         aria-label="Copy song URL"
       >
         <FaCopy size={11} />
-        <span>
-          {copiedItemId === item.id ? "Copied" : "Copy URL"}
-        </span>
+        <span>{copiedItemId === item.id ? "Copied" : "Copy URL"}</span>
       </button>
-      <span className="past-playlists-detail-status">
-        {item.status}
-      </span>
+      <span className="past-playlists-detail-status">{item.status}</span>
     </li>
   );
 }
@@ -427,7 +409,8 @@ function PastPlaylistDetailHeader({
   return (
     <>
       <div className="past-playlists-detail-header">
-        <button type="button"
+        <button
+          type="button"
           className="past-playlists-back"
           onClick={onBack}
           title="Back to past playlists"
@@ -437,7 +420,8 @@ function PastPlaylistDetailHeader({
         </button>
         <div className="past-playlists-detail-actions">
           {openMeta.source === "server" && !openMeta.isPublic ? (
-            <button type="button"
+            <button
+              type="button"
               className="past-playlists-share"
               onClick={() => onMakePublic(openMeta.sessionId)}
               disabled={makingPublic}
@@ -449,7 +433,8 @@ function PastPlaylistDetailHeader({
             </button>
           ) : null}
           {openPublicUrl ? (
-            <button type="button"
+            <button
+              type="button"
               className="past-playlists-copy"
               onClick={onCopyPublicUrl}
               title={`Copy ${openPublicUrl}`}
@@ -467,7 +452,8 @@ function PastPlaylistDetailHeader({
               <span>Not shared</span>
             </span>
           )}
-          <button type="button"
+          <button
+            type="button"
             className="past-playlists-delete"
             onClick={() => onDelete(openMeta.key)}
             title="Delete this playlist"
@@ -479,9 +465,7 @@ function PastPlaylistDetailHeader({
         </div>
       </div>
       {publicError ? (
-        <div className="past-playlists-server-error">
-          {publicError}
-        </div>
+        <div className="past-playlists-server-error">{publicError}</div>
       ) : null}
     </>
   );
@@ -542,7 +526,7 @@ function PastPlaylistDetail({
 }) {
   const localDetail =
     openMeta.source === "local"
-      ? localEntries.find((e) => `local:${e.id}` === openKey) ?? null
+      ? (localEntries.find((e) => `local:${e.id}` === openKey) ?? null)
       : null;
   const items =
     openMeta.source === "local" && localDetail
@@ -590,11 +574,9 @@ function PastPlaylistListItem({
       ? `${publicOrigin}/s/${entry.sessionId}`
       : null;
   return (
-    <li
-      className="past-playlists-item"
-      data-source={entry.source}
-    >
-      <button type="button"
+    <li className="past-playlists-item" data-source={entry.source}>
+      <button
+        type="button"
         className="past-playlists-item-button"
         onClick={() => onOpen(entry.key)}
         title="View playlist"
@@ -630,7 +612,8 @@ function PastPlaylistListItem({
         </span>
       </button>
       {entryUrl ? (
-        <button type="button"
+        <button
+          type="button"
           className="past-playlists-item-copy"
           onClick={(e) => {
             e.stopPropagation();
@@ -638,8 +621,7 @@ function PastPlaylistListItem({
               return;
             navigator.clipboard
               .writeText(entryUrl)
-              .then(() => {
-              })
+              .then(() => {})
               .catch(() => undefined);
           }}
           title={`Copy ${entryUrl}`}
@@ -648,7 +630,8 @@ function PastPlaylistListItem({
           <FaCopy size={11} />
         </button>
       ) : null}
-      <button type="button"
+      <button
+        type="button"
         className="past-playlists-item-delete"
         onClick={() => onDelete(entry.key)}
         title="Delete this playlist"
@@ -683,7 +666,8 @@ function PastPlaylistsList({
         <span className="past-playlists-title">
           Past song queues{loadingServer ? " (loading…)" : ""}
         </span>
-        <button type="button"
+        <button
+          type="button"
           className="past-playlists-clear"
           onClick={onClear}
           title="Clear all past playlists"
@@ -838,7 +822,10 @@ export default function StreamerToolsModal({
   const overlayRef = useRef<HTMLDivElement>(null);
 
   const canManageAccess =
-    role === "owner" && Boolean(settings) && Boolean(onUpdateSettings) && !IS_DESKTOP;
+    role === "owner" &&
+    Boolean(settings) &&
+    Boolean(onUpdateSettings) &&
+    !IS_DESKTOP;
   const showModPicker = canManageAccess && Boolean(settings?.allowMods);
   const {
     mods,
@@ -917,7 +904,10 @@ export default function StreamerToolsModal({
   // Switch panels when a caller requests a tool while the modal is already
   // open (for example `/createpoll`).
   useEffect(() => {
-    if (initialTool && AVAILABLE_TOOLS.some((tool) => tool.id === initialTool)) {
+    if (
+      initialTool &&
+      AVAILABLE_TOOLS.some((tool) => tool.id === initialTool)
+    ) {
       setActiveTool(initialTool);
     }
   }, [initialTool]);
@@ -997,7 +987,8 @@ export default function StreamerToolsModal({
             {tool ? `Stream tools - ${tool.label}` : "Stream tools"}
           </h2>
           <div className="streamer-tools-header-actions">
-            <button type="button"
+            <button
+              type="button"
               className="streamer-tools-header-btn"
               onClick={() => onMinimize(canMinimize ? activeTool : null)}
               disabled={!canMinimize}
@@ -1006,7 +997,8 @@ export default function StreamerToolsModal({
             >
               <FaWindowMinimize size={14} />
             </button>
-            <button type="button"
+            <button
+              type="button"
               className="streamer-tools-header-btn"
               onClick={onClose}
               title="Close"
@@ -1195,10 +1187,7 @@ function ActiveToolPanel({
         />
       )}
       {tool.id === "ads" && (
-        <AdPanel
-          broadcasterId={broadcasterId}
-          adBreakNotice={adBreakNotice}
-        />
+        <AdPanel broadcasterId={broadcasterId} adBreakNotice={adBreakNotice} />
       )}
       {tool.id === "song-queue" && (
         <SongQueuePanel
@@ -1260,24 +1249,24 @@ function ToolList({
         // Ad controls run on the broadcaster's token, so moderators can't use them.
         if (t.id === "ads" && role !== "owner") return null;
         return (
-        <li key={t.id} className="streamer-tools-list-item">
-          <div className="streamer-tools-list-meta">
-            <span className="streamer-tools-list-label-row">
-              <span className="streamer-tools-list-label">{t.label}</span>
-              {t.badge && (
-                <span className="streamer-tools-list-badge">{t.badge}</span>
-              )}
-            </span>
-            <span className="streamer-tools-list-desc">{t.description}</span>
-          </div>
-          <button
-            type="button"
-            className="streamer-tools-list-open"
-            onClick={() => onOpenTool(t.id)}
-          >
-            Open
-          </button>
-        </li>
+          <li key={t.id} className="streamer-tools-list-item">
+            <div className="streamer-tools-list-meta">
+              <span className="streamer-tools-list-label-row">
+                <span className="streamer-tools-list-label">{t.label}</span>
+                {t.badge && (
+                  <span className="streamer-tools-list-badge">{t.badge}</span>
+                )}
+              </span>
+              <span className="streamer-tools-list-desc">{t.description}</span>
+            </div>
+            <button
+              type="button"
+              className="streamer-tools-list-open"
+              onClick={() => onOpenTool(t.id)}
+            >
+              Open
+            </button>
+          </li>
         );
       })}
     </ul>
@@ -1287,9 +1276,7 @@ function ToolList({
 interface StreamToolsHomeProps {
   role: "owner" | "moderator";
   settings?: StreamToolsSettings;
-  onUpdateSettings?: (
-    patch: Partial<StreamToolsSettings>,
-  ) => Promise<void>;
+  onUpdateSettings?: (patch: Partial<StreamToolsSettings>) => Promise<void>;
   savingAccess: boolean;
   accessError: string | null;
   mods: ModRow[];
@@ -1337,7 +1324,10 @@ function StreamToolsHome({
   publicOrigin,
 }: StreamToolsHomeProps) {
   const showAccess =
-    role === "owner" && Boolean(settings) && Boolean(onUpdateSettings) && !IS_DESKTOP;
+    role === "owner" &&
+    Boolean(settings) &&
+    Boolean(onUpdateSettings) &&
+    !IS_DESKTOP;
 
   return (
     <>
@@ -1453,10 +1443,7 @@ function StreamToolsAccessSettings({
       )}
 
       {settings.allowMods && (
-        <fieldset
-          className="stream-tools-access-scope"
-          disabled={savingAccess}
-        >
+        <fieldset className="stream-tools-access-scope" disabled={savingAccess}>
           <legend className="stream-tools-access-scope-label">
             Give access to
           </legend>
@@ -1622,9 +1609,9 @@ function StreamToolsAccessInfoModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="stream-tools-access-modal-intro">
-          When this is on, Twitch moderators of your channel get the same
-          Stream tools you have. You can allow every moderator or only the
-          ones you select.
+          When this is on, Twitch moderators of your channel get the same Stream
+          tools you have. You can allow every moderator or only the ones you
+          select.
         </p>
 
         <div className="stream-tools-access-modal-cols">

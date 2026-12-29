@@ -31,18 +31,21 @@ export async function checkLiveStreamers(
       streamerIds,
     );
 
-    const liveStreamers: LiveStreamer[] = streamersToWatch
-      .flatMap((streamer) => {
+    const liveStreamers: LiveStreamer[] = streamersToWatch.flatMap(
+      (streamer) => {
         const s = statuses[streamer.id];
         if (!s?.isLive) return [];
-        return [{
-          ...streamer,
-          isLive: true as const,
-          title: s.title,
-          gameName: s.gameName,
-          viewerCount: s.viewerCount,
-        }];
-      });
+        return [
+          {
+            ...streamer,
+            isLive: true as const,
+            title: s.title,
+            gameName: s.gameName,
+            viewerCount: s.viewerCount,
+          },
+        ];
+      },
+    );
 
     return liveStreamers;
   } catch (error) {
@@ -63,7 +66,10 @@ export function getWatchedStreamers(): StreamerToWatch[] {
 }
 
 function saveWatchedStreamers(streamers: StreamerToWatch[]): void {
-  localStorage.setItem("mixchat_watched_streamers:v1", JSON.stringify(streamers));
+  localStorage.setItem(
+    "mixchat_watched_streamers:v1",
+    JSON.stringify(streamers),
+  );
 }
 
 export function addWatchedStreamer(streamer: StreamerToWatch): void {

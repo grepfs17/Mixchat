@@ -141,7 +141,8 @@ export default function SongQueuePanel(props: SongQueuePanelProps) {
         {error && <p className="song-queue-error">{error}</p>}
 
         <div className="song-queue-actions">
-          <button type="button"
+          <button
+            type="button"
             className="song-queue-btn song-queue-btn--primary"
             onClick={start}
             disabled={loading}
@@ -204,7 +205,8 @@ export default function SongQueuePanel(props: SongQueuePanelProps) {
       </div>
 
       <div className="song-queue-controls">
-        <button type="button"
+        <button
+          type="button"
           className="song-queue-btn song-queue-btn--secondary"
           onClick={end}
           disabled={loading}
@@ -457,8 +459,8 @@ function SongQueueConfigForm({
           </span>
         )}
         <span className="song-queue-field-hint">
-          Songs over this duration will be skipped when they start. Current
-          cap: {formatDuration(config.maxSongDurationSec)}.
+          Songs over this duration will be skipped when they start. Current cap:{" "}
+          {formatDuration(config.maxSongDurationSec)}.
         </span>
       </label>
 

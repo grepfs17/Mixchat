@@ -71,23 +71,17 @@ describe("POST /api/youtube-moderation", () => {
   });
 
   it("returns 400 for unknown action", async () => {
-    const res = await POST(
-      makeRequest({ action: "nope", videoId: "v1" }),
-    );
+    const res = await POST(makeRequest({ action: "nope", videoId: "v1" }));
     expect(res.status).toBe(400);
   });
 
   it("returns 400 when delete is missing messageId", async () => {
-    const res = await POST(
-      makeRequest({ action: "delete", videoId: "v1" }),
-    );
+    const res = await POST(makeRequest({ action: "delete", videoId: "v1" }));
     expect(res.status).toBe(400);
   });
 
   it("returns 400 when ban is missing channelId", async () => {
-    const res = await POST(
-      makeRequest({ action: "ban", videoId: "v1" }),
-    );
+    const res = await POST(makeRequest({ action: "ban", videoId: "v1" }));
     expect(res.status).toBe(400);
   });
 
@@ -124,9 +118,7 @@ describe("POST /api/youtube-moderation", () => {
     );
     expect(res.status).toBe(200);
     expect(mockedFetch).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "liveChat/messages?id=m1",
-      ),
+      expect.stringContaining("liveChat/messages?id=m1"),
       expect.objectContaining({ method: "DELETE" }),
       expect.anything(),
     );

@@ -53,9 +53,7 @@ const MAX_SEEN_IDS = 20_000;
 const MAX_RETAINED_MESSAGES = 2000;
 const RETRY_DELAY_MS = 3000;
 
-function buildEmoteMap(
-  fragments: VodChatFragment[],
-): Record<string, string[]> {
+function buildEmoteMap(fragments: VodChatFragment[]): Record<string, string[]> {
   const emotes: Record<string, string[]> = {};
   let position = 0;
 
@@ -99,9 +97,7 @@ function toTwitchMessage(
     emotes: buildEmoteMap(comment.fragments),
     badges,
     badgeDetails,
-    isCurrentUser: Boolean(
-      currentUserId && comment.authorId === currentUserId,
-    ),
+    isCurrentUser: Boolean(currentUserId && comment.authorId === currentUserId),
     isPreloaded: true,
   };
 }
@@ -180,9 +176,7 @@ export function useVodChat({
       }
       if (readyCount === 0) return;
 
-      const ready = pending
-        .slice(0, readyCount)
-        .map((entry) => entry.message);
+      const ready = pending.slice(0, readyCount).map((entry) => entry.message);
       pending = pending.slice(readyCount);
 
       setMessages((previous) => {
@@ -222,7 +216,9 @@ export function useVodChat({
           const res = await fetch(`/api/twitch-vod-chat?${params}`);
           if (cancelled || fetchGeneration !== generation) return;
           if (!res.ok) {
-            const data = (await res.json().catch(() => ({}))) as VodChatResponse;
+            const data = (await res
+              .json()
+              .catch(() => ({}))) as VodChatResponse;
             throw new Error(data.error || "Failed to load VOD chat");
           }
 
@@ -270,7 +266,9 @@ export function useVodChat({
       } catch (err) {
         if (cancelled || fetchGeneration !== generation) return;
         retryAt = Date.now() + RETRY_DELAY_MS;
-        setError(err instanceof Error ? err.message : "Failed to load VOD chat");
+        setError(
+          err instanceof Error ? err.message : "Failed to load VOD chat",
+        );
         setLoading(false);
       } finally {
         fetching = false;

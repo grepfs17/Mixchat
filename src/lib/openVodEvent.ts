@@ -22,7 +22,8 @@ export function dispatchOpenVodEvent(detail: OpenVodEventDetail): boolean {
 export function listenToOpenVodEvents(
   handler: (event: CustomEvent<OpenVodEventDetail>) => void,
 ): () => void {
-  const listener = (event: Event) => handler(event as CustomEvent<OpenVodEventDetail>);
+  const listener = (event: Event) =>
+    handler(event as CustomEvent<OpenVodEventDetail>);
   window.addEventListener(OPEN_VOD_EVENT, listener);
   return () => window.removeEventListener(OPEN_VOD_EVENT, listener);
 }

@@ -50,7 +50,8 @@ export default function LiveNotification({
           <span className="streamer-name">{streamer.displayName}</span>
         </div>
         <span className="live-notification-countdown">{secondsLeft}s</span>
-        <button type="button"
+        <button
+          type="button"
           className="live-notification-close"
           onClick={onClose}
           aria-label="Close"

@@ -9,9 +9,7 @@ describe("POST /api/auth/logout", () => {
     vi.clearAllMocks();
   });
 
-  async function runRoute(
-    request: Request,
-  ): Promise<Response> {
+  async function runRoute(request: Request): Promise<Response> {
     const { POST } = await import("../../../../src/pages/api/auth/logout");
     const cookies = {
       delete: vi.fn(),

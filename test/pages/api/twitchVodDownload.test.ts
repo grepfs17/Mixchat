@@ -103,9 +103,7 @@ describe("GET /api/twitch-vod-download", () => {
   it("requires an authenticated session", async () => {
     const fetchMock = stubFetch();
     const res = await GET({
-      url: new URL(
-        "http://localhost/api/twitch-vod-download?video_id=123",
-      ),
+      url: new URL("http://localhost/api/twitch-vod-download?video_id=123"),
       request: new Request(
         "http://localhost/api/twitch-vod-download?video_id=123",
       ),

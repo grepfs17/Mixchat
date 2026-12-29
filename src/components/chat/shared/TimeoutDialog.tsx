@@ -27,10 +27,7 @@ const MULTIPLIERS = { s: 1, m: 60, h: 3600, d: 86400 } as const;
 type TimeUnit = keyof typeof MULTIPLIERS;
 
 function clampToRange(seconds: number, config: TimeoutDialogConfig): number {
-  return Math.max(
-    config.minSeconds,
-    Math.min(seconds, config.maxSeconds),
-  );
+  return Math.max(config.minSeconds, Math.min(seconds, config.maxSeconds));
 }
 
 /**
@@ -46,9 +43,7 @@ export default function TimeoutDialog({
   onClose,
   config,
 }: TimeoutDialogProps) {
-  const [selectedIndex, setSelectedIndex] = useState(
-    config.defaultPresetIndex,
-  );
+  const [selectedIndex, setSelectedIndex] = useState(config.defaultPresetIndex);
   const [showCustom, setShowCustom] = useState(false);
   const [customValue, setCustomValue] = useState("");
   const [customUnit, setCustomUnit] = useState<TimeUnit>("m");
@@ -71,7 +66,9 @@ export default function TimeoutDialog({
     const el = dialogRef.current;
     if (el && !el.open && typeof el.showModal === "function") el.showModal();
     okButtonRef.current?.focus();
-    return () => { if (el?.open) el.close(); };
+    return () => {
+      if (el?.open) el.close();
+    };
   }, []);
 
   // Handle the native dialog's close event (Escape, backdrop click, etc.).
@@ -116,109 +113,109 @@ export default function TimeoutDialog({
   };
 
   return (
-      <dialog
-        ref={dialogRef}
-        className="yt-timeout-dialog"
-        aria-label={`Timeout ${username}`}
+    <dialog
+      ref={dialogRef}
+      className="yt-timeout-dialog"
+      aria-label={`Timeout ${username}`}
+    >
+      <div className="yt-timeout-title">Timeout {username}?</div>
+      <div className="yt-timeout-subtitle">{config.subtitle}</div>
+
+      <div
+        className="yt-timeout-presets"
+        role="radiogroup"
+        aria-label="Duration"
       >
-        <div className="yt-timeout-title">Timeout {username}?</div>
-        <div className="yt-timeout-subtitle">{config.subtitle}</div>
-
-        <div
-          className="yt-timeout-presets"
-          role="radiogroup"
-          aria-label="Duration"
-        >
-          {presets.map((opt, i) => {
-            const selected = !showCustom && i === selectedIndex;
-            return (
-              <button
-                key={opt.seconds}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`yt-timeout-preset${selected ? " is-selected" : ""}`}
-                onClick={() => {
-                  setShowCustom(false);
-                  setSelectedIndex(i);
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="yt-timeout-custom">
-          {!showCustom ? (
+        {presets.map((opt, i) => {
+          const selected = !showCustom && i === selectedIndex;
+          return (
             <button
+              key={opt.seconds}
               type="button"
-              className="yt-timeout-link"
+              role="radio"
+              aria-checked={selected}
+              className={`yt-timeout-preset${selected ? " is-selected" : ""}`}
               onClick={() => {
-                setShowCustom(true);
-                setSelectedIndex(-1);
+                setShowCustom(false);
+                setSelectedIndex(i);
               }}
             >
-              Custom…
+              {opt.label}
             </button>
-          ) : (
-            <div className="yt-timeout-custom-row">
-              <input
-                type="number"
-                min={1}
-                value={customValue}
-                placeholder="Duration"
-                aria-label="Timeout duration"
-                onChange={(e) => setCustomValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                    handleCustomSubmit();
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    onClose();
-                  }
-                }}
-                autoFocus
-                className="yt-timeout-input"
-              />
-  <select
-    value={customUnit}
-    onChange={(e) => setCustomUnit(e.target.value as TimeUnit)}
-    className="yt-timeout-unit"
-    aria-label="Timeout unit"
-              >
-                <option value="s">sec</option>
-                <option value="m">min</option>
-                <option value="h">hr</option>
-                <option value="d">day</option>
-              </select>
-            </div>
-          )}
-        </div>
+          );
+        })}
+      </div>
 
-        <div className="yt-timeout-actions">
+      <div className="yt-timeout-custom">
+        {!showCustom ? (
           <button
             type="button"
-            className="yt-timeout-btn yt-timeout-btn--cancel"
-            onClick={onClose}
+            className="yt-timeout-link"
+            onClick={() => {
+              setShowCustom(true);
+              setSelectedIndex(-1);
+            }}
           >
-            Cancel
+            Custom…
           </button>
-          <button
-            type="button"
-            ref={okButtonRef}
-            className="yt-timeout-btn yt-timeout-btn--ok"
-            disabled={currentSeconds <= 0}
-            onClick={() => onConfirm(userId, currentSeconds, username)}
-          >
-            {currentSeconds > 0
-              ? `Timeout ${config.formatDuration(currentSeconds)}`
-              : "Timeout"}
-          </button>
-        </div>
-      </dialog>
+        ) : (
+          <div className="yt-timeout-custom-row">
+            <input
+              type="number"
+              min={1}
+              value={customValue}
+              placeholder="Duration"
+              aria-label="Timeout duration"
+              onChange={(e) => setCustomValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  handleCustomSubmit();
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  onClose();
+                }
+              }}
+              autoFocus
+              className="yt-timeout-input"
+            />
+            <select
+              value={customUnit}
+              onChange={(e) => setCustomUnit(e.target.value as TimeUnit)}
+              className="yt-timeout-unit"
+              aria-label="Timeout unit"
+            >
+              <option value="s">sec</option>
+              <option value="m">min</option>
+              <option value="h">hr</option>
+              <option value="d">day</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      <div className="yt-timeout-actions">
+        <button
+          type="button"
+          className="yt-timeout-btn yt-timeout-btn--cancel"
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          ref={okButtonRef}
+          className="yt-timeout-btn yt-timeout-btn--ok"
+          disabled={currentSeconds <= 0}
+          onClick={() => onConfirm(userId, currentSeconds, username)}
+        >
+          {currentSeconds > 0
+            ? `Timeout ${config.formatDuration(currentSeconds)}`
+            : "Timeout"}
+        </button>
+      </div>
+    </dialog>
   );
 }

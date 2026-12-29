@@ -82,7 +82,10 @@ describe("useLazyChatHistory", () => {
       makeMessage("live2", now - 800),
     ];
     for (let i = 1; i <= 5; i++) {
-      await saveMessage(makeMessage(`old${i}`, now - 1000 - i * 1000), "testchannel");
+      await saveMessage(
+        makeMessage(`old${i}`, now - 1000 - i * 1000),
+        "testchannel",
+      );
     }
 
     const { result } = renderHook(() =>
@@ -175,7 +178,9 @@ describe("useLazyChatHistory", () => {
       container.dispatchEvent(new Event("scroll"));
     });
 
-    await waitFor(() => expect(result.current.history.length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(result.current.history.length).toBeGreaterThan(0),
+    );
     expect(result.current.history.map((m) => m.id)).toEqual(["old"]);
   });
 

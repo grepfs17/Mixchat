@@ -25,8 +25,7 @@ const SETTINGS_STORE = "musicPlayerSettings";
 
 function isIDBAvailable(): boolean {
   return (
-    typeof window !== "undefined" &&
-    typeof window.indexedDB !== "undefined"
+    typeof window !== "undefined" && typeof window.indexedDB !== "undefined"
   );
 }
 

@@ -54,9 +54,7 @@ const PAGE_LOAD_MS =
     ? performance.timeOrigin
     : Date.now();
 
-export function noteAnchorMs(
-  streamStartedAt?: Date | null,
-): number {
+export function noteAnchorMs(streamStartedAt?: Date | null): number {
   return streamStartedAt ? streamStartedAt.getTime() : PAGE_LOAD_MS;
 }
 
@@ -112,7 +110,10 @@ function formatShortDate(ms: number): string {
 }
 
 export function noteStreamLabel(
-  note: Pick<StreamNote, "streamStartMs" | "vodId" | "streamTitle" | "timestampMs">,
+  note: Pick<
+    StreamNote,
+    "streamStartMs" | "vodId" | "streamTitle" | "timestampMs"
+  >,
 ): string {
   if (note.vodId && note.streamStartMs === null) {
     return note.streamTitle || `VOD ${note.vodId}`;
@@ -121,7 +122,9 @@ export function noteStreamLabel(
     return `Session · ${formatShortDate(note.timestampMs)}`;
   }
   const date = formatShortDate(note.streamStartMs);
-  return note.streamTitle ? `${note.streamTitle} · ${date}` : `Stream · ${date}`;
+  return note.streamTitle
+    ? `${note.streamTitle} · ${date}`
+    : `Stream · ${date}`;
 }
 
 /**
@@ -177,10 +180,7 @@ export function parseVodTimeParam(
 
 /** Playhead offset inside the note's VOD, or null when the VOD is unknown. */
 export function noteVodOffsetMs(
-  note: Pick<
-    StreamNote,
-    "vodId" | "vodOffsetMs" | "timestampMs" | "anchorMs"
-  >,
+  note: Pick<StreamNote, "vodId" | "vodOffsetMs" | "timestampMs" | "anchorMs">,
 ): number | null {
   if (!note.vodId) return null;
   return Math.max(
@@ -300,10 +300,7 @@ export function youtubeElapsedFor(
  * on the right moment.
  */
 export function noteYoutubeUrl(
-  note: Pick<
-    StreamNote,
-    "youtubeVideoId" | "youtubeStartMs" | "timestampMs"
-  >,
+  note: Pick<StreamNote, "youtubeVideoId" | "youtubeStartMs" | "timestampMs">,
 ): string | null {
   if (!note.youtubeVideoId || note.youtubeStartMs === null) return null;
   const offsetMs = Math.max(0, note.timestampMs - note.youtubeStartMs);
@@ -429,7 +426,8 @@ export function normalizeNote(value: unknown): StreamNote | null {
     streamStartMs: value.streamStartMs,
     vodId: typeof value.vodId === "string" && value.vodId ? value.vodId : null,
     vodOffsetMs:
-      typeof value.vodOffsetMs === "number" && Number.isFinite(value.vodOffsetMs)
+      typeof value.vodOffsetMs === "number" &&
+      Number.isFinite(value.vodOffsetMs)
         ? Math.max(0, Math.round(value.vodOffsetMs))
         : null,
     youtubeVideoId:

@@ -18,7 +18,8 @@ vi.mock("../../src/lib/eventSoundStorage", () => ({
 }));
 
 vi.mock("../../src/lib/notes/idb", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/lib/notes/idb")>();
+  const actual =
+    await importOriginal<typeof import("../../src/lib/notes/idb")>();
   return {
     ...actual,
     loadAllNotesStrict: vi.fn().mockResolvedValue([]),
@@ -123,9 +124,7 @@ describe("driveSync", () => {
       const backup = parseBackup(mockSave.mock.calls[0][0]);
       // Neither the old key nor the :v1 key should be in the backup
       expect(backup.settings["mixchat_favorite_channels"]).toBeUndefined();
-      expect(
-        backup.settings["mixchat_favorite_channels:v1"],
-      ).toBeUndefined();
+      expect(backup.settings["mixchat_favorite_channels:v1"]).toBeUndefined();
     });
 
     it("includes newly-added backup keys (giveaway_history, past_playlists, notified_streamers)", async () => {
@@ -190,9 +189,7 @@ describe("driveSync", () => {
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.webViewLink).toBe(
-          "https://drive.google.com/file/abc",
-        );
+        expect(result.webViewLink).toBe("https://drive.google.com/file/abc");
       }
     });
   });
@@ -237,9 +234,7 @@ describe("driveSync", () => {
           mixchat_watched_streamers: JSON.stringify(["old_streamer"]),
           mixchat_youtube_links: JSON.stringify([{ id: "old" }]),
           mixchat_giveaway_history: JSON.stringify([{ winner: "bob" }]),
-          mixchat_song_queue_past_playlists: JSON.stringify([
-            { name: "pl" },
-          ]),
+          mixchat_song_queue_past_playlists: JSON.stringify([{ name: "pl" }]),
           mixchat_notified_streamers: JSON.stringify(["ns1"]),
           mixchat_font_size: "22",
         },
@@ -266,19 +261,15 @@ describe("driveSync", () => {
       expect(localStorage.getItem("mixchat_giveaway_history:v1")).toBe(
         JSON.stringify([{ winner: "bob" }]),
       );
-      expect(
-        localStorage.getItem("mixchat_song_queue_past_playlists:v1"),
-      ).toBe(JSON.stringify([{ name: "pl" }]));
-      expect(
-        localStorage.getItem("mixchat_notified_streamers:v1"),
-      ).toBe(JSON.stringify(["ns1"]));
+      expect(localStorage.getItem("mixchat_song_queue_past_playlists:v1")).toBe(
+        JSON.stringify([{ name: "pl" }]),
+      );
+      expect(localStorage.getItem("mixchat_notified_streamers:v1")).toBe(
+        JSON.stringify(["ns1"]),
+      );
       // Unversioned keys should NOT be written
-      expect(
-        localStorage.getItem("mixchat_favorite_channels"),
-      ).toBeNull();
-      expect(
-        localStorage.getItem("mixchat_watched_streamers"),
-      ).toBeNull();
+      expect(localStorage.getItem("mixchat_favorite_channels")).toBeNull();
+      expect(localStorage.getItem("mixchat_watched_streamers")).toBeNull();
     });
 
     it("saves event sounds from backup (old key name)", async () => {
@@ -344,9 +335,7 @@ describe("driveSync", () => {
     });
 
     it("returns error on Drive permission failure", async () => {
-      mockLoad.mockRejectedValue(
-        new Error("sign in again to continue"),
-      );
+      mockLoad.mockRejectedValue(new Error("sign in again to continue"));
 
       const result = await restoreSettingsFromDrive();
 
@@ -512,10 +501,7 @@ describe("driveSync", () => {
         return { fileId: "abc" };
       });
 
-      await Promise.all([
-        backupSettingsToDrive(),
-        backupSettingsToDrive(),
-      ]);
+      await Promise.all([backupSettingsToDrive(), backupSettingsToDrive()]);
 
       expect(maxActive).toBe(1);
       expect(mockSave).toHaveBeenCalledTimes(2);
@@ -562,12 +548,12 @@ describe("driveSync", () => {
       });
       mockLoadNotes.mockImplementation(
         () =>
-          new Promise<
-            Awaited<ReturnType<typeof notesIdb.loadAllNotesStrict>>
-          >((resolve) => {
-            notesStarted();
-            releaseNotes = () => resolve([]);
-          }),
+          new Promise<Awaited<ReturnType<typeof notesIdb.loadAllNotesStrict>>>(
+            (resolve) => {
+              notesStarted();
+              releaseNotes = () => resolve([]);
+            },
+          ),
       );
 
       const pendingBackup = backupSettingsToDrive({ skipIfUnchanged: true });

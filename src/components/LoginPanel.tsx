@@ -127,7 +127,8 @@ function ChannelListItem({
   const isLive = channel.isLive ?? (channel.viewerCount ?? 0) > 0;
   return (
     <div className={`channel-item ${isSelected ? "selected" : ""}`}>
-      <button type="button"
+      <button
+        type="button"
         className="channel-item-info"
         onClick={() => {
           onChannelChange?.(channel.id);
@@ -175,7 +176,8 @@ function ChannelListItem({
         isLive={isLive}
         showStatus={showStatus}
       />
-      <button type="button"
+      <button
+        type="button"
         onClick={() => onToggleFavorite?.(channel.id)}
         className={`favorite-button ${isFavorite ? "active" : ""}`}
         title={isFavorite ? "Remove from favorites" : "Add to favorites"}
@@ -490,11 +492,10 @@ function LoginPanel({
           }}
           style={{ lineHeight: 0 }}
         >
-          <Logo
-            style={{ height: 24, width: "auto", opacity: 0.9 }}
-          />
+          <Logo style={{ height: 24, width: "auto", opacity: 0.9 }} />
         </a>
-        <button type="button"
+        <button
+          type="button"
           onClick={() => setShowEmbedConfig(true)}
           className="icon-button small"
           title="Configure global settings"

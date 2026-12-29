@@ -19,10 +19,9 @@ vi.mock("../../../src/server/wheelAuth", () => ({
 }));
 
 vi.mock("../../../src/lib/songQueue/oembed", async () => {
-  const actual =
-    await vi.importActual<typeof import("../../../src/lib/songQueue/oembed")>(
-      "../../../src/lib/songQueue/oembed",
-    );
+  const actual = await vi.importActual<
+    typeof import("../../../src/lib/songQueue/oembed")
+  >("../../../src/lib/songQueue/oembed");
   return {
     ...actual,
     fetchVideoMeta: vi.fn(),
@@ -40,7 +39,9 @@ import {
 } from "../../../src/pages/api/song-queue/past/[sessionId]";
 import { POST as bulkDelete } from "../../../src/pages/api/song-queue/past/delete";
 
-const mockedFetchVideoMeta = fetchVideoMeta as unknown as ReturnType<typeof vi.fn>;
+const mockedFetchVideoMeta = fetchVideoMeta as unknown as ReturnType<
+  typeof vi.fn
+>;
 
 function makeRequest(
   url: string,
@@ -179,9 +180,7 @@ describe("GET /api/song-queue/past/:sessionId", () => {
 
     const res = await pastGet(
       makeContext(
-        new Request(
-          `http://localhost/api/song-queue/past/${sessionId}`,
-        ),
+        new Request(`http://localhost/api/song-queue/past/${sessionId}`),
         { sessionId },
       ),
     );
@@ -259,17 +258,14 @@ describe("PATCH /api/song-queue/past/:sessionId", () => {
 
     const res = await pastPatch(
       makeContext(
-        new Request(
-          `http://localhost/api/song-queue/past/${sessionId}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${ownerToken}`,
-            },
-            body: JSON.stringify({ isPublic: false }),
+        new Request(`http://localhost/api/song-queue/past/${sessionId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${ownerToken}`,
           },
-        ),
+          body: JSON.stringify({ isPublic: false }),
+        }),
         { sessionId },
       ),
     );
@@ -285,17 +281,14 @@ describe("PATCH /api/song-queue/past/:sessionId", () => {
 
     const res = await pastPatch(
       makeContext(
-        new Request(
-          `http://localhost/api/song-queue/past/${sessionId}`,
-          {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer wrong-token",
-            },
-            body: JSON.stringify({ isPublic: false }),
+        new Request(`http://localhost/api/song-queue/past/${sessionId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer wrong-token",
           },
-        ),
+          body: JSON.stringify({ isPublic: false }),
+        }),
         { sessionId },
       ),
     );

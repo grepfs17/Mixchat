@@ -1,9 +1,9 @@
 import type { APIRoute } from "astro";
-import { pollTwitchDeviceToken, getTwitchUser } from "../../../../../lib/twitch";
 import {
-  IS_DESKTOP,
-  TWITCH_SCOPES,
-} from "../../../../../lib/constants";
+  pollTwitchDeviceToken,
+  getTwitchUser,
+} from "../../../../../lib/twitch";
+import { IS_DESKTOP, TWITCH_SCOPES } from "../../../../../lib/constants";
 import { isSecureRequest } from "../../../../../lib/secureRequest";
 
 const json = (body: unknown, status = 200) =>

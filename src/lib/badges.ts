@@ -40,9 +40,7 @@ interface HelixBadgeSet {
   versions?: HelixBadgeVersion[];
 }
 
-async function fetchBadgeSets(
-  query: string,
-): Promise<Map<string, BadgeSet>> {
+async function fetchBadgeSets(query: string): Promise<Map<string, BadgeSet>> {
   const map = new Map<string, BadgeSet>();
   try {
     const res = await fetch(`/api/twitch-proxy?${query}`);

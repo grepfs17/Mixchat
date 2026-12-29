@@ -120,10 +120,9 @@ describe("wheel API", () => {
 
     // Private wheels are hidden from anonymous readers.
     const anonGet = await getWheelRoute(
-      makeContext(
-        new Request(`http://localhost/api/wheel/${created.id}`),
-        { wheelId: created.id },
-      ),
+      makeContext(new Request(`http://localhost/api/wheel/${created.id}`), {
+        wheelId: created.id,
+      }),
     );
     expect(anonGet.status).toBe(404);
 
@@ -172,7 +171,12 @@ describe("wheel API", () => {
     );
     expect(patchRes.status).toBe(200);
     const patched = (await patchRes.json()) as {
-      wheel: { name: string; options: string[]; isPublic: boolean; version: number };
+      wheel: {
+        name: string;
+        options: string[];
+        isPublic: boolean;
+        version: number;
+      };
     };
     expect(patched.wheel.name).toBe("Renamed");
     expect(patched.wheel.options).toEqual(["A", "B", "C"]);
@@ -181,10 +185,9 @@ describe("wheel API", () => {
 
     // Public read now succeeds for anyone.
     const publicGet = await getWheelRoute(
-      makeContext(
-        new Request(`http://localhost/api/wheel/${created.id}`),
-        { wheelId: created.id },
-      ),
+      makeContext(new Request(`http://localhost/api/wheel/${created.id}`), {
+        wheelId: created.id,
+      }),
     );
     expect(publicGet.status).toBe(200);
 
@@ -204,10 +207,9 @@ describe("wheel API", () => {
     expect(deleteRes.status).toBe(200);
 
     const afterDelete = await getWheelRoute(
-      makeContext(
-        new Request(`http://localhost/api/wheel/${created.id}`),
-        { wheelId: created.id },
-      ),
+      makeContext(new Request(`http://localhost/api/wheel/${created.id}`), {
+        wheelId: created.id,
+      }),
     );
     expect(afterDelete.status).toBe(404);
   });
@@ -463,26 +465,38 @@ describe("wheel API", () => {
 
       const res = await patch(id, { options: ["X", "X", "Y"] });
       expect(res.status).toBe(200);
-      expect(((await res.json()) as { wheel: { options: string[] } }).wheel.options).toEqual([
-        "X",
-        "X",
-        "Y",
-      ]);
+      expect(
+        ((await res.json()) as { wheel: { options: string[] } }).wheel.options,
+      ).toEqual(["X", "X", "Y"]);
     });
 
     it("re-saves with the new policy when the flag changes", async () => {
       const { id } = await create(["A", "B"]);
 
-      const on = await patch(id, { options: ["X", "X", "Y"], allowDuplicates: true });
+      const on = await patch(id, {
+        options: ["X", "X", "Y"],
+        allowDuplicates: true,
+      });
       expect(on.status).toBe(200);
       expect(
-        ((await on.json()) as { wheel: { options: string[]; allowDuplicates: boolean } }).wheel,
+        (
+          (await on.json()) as {
+            wheel: { options: string[]; allowDuplicates: boolean };
+          }
+        ).wheel,
       ).toMatchObject({ options: ["X", "X", "Y"], allowDuplicates: true });
 
-      const off = await patch(id, { options: ["X", "X", "Y"], allowDuplicates: false });
+      const off = await patch(id, {
+        options: ["X", "X", "Y"],
+        allowDuplicates: false,
+      });
       expect(off.status).toBe(200);
       expect(
-        ((await off.json()) as { wheel: { options: string[]; allowDuplicates: boolean } }).wheel,
+        (
+          (await off.json()) as {
+            wheel: { options: string[]; allowDuplicates: boolean };
+          }
+        ).wheel,
       ).toMatchObject({ options: ["X", "Y"], allowDuplicates: false });
     });
 

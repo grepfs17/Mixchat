@@ -98,7 +98,9 @@ function ensureYouTubeApiLoaded(): Promise<void> {
  * the video is unavailable, or the probe timed out. Callers should treat
  * `null` as "unknown" and decide whether to allow the song through.
  */
-export async function probeVideoDuration(videoId: string): Promise<number | null> {
+export async function probeVideoDuration(
+  videoId: string,
+): Promise<number | null> {
   if (!videoId) return null;
 
   try {

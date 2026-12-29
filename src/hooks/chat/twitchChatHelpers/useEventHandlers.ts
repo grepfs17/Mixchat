@@ -78,7 +78,8 @@ interface UseTwitchChatEventHandlersOptions {
     ((messageId: string) => void) | undefined
   >;
   onUserMessagesDeletedRef: React.RefObject<
-    ((userId: string, userName?: string, moderatorName?: string) => void) | undefined
+    | ((userId: string, userName?: string, moderatorName?: string) => void)
+    | undefined
   >;
   usernameRef: React.RefObject<string>;
   accessTokenRef: React.RefObject<string>;

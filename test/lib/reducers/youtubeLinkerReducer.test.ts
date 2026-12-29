@@ -1,12 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  reducer,
-  initLinks,
-} from "../../../src/components/YouTubeLinker";
-import type {
-  State,
-  Action,
-} from "../../../src/components/YouTubeLinker";
+import { reducer, initLinks } from "../../../src/components/YouTubeLinker";
+import type { State, Action } from "../../../src/components/YouTubeLinker";
 import type { YouTubeLink } from "../../../src/lib/youtubeLinks";
 
 const makeLink = (overrides: Partial<YouTubeLink> = {}): YouTubeLink => ({
@@ -177,7 +171,9 @@ describe("YouTubeLinker reducer", () => {
 
   describe("FINISH_EDIT", () => {
     it("updates links and clears editing state", () => {
-      const links = [makeLink({ youtubeUrl: "https://www.youtube.com/@updated" })];
+      const links = [
+        makeLink({ youtubeUrl: "https://www.youtube.com/@updated" }),
+      ];
       const state = makeState({
         editingId: "a",
         editUrl: "https://www.youtube.com/@editing",

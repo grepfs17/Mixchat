@@ -70,19 +70,11 @@ function formatTimestamp(timestamp: Date | string) {
   });
 }
 
-function TikTokBadges({
-  msg,
-  isMod,
-}: {
-  msg: TikTokMessage;
-  isMod: boolean;
-}) {
+function TikTokBadges({ msg, isMod }: { msg: TikTokMessage; isMod: boolean }) {
   if (!isMod && (!msg.badges || msg.badges.length === 0)) return null;
   return (
     <span className="tt-badges">
-      {isMod && (
-        <FaShieldAlt className="yt-mod-shield" title="Moderator" />
-      )}
+      {isMod && <FaShieldAlt className="yt-mod-shield" title="Moderator" />}
       {msg.badges?.map((badge) => (
         <span key={badge} className="tt-badge" title={badge}>
           {badge}
@@ -156,7 +148,7 @@ export function TikTokMessageContent({
   showFirstMessage = false,
 }: TikTokMessageContentProps) {
   const config = msg.messageType
-    ? TT_EVENT_CONFIG[msg.messageType] ?? null
+    ? (TT_EVENT_CONFIG[msg.messageType] ?? null)
     : null;
   const parityClass = index % 2 === 0 ? "even" : "odd";
   const isMod = Boolean(msg.authorIsModerator);

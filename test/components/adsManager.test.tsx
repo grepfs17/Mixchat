@@ -40,9 +40,7 @@ describe("Ads Manager UI", () => {
     await waitFor(() => expect(state.snooze).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole("button", { name: /Run Ad Break/ }));
-    await waitFor(() =>
-      expect(state.runCommercial).toHaveBeenCalledWith(90),
-    );
+    await waitFor(() => expect(state.runCommercial).toHaveBeenCalledWith(90));
   });
 
   it("shows the hook error and disables snooze at zero", () => {

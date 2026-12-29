@@ -57,7 +57,11 @@ export const DELETE: APIRoute = async ({ request, params, cookies }) => {
   const token = ownerTokenFromRequest(request);
   const sessionId = params.sessionId || "";
   if (token) {
-    const res = await deleteSession(getSongQueueStoreOptions(), sessionId, token);
+    const res = await deleteSession(
+      getSongQueueStoreOptions(),
+      sessionId,
+      token,
+    );
     if (res === "ok") return json({ ok: true });
     if (res === "auth") return json({ error: "Forbidden" }, 403);
     return json({ error: "Not found" }, 404);

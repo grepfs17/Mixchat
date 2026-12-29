@@ -4,9 +4,9 @@ import { renderAuthorLabel } from "../../src/lib/twitchAuthorLabel";
 
 describe("renderAuthorLabel", () => {
   it("returns displayName unchanged when userName is missing", () => {
-    expect(renderToStaticMarkup(<>{renderAuthorLabel("알렌", undefined)}</>)).toBe(
-      "알렌",
-    );
+    expect(
+      renderToStaticMarkup(<>{renderAuthorLabel("알렌", undefined)}</>),
+    ).toBe("알렌");
   });
 
   it("returns displayName unchanged when displayName equals userName", () => {
@@ -46,8 +46,8 @@ describe("renderAuthorLabel", () => {
   });
 
   it("does not append parens when displayName contains a non-ASCII char but matches userName", () => {
-    expect(
-      renderToStaticMarkup(<>{renderAuthorLabel("알렌", "알렌")}</>),
-    ).toBe("알렌");
+    expect(renderToStaticMarkup(<>{renderAuthorLabel("알렌", "알렌")}</>)).toBe(
+      "알렌",
+    );
   });
 });

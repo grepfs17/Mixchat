@@ -39,7 +39,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   FakeEventSource.instances = [];
   mockedSaveMessage.mockClear();
-  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
+  vi.stubGlobal(
+    "EventSource",
+    FakeEventSource as unknown as typeof EventSource,
+  );
 });
 
 afterEach(() => {
@@ -47,7 +50,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderChat(extra: Partial<React.ComponentProps<typeof TikTokChat>> = {}) {
+function renderChat(
+  extra: Partial<React.ComponentProps<typeof TikTokChat>> = {},
+) {
   const onConnectionChange = vi.fn();
   const result = render(
     <TikTokChat

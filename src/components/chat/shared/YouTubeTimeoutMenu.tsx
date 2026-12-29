@@ -57,7 +57,8 @@ export default function YouTubeTimeoutMenu({
         Timeout {username} (this chat)
       </div>
       {YOUTUBE_TIMEOUT_PRESETS.map((opt) => (
-        <button type="button"
+        <button
+          type="button"
           key={opt.seconds}
           onClick={() => {
             onTimeout(channelId, opt.seconds, username);
@@ -68,7 +69,8 @@ export default function YouTubeTimeoutMenu({
         </button>
       ))}
       {!showCustom ? (
-        <button type="button"
+        <button
+          type="button"
           onClick={() => setShowCustom(true)}
           title={`Custom (1s - ${formatTimeoutDuration(YOUTUBE_MAX_TIMEOUT_SECONDS)})`}
         >
@@ -94,12 +96,12 @@ export default function YouTubeTimeoutMenu({
             autoFocus
             style={{ width: "60px" }}
           />
-  <select
-    value={customUnit}
-    onChange={(e) =>
-      setCustomUnit(e.target.value as "s" | "m" | "h" | "d")
-    }
-    aria-label="Timeout unit"
+          <select
+            value={customUnit}
+            onChange={(e) =>
+              setCustomUnit(e.target.value as "s" | "m" | "h" | "d")
+            }
+            aria-label="Timeout unit"
           >
             <option value="s">sec</option>
             <option value="m">min</option>
@@ -109,7 +111,8 @@ export default function YouTubeTimeoutMenu({
           <button type="button" onClick={handleCustomSubmit} title="Apply">
             ✓
           </button>
-          <button type="button"
+          <button
+            type="button"
             onClick={() => {
               setShowCustom(false);
               setCustomValue("");

@@ -71,7 +71,11 @@ export function validatePredictionConfig(
   if (outcomes.some((outcome) => !outcome)) {
     return "Every outcome needs text.";
   }
-  if (outcomes.some((outcome) => outcome.length > PREDICTION_LIMITS.maxOutcomeLength)) {
+  if (
+    outcomes.some(
+      (outcome) => outcome.length > PREDICTION_LIMITS.maxOutcomeLength,
+    )
+  ) {
     return `Each outcome must be ${PREDICTION_LIMITS.maxOutcomeLength} characters or fewer.`;
   }
   const normalized = outcomes.map((outcome) => outcome.toLowerCase());
@@ -91,10 +95,7 @@ export function validatePredictionConfig(
 }
 
 export type PredictionCommand =
-  | "createprediction"
-  | "lockprediction"
-  | "cancelprediction"
-  | null;
+  "createprediction" | "lockprediction" | "cancelprediction" | null;
 
 /**
  * Detect a local prediction command. These never reach Twitch chat: the
@@ -153,8 +154,6 @@ export function mapTwitchPrediction(
     status: mapStatus(prediction.status),
     winningOutcomeId: prediction.winning_outcome_id,
     endsAt: predictionEndsAt(prediction),
-    lockedAt: prediction.locked_at
-      ? new Date(prediction.locked_at)
-      : undefined,
+    lockedAt: prediction.locked_at ? new Date(prediction.locked_at) : undefined,
   };
 }

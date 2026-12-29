@@ -143,7 +143,7 @@ export const EMOTE_AUTOCOMPLETE_OPTIONS: {
   label: string;
 }[] = [
   { value: "default", label: "Default" },
-  { value: "colon", label: "Require the \":\" prefix" },
+  { value: "colon", label: 'Require the ":" prefix' },
 ];
 
 export type ChatFont =

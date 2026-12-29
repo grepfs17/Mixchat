@@ -234,8 +234,9 @@ function PreviewAdPanel() {
   const [schedule, setSchedule] =
     useState<TwitchAdSchedule>(makePreviewSchedule);
   const [snoozing, setSnoozing] = useState(false);
-  const [runningLength, setRunningLength] =
-    useState<CommercialLength | null>(null);
+  const [runningLength, setRunningLength] = useState<CommercialLength | null>(
+    null,
+  );
 
   const handleSnooze = useCallback(async () => {
     setSnoozing(true);
@@ -291,9 +292,6 @@ export default function AdPanel({
 }: AdPanelProps) {
   if (preview) return <PreviewAdPanel />;
   return (
-    <LiveAdPanel
-      broadcasterId={broadcasterId}
-      adBreakNotice={adBreakNotice}
-    />
+    <LiveAdPanel broadcasterId={broadcasterId} adBreakNotice={adBreakNotice} />
   );
 }

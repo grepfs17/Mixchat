@@ -194,7 +194,9 @@ describe("useAuthSessions: mixchat_drive_granted listener", () => {
 
     // Mock fetch to return oauth-state with drive flow.
     vi.spyOn(global, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ state: "test-state:drive" }), { status: 200 }),
+      new Response(JSON.stringify({ state: "test-state:drive" }), {
+        status: 200,
+      }),
     );
 
     const mockPopup = { closed: false, close: vi.fn() };
@@ -225,9 +227,8 @@ describe("useAuthSessions: mixchat_drive_granted listener", () => {
 
     // Capture the session-update callback that useTokenRefresh receives
     // so we can simulate a token-refresh cycle.
-    const { useTokenRefresh } = await import(
-      "../../../src/hooks/app/useTokenRefresh"
-    );
+    const { useTokenRefresh } =
+      await import("../../../src/hooks/app/useTokenRefresh");
     const useAuthSessions = await loadHook();
     const { result } = renderHook(() => useAuthSessions());
 

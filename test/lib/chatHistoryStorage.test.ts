@@ -268,7 +268,10 @@ describe("chatHistoryStorage", () => {
       const now = Date.now();
       const newTs = now - 1000;
       await saveMessage(
-        { ...makeMessage("old", "User", "Old"), timestamp: new Date(now - 2000) },
+        {
+          ...makeMessage("old", "User", "Old"),
+          timestamp: new Date(now - 2000),
+        },
         "testchannel",
       );
       await saveMessage(

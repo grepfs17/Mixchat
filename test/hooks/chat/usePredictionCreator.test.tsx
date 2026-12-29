@@ -41,7 +41,10 @@ const canceledPrediction: PredictionState = {
   status: "canceled",
 };
 
-function setup(livePrediction: PredictionState | null = null, canManage = true) {
+function setup(
+  livePrediction: PredictionState | null = null,
+  canManage = true,
+) {
   const setPrediction = vi.fn();
   const onNotify = vi.fn();
   const hook = renderHook(
@@ -189,10 +192,7 @@ describe("usePredictionCreator", () => {
       "a",
     );
     expect(setPrediction).toHaveBeenCalledWith(resolvedPrediction);
-    expect(onNotify).toHaveBeenCalledWith(
-      "Prediction resolved",
-      "success",
-    );
+    expect(onNotify).toHaveBeenCalledWith("Prediction resolved", "success");
   });
 
   it("requires a winning outcome before resolving", async () => {

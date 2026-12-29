@@ -93,8 +93,7 @@ function sanitizeMusic(value: unknown): SharedMusicState | null {
             ? it.thumbnail.slice(0, MAX_TRACK_THUMBNAIL_LENGTH)
             : "",
         durationSec:
-          typeof it.durationSec === "number" &&
-          Number.isFinite(it.durationSec)
+          typeof it.durationSec === "number" && Number.isFinite(it.durationSec)
             ? Math.min(
                 Math.max(0, Math.floor(it.durationSec)),
                 MAX_TRACK_DURATION_SEC,
@@ -140,7 +139,8 @@ function sanitizeMusic(value: unknown): SharedMusicState | null {
           )
         : 0,
     volume:
-      typeof rawSettings.volume === "number" && Number.isFinite(rawSettings.volume)
+      typeof rawSettings.volume === "number" &&
+      Number.isFinite(rawSettings.volume)
         ? Math.max(0, Math.min(100, Math.round(rawSettings.volume)))
         : DEFAULT_MUSIC_PLAYER_SETTINGS.volume,
     loop:
@@ -173,7 +173,10 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   const channelKey = new URL(request.url).searchParams.get("channelKey");
   const access = await authorize(cookies, channelKey);
   if ("error" in access) return access.error;
-  const state = await getStreamToolsState(getStreamToolsStoreOptions(), access.key);
+  const state = await getStreamToolsState(
+    getStreamToolsStoreOptions(),
+    access.key,
+  );
   return json({ version: state.version, music: state.music });
 };
 
@@ -203,7 +206,11 @@ export const PUT: APIRoute = async ({ request, cookies }) => {
   if (typeof body.version !== "number" || !Number.isFinite(body.version)) {
     const current = await getStreamToolsState(opts, access.key);
     return json(
-      { error: "State changed", version: current.version, music: current.music },
+      {
+        error: "State changed",
+        version: current.version,
+        music: current.music,
+      },
       409,
     );
   }

@@ -32,7 +32,9 @@ describe("parseDirectVideoId", () => {
       "dQw4w9WgXcQ",
     );
     expect(
-      parseDirectVideoId("https://youtube.com/shorts/dQw4w9WgXcQ?feature=share"),
+      parseDirectVideoId(
+        "https://youtube.com/shorts/dQw4w9WgXcQ?feature=share",
+      ),
     ).toBe("dQw4w9WgXcQ");
     expect(parseDirectVideoId("https://youtube.com/embed/dQw4w9WgXcQ")).toBe(
       "dQw4w9WgXcQ",

@@ -56,7 +56,10 @@ function jsonResponse(url: string, body?: unknown, method = "GET"): Request {
 
 beforeEach(async () => {
   access.result = "ok";
-  baseDir = path.join(tmpdir(), `stream-tools-api-${randomBytes(6).toString("hex")}`);
+  baseDir = path.join(
+    tmpdir(),
+    `stream-tools-api-${randomBytes(6).toString("hex")}`,
+  );
   vi.stubEnv("MIXCHAT_STREAM_TOOLS_DIR", baseDir);
 });
 
@@ -176,10 +179,13 @@ describe("GET/PUT /api/stream-tools/settings", () => {
   });
 
   it("rejects an oversized moderator list", async () => {
-    const allowedMods = Array.from({ length: MAX_ALLOWED_MODS + 1 }, (_, i) => ({
-      id: String(i),
-      login: `mod${i}`,
-    }));
+    const allowedMods = Array.from(
+      { length: MAX_ALLOWED_MODS + 1 },
+      (_, i) => ({
+        id: String(i),
+        login: `mod${i}`,
+      }),
+    );
     const put = await settingsPut(
       makeContext(
         jsonResponse(
@@ -224,7 +230,9 @@ describe("GET/PUT /api/stream-tools/settings", () => {
 
   it("requires a channel", async () => {
     const put = await settingsPut(
-      makeContext(jsonResponse("http://localhost/api/stream-tools/settings", {}, "PUT")),
+      makeContext(
+        jsonResponse("http://localhost/api/stream-tools/settings", {}, "PUT"),
+      ),
     );
     expect(put.status).toBe(400);
   });

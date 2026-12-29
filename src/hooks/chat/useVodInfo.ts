@@ -62,10 +62,9 @@ export function useVodInfo(
     setInfo(EMPTY_INFO);
     setGameName(null);
 
-    fetch(
-      `/api/twitch-vod-info?video_id=${encodeURIComponent(videoId)}`,
-      { signal: controller.signal },
-    )
+    fetch(`/api/twitch-vod-info?video_id=${encodeURIComponent(videoId)}`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load VOD info");
         return (await res.json()) as VodInfoResponse;
@@ -75,9 +74,7 @@ export function useVodInfo(
         const next: VodInfo = {
           title: data.title ?? "",
           gameName: data.gameName ?? "",
-          gameChanges: Array.isArray(data.gameChanges)
-            ? data.gameChanges
-            : [],
+          gameChanges: Array.isArray(data.gameChanges) ? data.gameChanges : [],
         };
         setInfo(next);
       })

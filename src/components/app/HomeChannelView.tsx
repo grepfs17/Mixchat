@@ -123,9 +123,7 @@ function YourChannelBanner({
           />
         )}
         <div className="your-channel-identity">
-          <span className="your-channel-name">
-            {twitchSession.displayName}
-          </span>
+          <span className="your-channel-name">{twitchSession.displayName}</span>
           {!IS_TWITCH_ONLY && youtubeSession && (
             <span className="your-channel-youtube-chip">
               <FaYoutube size={12} />

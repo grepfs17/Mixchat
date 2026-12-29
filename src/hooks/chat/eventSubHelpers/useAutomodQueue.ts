@@ -111,6 +111,6 @@ export function useAutomodQueue({
     return () => {
       unsubHold();
       unsubUpdate();
-    };    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channelId, moderatorId, enabled]);
+    }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channelId, moderatorId, enabled]);
 }

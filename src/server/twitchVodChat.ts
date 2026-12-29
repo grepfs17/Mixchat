@@ -60,7 +60,9 @@ export class VodChatUpstreamError extends Error {
   }
 }
 
-function normalizeComment(node: GqlCommentNode | undefined): VodChatComment | null {
+function normalizeComment(
+  node: GqlCommentNode | undefined,
+): VodChatComment | null {
   if (!node?.id || !node.commenter) return null;
   const fragments = (node.message?.fragments ?? [])
     .filter((fragment) => typeof fragment?.text === "string")
@@ -152,7 +154,7 @@ export async function fetchVodChatPage(
 
   return {
     comments: normalized,
-    cursor: edges.length > 0 ? edges[edges.length - 1]?.cursor ?? null : null,
+    cursor: edges.length > 0 ? (edges[edges.length - 1]?.cursor ?? null) : null,
     hasNextPage: Boolean(comments.pageInfo?.hasNextPage),
   };
 }

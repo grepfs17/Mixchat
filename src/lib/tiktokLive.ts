@@ -1,7 +1,4 @@
-import {
-  TikTokLiveConnection,
-  WebcastEvent,
-} from "tiktok-live-connector";
+import { TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
 import type { TikTokMessage } from "./tiktokTypes";
 
 const DEFAULT_TT_TARGET_IDC = "useast1a";
@@ -20,8 +17,8 @@ export function getTikTokOwnerTwitch(): string | null {
 export function tiktokSendConfigured(): boolean {
   return Boolean(
     process.env.TIKTOK_API_KEY?.trim() &&
-      process.env.TIKTOK_SESSION_ID?.trim() &&
-      getTikTokOwnerTwitch(),
+    process.env.TIKTOK_SESSION_ID?.trim() &&
+    getTikTokOwnerTwitch(),
   );
 }
 
@@ -219,8 +216,8 @@ export function parseTikTokAuthor(
   const authorIsOwner = Boolean(identity?.isAnchor || user?.userRole === 1);
   const authorIsMember = Boolean(
     identity?.isSubscriberOfAnchor ||
-      user?.subscribeInfo?.isSubscribe ||
-      user?.isSubscribe,
+    user?.subscribeInfo?.isSubscribe ||
+    user?.isSubscribe,
   );
 
   const badges: string[] = [];
@@ -241,7 +238,9 @@ export function parseTikTokAuthor(
       fansClub?.clubName,
       user?.fansClubInfo?.fansClubName,
     );
-    addBadge(clubName ? `${clubName} Lv. ${fansLevel}` : `Fan Club Lv. ${fansLevel}`);
+    addBadge(
+      clubName ? `${clubName} Lv. ${fansLevel}` : `Fan Club Lv. ${fansLevel}`,
+    );
   }
 
   if (Array.isArray(user?.badgeList)) {
@@ -262,8 +261,7 @@ export function parseTikTokAuthor(
 }
 
 export function parseTikTokChatMessage(data: any): TikTokMessage | null {
-  const content =
-    typeof data?.content === "string" ? data.content.trim() : "";
+  const content = typeof data?.content === "string" ? data.content.trim() : "";
   if (!content) return null;
   const common = data?.common;
   return {

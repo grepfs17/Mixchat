@@ -53,9 +53,7 @@ interface NotesArchiveModalProps {
 }
 
 /** App-level modal wrapper around the local-only notes archive. */
-export default function NotesArchiveModal({
-  onClose,
-}: NotesArchiveModalProps) {
+export default function NotesArchiveModal({ onClose }: NotesArchiveModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   // A drag that starts inside the dialog and ends on the backdrop still fires

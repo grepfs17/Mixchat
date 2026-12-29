@@ -35,9 +35,7 @@ describe("GET /desktop/twitch-activate", () => {
       `?url=${encodeURIComponent("https://www.twitch.tv/activate")}`,
     );
     expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe(
-      "https://www.twitch.tv/activate",
-    );
+    expect(res.headers.get("Location")).toBe("https://www.twitch.tv/activate");
   });
 
   it("400 when the url parameter is missing", async () => {

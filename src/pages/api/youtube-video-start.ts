@@ -33,7 +33,9 @@ function json(data: unknown, init: ResponseInit = {}) {
 export const GET: APIRoute = async ({ request, url }) => {
   if (IS_TWITCH_ONLY) return twitchOnlyResponse();
 
-  if (!checkRateLimit(`${clientAddress(request)}:youtube-video-start`, 60, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:youtube-video-start`, 60, 60_000)
+  ) {
     return json({ error: "Too many requests" }, { status: 429 });
   }
 

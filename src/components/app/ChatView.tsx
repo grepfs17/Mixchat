@@ -14,10 +14,7 @@ import ChatApp from "../chat/ChatApp";
 import YoutubeStreamSelect from "../chat/shared/YoutubeStreamSelect";
 import StreamEmbed from "../StreamEmbed";
 import type { TwitchPlayer } from "../StreamEmbed";
-import TwitchVods, {
-  clipExplorerUrl,
-  type ActiveMedia,
-} from "../TwitchVods";
+import TwitchVods, { clipExplorerUrl, type ActiveMedia } from "../TwitchVods";
 import type { StreamTransitionInfo } from "../StreamGrid";
 import type { PlatformSession } from "../../lib/types";
 import type { UseChatSettingsResult } from "../../hooks/app/useChatSettings";
@@ -77,11 +74,11 @@ function resolveChannelOwnership(
 ) {
   const isOnOwnChannel = Boolean(
     twitchSession &&
-      selectedTwitchChannel &&
-      (selectedTwitchChannel === twitchSession.userId ||
-        (twitchSession.username &&
-          selectedTwitchChannelName.toLowerCase() ===
-            twitchSession.username.toLowerCase())),
+    selectedTwitchChannel &&
+    (selectedTwitchChannel === twitchSession.userId ||
+      (twitchSession.username &&
+        selectedTwitchChannelName.toLowerCase() ===
+          twitchSession.username.toLowerCase())),
   );
   return {
     isOnOwnChannel,
@@ -353,12 +350,9 @@ export default function ChatView({
     [closeArchive, setPlayerType],
   );
 
-  const handleVodPlayerReady = useCallback(
-    (player: TwitchPlayer | null) => {
-      vodPlayerRef.current = player;
-    },
-    [],
-  );
+  const handleVodPlayerReady = useCallback((player: TwitchPlayer | null) => {
+    vodPlayerRef.current = player;
+  }, []);
 
   const activeVodId = resolveActiveVodId(showStreamEmbed, activeMedia);
   const resizerClassName = resolveResizerClassName(isDragging);

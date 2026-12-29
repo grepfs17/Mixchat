@@ -388,26 +388,28 @@ export function useChatAppState({
 
   // Reset all chat state when switching channels. Intentional
   // eslint-disable-next-line no-adjust-state-on-prop-change
-  useEffect(() => {
-    clearBadgeCache();
-    setBadgesReady(false);
-    setStreamTitle("");
-    setStreamGameName("");
-    setIsFollowingChannelState(null);
-    setMessages([]);
-    setPoll(null);
-    setPrediction(null);
-    setCelebration(null);
-    preloadedMessagesRef.current.clear();
-  },    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(
+    () => {
+      clearBadgeCache();
+      setBadgesReady(false);
+      setStreamTitle("");
+      setStreamGameName("");
+      setIsFollowingChannelState(null);
+      setMessages([]);
+      setPoll(null);
+      setPrediction(null);
+      setCelebration(null);
+      preloadedMessagesRef.current.clear();
+    }, // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       selectedTwitchChannelName,
       selectedTwitchChannel,
       setStreamTitle,
       setStreamGameName,
       setIsFollowingChannelState,
-    setMessages,
-  ]);
+      setMessages,
+    ],
+  );
 
   useEffect(() => {
     if (!selectedTwitchChannelName || !selectedTwitchChannel) return;
@@ -612,9 +614,7 @@ export function useChatAppState({
 
                   const updated = [...prev, optimisticMessage];
                   const max = getMaxDisplayedMessages();
-                  return updated.length > max
-                    ? updated.slice(-max)
-                    : updated;
+                  return updated.length > max ? updated.slice(-max) : updated;
                 });
               } else {
                 await sendTwitchMessage(message, replyingTo?.id);
@@ -641,8 +641,9 @@ export function useChatAppState({
         } else {
           chatDisplayRef.current?.scrollToBottom();
         }
-      }    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
+      } // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [
       selectedTwitchChannel,
       sendTwitchMessage,
       twitchSession,

@@ -132,7 +132,10 @@ export const GET: APIRoute = async ({ url, request }) => {
 
   const videoId = url.searchParams.get("video_id")?.trim();
   if (!videoId || !/^\d+$/.test(videoId)) {
-    return json({ error: "Valid video_id parameter required" }, { status: 400 });
+    return json(
+      { error: "Valid video_id parameter required" },
+      { status: 400 },
+    );
   }
 
   const cached = cache.get(videoId);

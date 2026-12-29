@@ -185,7 +185,13 @@ export function useLiveEvents({
     subscribe,
     channelId,
     moderatorId: userId || "",
-    enabled: allTruthy(accessToken, userId, channelId, badgesReady, isModerator),
+    enabled: allTruthy(
+      accessToken,
+      userId,
+      channelId,
+      badgesReady,
+      isModerator,
+    ),
     onModerate: handleModerateEvent,
     onScopeError: onModerateScopeError,
   });
@@ -289,7 +295,14 @@ export function useLiveEvents({
   }, []);
 
   const handleHypeTrainBegin = useCallback(
-    (event: { level: number; progress: number; goal: number; total: number; topContributions: Array<{ displayName: string; total: number }>; expiresAt: string }) => {
+    (event: {
+      level: number;
+      progress: number;
+      goal: number;
+      total: number;
+      topContributions: Array<{ displayName: string; total: number }>;
+      expiresAt: string;
+    }) => {
       setHypeTrain({
         level: event.level,
         progress: event.progress,
@@ -306,7 +319,14 @@ export function useLiveEvents({
   );
 
   const handleHypeTrainProgress = useCallback(
-    (event: { level: number; progress: number; goal: number; total: number; topContributions: Array<{ displayName: string; total: number }>; expiresAt: string }) => {
+    (event: {
+      level: number;
+      progress: number;
+      goal: number;
+      total: number;
+      topContributions: Array<{ displayName: string; total: number }>;
+      expiresAt: string;
+    }) => {
       setHypeTrain({
         level: event.level,
         progress: event.progress,

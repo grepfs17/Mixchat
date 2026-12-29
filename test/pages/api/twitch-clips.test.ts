@@ -104,8 +104,7 @@ describe("GET /api/twitch-clips", () => {
       id: "FunnyClip-abc123",
       url: `https://www.twitch.tv/${login}/clip/FunnyClip-abc123`,
       title: "A funny moment",
-      thumbnailUrl:
-        "https://clips-media-assets2.twitch.tv/320x180.jpg",
+      thumbnailUrl: "https://clips-media-assets2.twitch.tv/320x180.jpg",
       duration: 28,
       viewCount: 9001,
       creatorName: "clipper",

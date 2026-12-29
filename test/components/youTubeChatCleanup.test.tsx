@@ -42,9 +42,7 @@ describe("YouTubeChat: effect cleanup", () => {
     const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
     vi.stubGlobal("fetch", fetchMock);
 
-    const { unmount, rerender } = render(
-      <YouTubeChat videoId="video-a" />,
-    );
+    const { unmount, rerender } = render(<YouTubeChat videoId="video-a" />);
 
     // Grab signal from the first video
     const firstCall = fetchMock.mock.calls.find(

@@ -26,8 +26,7 @@ export function useAppModals(twitchSession: PlatformSession | undefined) {
       setShowOnboarding(true);
     };
     window.addEventListener("mixchat:show-onboarding", handler);
-    return () =>
-      window.removeEventListener("mixchat:show-onboarding", handler);
+    return () => window.removeEventListener("mixchat:show-onboarding", handler);
   }, []);
 
   const handleOnboardingComplete = useCallback(() => {

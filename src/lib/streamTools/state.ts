@@ -4,10 +4,7 @@ import type {
   GiveawayScope,
 } from "../streamerTools/giveaway";
 import type { GiveawayHistoryEntry } from "../streamerTools/history";
-import type {
-  MusicPlaylist,
-  MusicPlayerSettings,
-} from "../musicPlayer/types";
+import type { MusicPlaylist, MusicPlayerSettings } from "../musicPlayer/types";
 
 export type SharedGiveawayPhase = "config" | "running" | "revealed";
 

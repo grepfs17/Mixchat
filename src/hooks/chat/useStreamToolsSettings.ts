@@ -39,7 +39,8 @@ function normalizeAllowedMods(value: unknown): AllowedMod[] {
     seen.add(id);
     mods.push({
       id,
-      login: typeof raw.login === "string" ? raw.login.trim().toLowerCase() : "",
+      login:
+        typeof raw.login === "string" ? raw.login.trim().toLowerCase() : "",
     });
   }
   return mods;

@@ -52,11 +52,12 @@ async function mountChat(props: {
     "fetch",
     vi.fn().mockResolvedValue({ ok: true, body: { cancel: () => {} } }),
   );
-  vi.stubGlobal("EventSource", FakeEventSource as unknown as typeof EventSource);
-
-  const result = render(
-    <YouTubeChat videoId="test-video-id" {...props} />,
+  vi.stubGlobal(
+    "EventSource",
+    FakeEventSource as unknown as typeof EventSource,
   );
+
+  const result = render(<YouTubeChat videoId="test-video-id" {...props} />);
 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
@@ -110,9 +111,7 @@ describe("YouTubeChat: reconnect status indicator", () => {
 
     const calls = onConnectionChange.mock.calls;
     const lastCall = calls[calls.length - 1]?.[0];
-    expect(lastCall).toEqual(
-      expect.objectContaining({ reconnecting: true }),
-    );
+    expect(lastCall).toEqual(expect.objectContaining({ reconnecting: true }));
 
     act(() => {
       es.emit("notice", { status: "reconnected" });

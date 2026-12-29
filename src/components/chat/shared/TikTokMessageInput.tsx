@@ -57,9 +57,7 @@ const TikTokMessageInput = ({
       onOptimisticFailed?.(optimisticId);
       setMessage(text);
       onError?.(
-        err instanceof Error
-          ? err.message
-          : "Failed to send TikTok message",
+        err instanceof Error ? err.message : "Failed to send TikTok message",
       );
     } finally {
       setSending(false);

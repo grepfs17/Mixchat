@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   DEFAULT_MUSIC_PLAYER_SETTINGS,
@@ -67,10 +61,7 @@ export interface UseMusicPlayerResult {
    * callers that just created a playlist and want to add to it in the
    * same click.
    */
-  addTrackFromUrl: (
-    input: string,
-    targetPlaylistId?: string,
-  ) => Promise<void>;
+  addTrackFromUrl: (input: string, targetPlaylistId?: string) => Promise<void>;
   removeTrack: (trackId: string) => void;
   reorderTracks: (fromId: string, toId: string) => void;
 
@@ -183,11 +174,7 @@ export function useMusicPlayer(
           const hasServerData =
             shared.music.playlists.length > 0 ||
             shared.music.settings.activePlaylistId !== null;
-          if (
-            hasServerData ||
-            loadedPlaylists.length === 0 ||
-            !isAudioHost
-          ) {
+          if (hasServerData || loadedPlaylists.length === 0 || !isAudioHost) {
             applySharedMusic(shared.music);
           } else {
             // One-time migration: the broadcaster already had local playlists
@@ -264,7 +251,14 @@ export function useMusicPlayer(
       }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [sharedChannel, hydrated, playlists, settings, isPlaying, applySharedMusic]);
+  }, [
+    sharedChannel,
+    hydrated,
+    playlists,
+    settings,
+    isPlaying,
+    applySharedMusic,
+  ]);
 
   const activePlaylist = useMemo<MusicPlaylist | null>(() => {
     if (!settings.activePlaylistId) return null;
@@ -283,26 +277,20 @@ export function useMusicPlayer(
   // state updaters (React 18 strict mode double-invokes them). IDB failures
   // are logged, not thrown.
 
-  const commitPlaylist = useCallback(
-    (next: MusicPlaylist) => {
-      setPlaylists((prev) => {
-        const idx = prev.findIndex((p) => p.id === next.id);
-        const merged = [...prev];
-        if (idx === -1) merged.unshift(next);
-        else merged[idx] = next;
-        return merged.slice(0, MAX_PLAYLISTS);
-      });
-      void savePlaylist(next);
-    },
-    [],
-  );
+  const commitPlaylist = useCallback((next: MusicPlaylist) => {
+    setPlaylists((prev) => {
+      const idx = prev.findIndex((p) => p.id === next.id);
+      const merged = [...prev];
+      if (idx === -1) merged.unshift(next);
+      else merged[idx] = next;
+      return merged.slice(0, MAX_PLAYLISTS);
+    });
+    void savePlaylist(next);
+  }, []);
 
-  const commitSettings = useCallback(
-    (patch: Partial<MusicPlayerSettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
-    },
-    [],
-  );
+  const commitSettings = useCallback((patch: Partial<MusicPlayerSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   // The redundant write right after hydration is harmless (idempotent put).
   useEffect(() => {
@@ -340,22 +328,19 @@ export function useMusicPlayer(
   const playlistsRef = useRef(playlists);
   playlistsRef.current = playlists;
 
-  const renamePlaylist = useCallback(
-    (id: string, name: string) => {
-      const trimmed = name.trim().slice(0, 80);
-      if (!trimmed) return;
-      const target = playlistsRef.current.find((p) => p.id === id);
-      if (!target) return;
-      const updated: MusicPlaylist = {
-        ...target,
-        name: trimmed,
-        updatedAt: new Date().toISOString(),
-      };
-      setPlaylists((prev) => prev.map((p) => (p.id === id ? updated : p)));
-      void savePlaylist(updated);
-    },
-    [],
-  );
+  const renamePlaylist = useCallback((id: string, name: string) => {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) return;
+    const target = playlistsRef.current.find((p) => p.id === id);
+    if (!target) return;
+    const updated: MusicPlaylist = {
+      ...target,
+      name: trimmed,
+      updatedAt: new Date().toISOString(),
+    };
+    setPlaylists((prev) => prev.map((p) => (p.id === id ? updated : p)));
+    void savePlaylist(updated);
+  }, []);
 
   const deletePlaylist = useCallback((id: string) => {
     setPlaylists((prev) => prev.filter((p) => p.id !== id));
@@ -387,10 +372,7 @@ export function useMusicPlayer(
     if (!activePlaylist || activePlaylist.items.length === 0) return;
     const target = settings.loop
       ? nextIndexIn(activePlaylist, settings.currentIndex)
-      : Math.min(
-          settings.currentIndex + 1,
-          activePlaylist.items.length - 1,
-        );
+      : Math.min(settings.currentIndex + 1, activePlaylist.items.length - 1);
     if (!settings.loop && target === settings.currentIndex) return;
     commitSettings({ currentIndex: target });
   }, [activePlaylist, settings.currentIndex, settings.loop, commitSettings]);
@@ -471,12 +453,7 @@ export function useMusicPlayer(
         commitSettings({ currentIndex: nextCurrentIndex });
       }
     },
-    [
-      activePlaylist,
-      settings.currentIndex,
-      commitPlaylist,
-      commitSettings,
-    ],
+    [activePlaylist, settings.currentIndex, commitPlaylist, commitSettings],
   );
 
   const addTrackFromUrl = useCallback(
@@ -592,7 +569,9 @@ export function useMusicPlayer(
         categoryName: categoryName.trim().slice(0, 200),
         updatedAt: new Date().toISOString(),
       };
-      setPlaylists((prev) => prev.map((p) => (p.id === playlistId ? updated : p)));
+      setPlaylists((prev) =>
+        prev.map((p) => (p.id === playlistId ? updated : p)),
+      );
       void savePlaylist(updated);
     },
     [],
@@ -611,12 +590,7 @@ export function useMusicPlayer(
     if (stillExists) return;
     const fallback = playlists[0]?.id ?? null;
     commitSettings({ activePlaylistId: fallback, currentIndex: 0 });
-  }, [
-    hydrated,
-    playlists,
-    settings.activePlaylistId,
-    commitSettings,
-  ]);
+  }, [hydrated, playlists, settings.activePlaylistId, commitSettings]);
 
   return {
     hydrated,

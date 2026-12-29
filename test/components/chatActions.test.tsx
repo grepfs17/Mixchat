@@ -394,9 +394,7 @@ describe("TwitchMessageItem (Unified Chat)", () => {
       ),
     );
     expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-    expect(
-      screen.queryByTitle("Timeout"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
     expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
     expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
   });
@@ -416,9 +414,7 @@ describe("TwitchMessageItem (Unified Chat)", () => {
         },
       ),
     );
-    const timeoutBtn = screen.getByTitle(
-      "Timeout",
-    );
+    const timeoutBtn = screen.getByTitle("Timeout");
     fireEvent.click(timeoutBtn);
     expect(onTimeoutMenu).toHaveBeenCalledWith(
       expect.any(Number),
@@ -669,7 +665,9 @@ describe("TwitchTimeoutDialog", () => {
     expect(screen.getByText("5 minutes")).toBeInTheDocument();
     expect(screen.getByText("24 hours")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Timeout 5m/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Timeout 5m/ }),
+    ).toBeInTheDocument();
   });
 
   it("calls onConfirm and closes when OK is clicked", () => {
@@ -752,9 +750,7 @@ describe("ChatDisplay Integration: Actions", () => {
       }),
     );
 
-    const timeoutBtn = screen.getByTitle(
-      "Timeout",
-    );
+    const timeoutBtn = screen.getByTitle("Timeout");
     fireEvent.click(timeoutBtn);
 
     expect(screen.getByText("Timeout TestUser?")).toBeInTheDocument();
@@ -808,9 +804,7 @@ describe("ChatDisplay Integration: Actions", () => {
       }),
     );
 
-    const timeoutBtn = screen.getByTitle(
-      "Timeout",
-    );
+    const timeoutBtn = screen.getByTitle("Timeout");
     fireEvent.click(timeoutBtn);
     expect(screen.getByText("Timeout TestUser?")).toBeInTheDocument();
     expect(screen.getByText("5 minutes")).toBeInTheDocument();
@@ -934,9 +928,7 @@ describe("UnifiedChat Integration: Actions", () => {
       ),
     );
 
-    const timeoutBtn = screen.getByTitle(
-      "Timeout",
-    );
+    const timeoutBtn = screen.getByTitle("Timeout");
     fireEvent.click(timeoutBtn);
 
     expect(screen.getByText("Timeout TestUser?")).toBeInTheDocument();
@@ -1033,9 +1025,7 @@ describe("UnifiedChat Integration: Actions", () => {
     );
 
     expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-    expect(
-      screen.getByTitle("Timeout"),
-    ).toBeInTheDocument();
+    expect(screen.getByTitle("Timeout")).toBeInTheDocument();
     expect(screen.getByTitle("Ban user")).toBeInTheDocument();
     expect(screen.getByTitle("Warn user")).toBeInTheDocument();
   });

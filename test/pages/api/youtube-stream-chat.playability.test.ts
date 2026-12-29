@@ -10,9 +10,9 @@ describe("isPlayabilityError", () => {
   });
 
   it("matches the original 'not available' wording for backward compatibility", () => {
-    expect(isPlayabilityError("Live chat is not available for this stream")).toBe(
-      true,
-    );
+    expect(
+      isPlayabilityError("Live chat is not available for this stream"),
+    ).toBe(true);
   });
 
   it("matches common YouTube playability messages", () => {

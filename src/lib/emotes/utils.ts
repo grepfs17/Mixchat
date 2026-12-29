@@ -216,6 +216,8 @@ export function applyEmoteEffects(
   }
 
   if (wrapperStyles.length === 0) return out;
-  const className = info.background ? "emote-mod emote-mod--slide" : "emote-mod";
+  const className = info.background
+    ? "emote-mod emote-mod--slide"
+    : "emote-mod";
   return `<span class="${className}" style="${wrapperStyles.join("; ")}">${out}</span>`;
 }

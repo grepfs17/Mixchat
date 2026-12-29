@@ -1,11 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 const {
   fetchWheelMock,
@@ -133,15 +127,9 @@ describe("WheelApp", () => {
     await flush();
 
     expect(screen.getByDisplayValue("First")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: /share/i }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /copy link/i }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /make private/i }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /share/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /copy link/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /make private/i })).toBeNull();
   });
 
   it("reflects a remote rename without reloading", async () => {
@@ -164,9 +152,7 @@ describe("WheelApp", () => {
 
     expect(screen.getByDisplayValue("Renamed")).toBeTruthy();
     // The draft matches the remote copy, so there is nothing to save.
-    expect(
-      screen.queryByRole("button", { name: /save changes/i }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /save changes/i })).toBeNull();
   });
 
   it("keeps local unsaved edits while a remote change arrives", async () => {
@@ -303,7 +289,9 @@ describe("WheelApp", () => {
     );
     expect(screen.getByLabelText("New option")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add all lines" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Add all lines" }),
+    ).toBeDisabled();
     // Removing is always possible, which is how you get room back.
     expect(
       screen.getAllByRole("button", { name: /^Delete option/ }),
@@ -378,9 +366,7 @@ describe("WheelApp", () => {
     await flush();
     expect(screen.getByDisplayValue("First")).toBeTruthy();
 
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Delete wheel" })[0],
-    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete wheel" })[0]);
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {
         name: "Delete",
@@ -404,9 +390,7 @@ describe("WheelApp", () => {
     await flush();
     expect(screen.getByText("Champion")).toBeTruthy();
 
-    updateWheelMock.mockResolvedValue(
-      wheel({ history: [], version: 1 }),
-    );
+    updateWheelMock.mockResolvedValue(wheel({ history: [], version: 1 }));
     fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
     fireEvent.click(
       within(screen.getByRole("alertdialog")).getByRole("button", {

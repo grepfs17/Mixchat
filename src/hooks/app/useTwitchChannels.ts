@@ -228,7 +228,13 @@ export function useTwitchChannels(
 
       window.history.pushState({}, "", `/channel/${channelName}`);
     },
-    [twitchChannels, allTwitchChannels, moderatedChannels, session, onStreamTransition],
+    [
+      twitchChannels,
+      allTwitchChannels,
+      moderatedChannels,
+      session,
+      onStreamTransition,
+    ],
   );
 
   // Restore the channel from the /channel/<name> URL path. Waits for the
@@ -254,8 +260,8 @@ export function useTwitchChannels(
         setHasLoadedChannel(true);
       }
     }
-  // Resolve channel data when channel changes. Intentional
-  // eslint-disable-next-line no-adjust-state-on-prop-change
+    // Resolve channel data when channel changes. Intentional
+    // eslint-disable-next-line no-adjust-state-on-prop-change
   }, [
     twitchChannels,
     allTwitchChannels,

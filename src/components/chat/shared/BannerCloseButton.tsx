@@ -32,7 +32,8 @@ export default function BannerCloseButton({
           Press again to close
         </span>
       )}
-      <button type="button"
+      <button
+        type="button"
         className={`banner-close ${toneClass}-close`}
         onClick={() => {
           if (confirmClose) {

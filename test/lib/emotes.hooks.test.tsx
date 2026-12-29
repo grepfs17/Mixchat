@@ -40,7 +40,9 @@ describe("emotes hooks", () => {
 
   it("useEmoteMapVersion bumps when emotes-reloaded fires", () => {
     const seen: number[] = [];
-    render(<HookProbe useHook={useEmoteMapVersion} onValue={(v) => seen.push(v)} />);
+    render(
+      <HookProbe useHook={useEmoteMapVersion} onValue={(v) => seen.push(v)} />,
+    );
     const before = seen[seen.length - 1];
     act(() => {
       setEmotes7tv({ Cool: "https://cdn.7tv.app/emote/cool/1x.webp" });
@@ -76,7 +78,10 @@ describe("emotes hooks", () => {
       />,
     );
     act(() => {
-      localStorage.setItem("disabled_emotes_v1", JSON.stringify(["FromOtherTab"]));
+      localStorage.setItem(
+        "disabled_emotes_v1",
+        JSON.stringify(["FromOtherTab"]),
+      );
       window.dispatchEvent(
         new StorageEvent("storage", {
           key: "disabled_emotes_v1",

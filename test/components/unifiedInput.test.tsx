@@ -235,7 +235,9 @@ describe("UnifiedInput", () => {
 
       fireEvent.click(screen.getByTitle("Send to YouTube"));
       fireEvent.click(screen.getByTitle("Browse emoji"));
-      expect(screen.getByPlaceholderText("Search emoji...")).toBeInTheDocument();
+      expect(
+        screen.getByPlaceholderText("Search emoji..."),
+      ).toBeInTheDocument();
 
       rerender(
         <ModerationContext.Provider value={defaultCtx}>
@@ -267,7 +269,9 @@ describe("UnifiedInput", () => {
       );
 
       fireEvent.click(screen.getByTitle("Send to YouTube"));
-      expect(screen.getByTitle("Send to YouTube").className).toContain("active");
+      expect(screen.getByTitle("Send to YouTube").className).toContain(
+        "active",
+      );
 
       rerender(
         <ModerationContext.Provider value={defaultCtx}>
@@ -280,7 +284,9 @@ describe("UnifiedInput", () => {
         </ModerationContext.Provider>,
       );
 
-      expect(screen.getByTitle("Send to YouTube").className).toContain("active");
+      expect(screen.getByTitle("Send to YouTube").className).toContain(
+        "active",
+      );
       expect(screen.getByText(youtubeWarning)).toBeInTheDocument();
     });
   });

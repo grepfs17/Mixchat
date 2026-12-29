@@ -53,8 +53,7 @@ const DOMPURIFY_CONFIG: DOMPurifyConfig = {
 };
 
 const MENTION_STRONG_RE = /<strong>@([^<]*)<\/strong>/g;
-const SAFE_CSS_COLOR_RE =
-  /^(#[0-9a-fA-F]{3,8}|(?:rgb|hsl)a?\([^)"';]*\))$/;
+const SAFE_CSS_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|(?:rgb|hsl)a?\([^)"';]*\))$/;
 
 function isSafeCssColor(color: string): boolean {
   return SAFE_CSS_COLOR_RE.test(color.trim());
@@ -210,7 +209,11 @@ function parseThirdPartyEmotes(text: string): string {
     if (pendingRaw.length === 0) return;
     const raw = renderUnicodeEmojis(escapeHtml(pendingRaw.join(" ")));
     // Preserve the separating space when there is preceding output.
-    if (raw !== "" && parsedParts.length > 0 && parsedParts[parsedParts.length - 1] !== "") {
+    if (
+      raw !== "" &&
+      parsedParts.length > 0 &&
+      parsedParts[parsedParts.length - 1] !== ""
+    ) {
       parsedParts.push(" ", raw);
     } else {
       parsedParts.push(raw);
@@ -487,9 +490,7 @@ function parseThirdPartyEmotes(text: string): string {
  */
 function lookupThirdPartyEmote(
   word: string,
-):
-  | { url: string; provider: "7TV" | "BTTV" | "FFZ"; author?: string }
-  | null {
+): { url: string; provider: "7TV" | "BTTV" | "FFZ"; author?: string } | null {
   if (emotes7tv[word])
     return {
       url: emotes7tv[word],

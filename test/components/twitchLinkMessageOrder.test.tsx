@@ -147,7 +147,9 @@ describe("YTMessageParts twitch-link preview position", () => {
       },
       { type: "text", text: " out" },
     ];
-    const { container } = render(<YTMessageParts parts={parts} variant="standalone" />);
+    const { container } = render(
+      <YTMessageParts parts={parts} variant="standalone" />,
+    );
     const preview = container.querySelector(".twitch-link-preview");
     expect(preview).not.toBeNull();
     const root = container.firstElementChild;
@@ -158,12 +160,19 @@ describe("YTMessageParts twitch-link preview position", () => {
   it("keeps text and emoji parts in order before the preview", () => {
     const parts: YTMessagePart[] = [
       { type: "text", text: "wow " },
-      { type: "emoji", url: "https://example.com/e.png", alt: "😀", emojiText: "😀" },
+      {
+        type: "emoji",
+        url: "https://example.com/e.png",
+        alt: "😀",
+        emojiText: "😀",
+      },
       { type: "text", text: " nice " },
       { type: "twitch-link", twitchUrl: CLIP_URL, text: CLIP_URL },
       { type: "text", text: " end" },
     ];
-    const { container } = render(<YTMessageParts parts={parts} variant="standalone" />);
+    const { container } = render(
+      <YTMessageParts parts={parts} variant="standalone" />,
+    );
     const preview = container.querySelector(".twitch-link-preview");
     expect(preview).not.toBeNull();
     expect(container.firstElementChild!.lastChild).toBe(preview);

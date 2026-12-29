@@ -94,10 +94,7 @@ describe("shouldEmitSystemNote", () => {
 describe("createSystemRemovalMessage + shouldEmitSystemNote integration", () => {
   // Mimic the production emitter pipeline at the lowest level so we
   // verify the gate composes cleanly with createSystemRemovalMessage.
-  function makeEmitter(
-    set: Set<string>,
-    lookup: Map<string, string>,
-  ) {
+  function makeEmitter(set: Set<string>, lookup: Map<string, string>) {
     return (
       channelId: string | undefined,
       authorName: string | undefined,
@@ -107,7 +104,12 @@ describe("createSystemRemovalMessage + shouldEmitSystemNote integration", () => 
       if (!shouldEmitSystemNote(set, `${actionKind}:${channelId}`)) {
         return null;
       }
-      return createSystemRemovalMessage(authorName, channelId, lookup, actionKind);
+      return createSystemRemovalMessage(
+        authorName,
+        channelId,
+        lookup,
+        actionKind,
+      );
     };
   }
 

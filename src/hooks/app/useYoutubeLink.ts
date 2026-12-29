@@ -54,8 +54,9 @@ export function useYoutubeLink(
     () =>
       IS_TWITCH_ONLY
         ? []
-        : getYoutubeLinks()
-            .flatMap((l) => (l.active !== false ? [l.twitchChannelId] : [])),
+        : getYoutubeLinks().flatMap((l) =>
+            l.active !== false ? [l.twitchChannelId] : [],
+          ),
     [ytLinksVersion],
   );
 

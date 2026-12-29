@@ -68,7 +68,8 @@ export function useYouTubeModeration({
   const [isYouTubeModerator, setIsYouTubeModerator] = useState(false);
   const lastNotifiedIdRef = useRef<number | null>(null);
 
-  const youtubeModModeActive = !!youtubeVideoId &&
+  const youtubeModModeActive =
+    !!youtubeVideoId &&
     isYouTubeModerator &&
     (modModeTarget === "youtube" || modModeTarget === "both");
 

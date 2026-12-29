@@ -65,10 +65,7 @@ function validConfig(body: GiveawayBody): string | null {
   ) {
     return "Invalid scope.";
   }
-  if (
-    body.eligibility !== "everyone" &&
-    body.eligibility !== "subscribers"
-  ) {
+  if (body.eligibility !== "everyone" && body.eligibility !== "subscribers") {
     return "Invalid eligibility.";
   }
   return null;
@@ -117,7 +114,9 @@ async function authorize(
     return { error: json({ error: "Not authenticated" }, 401) };
   }
   if (auth !== "ok") return { error: json({ error: "Forbidden" }, 403) };
-  return { key: `${channel.channelPlatform}:${channel.channelName.toLowerCase()}` };
+  return {
+    key: `${channel.channelPlatform}:${channel.channelName.toLowerCase()}`,
+  };
 }
 
 export const GET: APIRoute = async ({ request, cookies }) => {
@@ -133,7 +132,10 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   const channelKey = new URL(request.url).searchParams.get("channelKey");
   const access = await authorize(request, cookies, channelKey);
   if ("error" in access) return access.error;
-  const state = await getStreamToolsState(getStreamToolsStoreOptions(), access.key);
+  const state = await getStreamToolsState(
+    getStreamToolsStoreOptions(),
+    access.key,
+  );
   return json({
     version: state.version,
     giveaway: state.giveaway,

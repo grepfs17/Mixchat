@@ -50,10 +50,7 @@ export interface UsePollCreatorResult {
   effectivePoll: PollState | null;
   /** Pending/claimed/done relay command, when relay is active. */
   relayCommand: PollRelayCommand | null;
-  setField: <K extends keyof PollConfig>(
-    key: K,
-    value: PollConfig[K],
-  ) => void;
+  setField: <K extends keyof PollConfig>(key: K, value: PollConfig[K]) => void;
   setChoice: (index: number, value: string) => void;
   addChoice: () => void;
   removeChoice: (index: number) => void;
@@ -156,7 +153,10 @@ export function usePollCreator({
         } else {
           const current = livePollRef.current ?? relayPollRef.current;
           if (!current) throw new Error("No active poll.");
-          const ended = await endTwitchPoll(broadcasterIdRef.current, current.id);
+          const ended = await endTwitchPoll(
+            broadcasterIdRef.current,
+            current.id,
+          );
           const result = ended ?? { ...current, status: "terminated" };
           setPollRef.current(result);
           await pollRelayAction(key, "ack", {

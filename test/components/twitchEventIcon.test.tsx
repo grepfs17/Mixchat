@@ -72,13 +72,17 @@ describe("TwitchEventIcon", () => {
   it("keeps First Message priority over First message on stream", () => {
     render(<TwitchEventIcon isFirstMessage isFirstMessageOnStream />);
     expect(screen.getByText("First Message")).toBeInTheDocument();
-    expect(screen.queryByText("First message on stream")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("First message on stream"),
+    ).not.toBeInTheDocument();
   });
 
   it("prioritizes event messageType over First message on stream", () => {
     render(<TwitchEventIcon messageType="cheer" isFirstMessageOnStream />);
     expect(screen.getByText("Cheer")).toBeInTheDocument();
-    expect(screen.queryByText("First message on stream")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("First message on stream"),
+    ).not.toBeInTheDocument();
   });
 });
 

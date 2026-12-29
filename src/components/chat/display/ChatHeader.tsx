@@ -151,12 +151,36 @@ function ModModeIcon({
   ytActive?: boolean;
 }) {
   if (modActive && ytActive)
-    return <GiCrossedSwords size={16} className="mod-icon" style={{ color: "var(--color-green)" }} />;
+    return (
+      <GiCrossedSwords
+        size={16}
+        className="mod-icon"
+        style={{ color: "var(--color-green)" }}
+      />
+    );
   if (modActive)
-    return <FaTwitch size={16} className="mod-icon" style={{ color: "var(--color-twitch, #9146ff)" }} />;
+    return (
+      <FaTwitch
+        size={16}
+        className="mod-icon"
+        style={{ color: "var(--color-twitch, #9146ff)" }}
+      />
+    );
   if (ytActive)
-    return <FaYoutube size={16} className="mod-icon" style={{ color: "var(--color-youtube, #ff2222)" }} />;
-  return <GiCrossedSwords size={16} className="mod-icon" style={{ color: "var(--color-text-muted)" }} />;
+    return (
+      <FaYoutube
+        size={16}
+        className="mod-icon"
+        style={{ color: "var(--color-youtube, #ff2222)" }}
+      />
+    );
+  return (
+    <GiCrossedSwords
+      size={16}
+      className="mod-icon"
+      style={{ color: "var(--color-text-muted)" }}
+    />
+  );
 }
 
 function getModModeOptionState(
@@ -216,7 +240,8 @@ function ModModeOption({
     youtubeModModeActive,
   );
   return (
-    <button type="button"
+    <button
+      type="button"
       className={`mod-mode-item${active ? ` active${activeVariant}` : ""}`}
       onClick={() => onSelect(target)}
       title={title}
@@ -318,14 +343,18 @@ function ModModeDropdown({
 }) {
   return (
     <div className="mod-mode-container" ref={containerRef}>
-      <button type="button"
+      <button
+        type="button"
         onClick={onToggle}
         className={`header-button mod-mode-trigger ${
           modModeActive || youtubeModModeActive ? "mod-active" : ""
         }`}
         title="Mod Mode"
       >
-        <ModModeIcon modActive={modModeActive} ytActive={youtubeModModeActive} />
+        <ModModeIcon
+          modActive={modModeActive}
+          ytActive={youtubeModModeActive}
+        />
         <span className="mod-label">Mod Mode</span>
       </button>
       {isOpen && (
@@ -379,7 +408,8 @@ function StreamTitleSection({
           autoFocus
           disabled={savingTitle}
         />
-        <button type="button"
+        <button
+          type="button"
           className="stream-info-edit-btn stream-info-edit-btn--confirm"
           onClick={onSaveTitle}
           disabled={savingTitle}
@@ -387,7 +417,8 @@ function StreamTitleSection({
         >
           <MdCheck size={14} />
         </button>
-        <button type="button"
+        <button
+          type="button"
           className="stream-info-edit-btn stream-info-edit-btn--cancel"
           onClick={onCancelTitleEdit}
           disabled={savingTitle}
@@ -464,7 +495,8 @@ function StreamCategorySection({
           autoFocus
           disabled={savingCategory}
         />
-        <button type="button"
+        <button
+          type="button"
           className="stream-info-edit-btn stream-info-edit-btn--cancel"
           onClick={onCancelCategoryEdit}
           disabled={savingCategory}
@@ -871,7 +903,8 @@ function StreamInfoBar({
   const closeCategoryDropdown = useCallback(() => {
     const portalDropdown = document.getElementById("category-dropdown-portal");
     const target = document.activeElement;
-    if (categoryInputRef.current === target || portalDropdown?.contains(target)) return;
+    if (categoryInputRef.current === target || portalDropdown?.contains(target))
+      return;
     setEditingCategory(false);
     setCategoryResults([]);
     setCategoryDropdownPos(null);
@@ -919,7 +952,8 @@ function StreamInfoBar({
         onSearchCategories?.(value).then((results) => {
           setCategoryResults(results);
           const rect = categoryInputRef.current?.getBoundingClientRect();
-          if (rect) setCategoryDropdownPos({ x: rect.left, y: rect.bottom + 4 });
+          if (rect)
+            setCategoryDropdownPos({ x: rect.left, y: rect.bottom + 4 });
         });
       }, 300);
     } else {
@@ -1046,14 +1080,20 @@ function renderStatusSection(
           const nameKey = conditionFilter
             ? `${typePrefix}:${conditionFilter}`
             : typePrefix;
-          const friendlyLabel = FRIENDLY_NAMES[nameKey] || FRIENDLY_NAMES[typePrefix] || typePrefix.split(".").pop() || typePrefix;
+          const friendlyLabel =
+            FRIENDLY_NAMES[nameKey] ||
+            FRIENDLY_NAMES[typePrefix] ||
+            typePrefix.split(".").pop() ||
+            typePrefix;
           return (
             <div
               key={typePrefix}
               className={`eventsub-status-item eventsub-status--${status ?? "disconnected"}`}
             >
               <span className="eventsub-status-dot" />
-              <span className="eventsub-status-item-label">{friendlyLabel}</span>
+              <span className="eventsub-status-item-label">
+                {friendlyLabel}
+              </span>
               <span className="eventsub-status-value">
                 {status ? statusLabel(status) : "disabled"}
               </span>
@@ -1097,9 +1137,14 @@ function MobileModModeButton({
   label: string;
   icon: ReactNode;
 }) {
-  const active = getMobileModActive(target, modModeActive, youtubeModModeActive);
+  const active = getMobileModActive(
+    target,
+    modModeActive,
+    youtubeModModeActive,
+  );
   return (
-    <button type="button"
+    <button
+      type="button"
       className={`mobile-menu-item${active ? " active" : ""}`}
       onClick={() => onSelect(target)}
     >
@@ -1164,7 +1209,8 @@ function MobileModModeSection({
         />
       )}
       {(modModeActive || youtubeModModeActive) && (
-        <button type="button"
+        <button
+          type="button"
           className="mobile-menu-item"
           onClick={() => select("off")}
         >
@@ -1230,12 +1276,18 @@ function StreamStatusBadge({
             "automod.message.hold",
             "automod.message.update",
           ])}
-          {renderStatusSection("Incoming Raids", subscriptionStatuses, [
-            "channel.raid",
-          ], "to_broadcaster")}
-          {renderStatusSection("Outgoing Raids", subscriptionStatuses, [
-            "channel.raid",
-          ], "from_broadcaster")}
+          {renderStatusSection(
+            "Incoming Raids",
+            subscriptionStatuses,
+            ["channel.raid"],
+            "to_broadcaster",
+          )}
+          {renderStatusSection(
+            "Outgoing Raids",
+            subscriptionStatuses,
+            ["channel.raid"],
+            "from_broadcaster",
+          )}
           {renderStatusSection("Hype Train", subscriptionStatuses, [
             "channel.hype_train.begin",
             "channel.hype_train.progress",
@@ -1338,7 +1390,8 @@ function DesktopHeaderActions({
   return (
     <div className="desktop-header-items">
       {onRefreshEmotes && (
-        <button type="button"
+        <button
+          type="button"
           onClick={onRefreshEmotes}
           disabled={isRefreshingEmotes}
           className="header-button"
@@ -1374,7 +1427,8 @@ function DesktopHeaderActions({
         />
       )}
       {showModTools && onOpenModTools && (
-        <button type="button"
+        <button
+          type="button"
           onClick={() => onOpenModTools()}
           className="header-button mod-tools-trigger"
           title="Stream tools (giveaway, etc.)"
@@ -1418,18 +1472,13 @@ function MobileHeaderMenu({
   onOpenModTools?: () => void;
   onClose: () => void;
 }) {
-  if (
-    !(
-      onRefreshEmotes ||
-      showModToggle ||
-      showModTools
-    )
-  ) {
+  if (!(onRefreshEmotes || showModToggle || showModTools)) {
     return null;
   }
   return (
     <div className="mobile-header-menu" ref={containerRef}>
-      <button type="button"
+      <button
+        type="button"
         className="header-button mobile-menu-trigger"
         onClick={onToggle}
         title="Menu"
@@ -1439,7 +1488,8 @@ function MobileHeaderMenu({
       {isOpen && (
         <div className="mobile-menu-dropdown">
           {onRefreshEmotes && (
-            <button type="button"
+            <button
+              type="button"
               className="mobile-menu-item"
               onClick={() => {
                 onRefreshEmotes();
@@ -1473,7 +1523,8 @@ function MobileHeaderMenu({
           {showModTools && onOpenModTools && (
             <>
               <div className="mobile-menu-separator" />
-              <button type="button"
+              <button
+                type="button"
                 className="mobile-menu-item"
                 onClick={() => {
                   onOpenModTools();
@@ -1539,16 +1590,29 @@ export default function ChatHeader({
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
 
-  useClickOutside(modModeDropdownRef, () => setModModeDropdownOpen(false), modModeDropdownOpen);
-  useClickOutside(mobileMenuRef, () => setMobileMenuOpen(false), mobileMenuOpen);
-  useClickOutside(statusDropdownRef, () => setStatusDropdownOpen(false), statusDropdownOpen);
+  useClickOutside(
+    modModeDropdownRef,
+    () => setModModeDropdownOpen(false),
+    modModeDropdownOpen,
+  );
+  useClickOutside(
+    mobileMenuRef,
+    () => setMobileMenuOpen(false),
+    mobileMenuOpen,
+  );
+  useClickOutside(
+    statusDropdownRef,
+    () => setStatusDropdownOpen(false),
+    statusDropdownOpen,
+  );
 
   return (
     <>
       <div className="chat-header">
         <div className="chat-header-content">
           {onToggleSidebar && (
-            <button type="button"
+            <button
+              type="button"
               onClick={onToggleSidebar}
               className={`sidebar-toggle-button${showStreamEmbed ? " sidebar-toggle-button--embed-active" : ""}`}
               title={sidebarVisible ? "Fold sidebar" : "Unfold sidebar"}
@@ -1557,7 +1621,8 @@ export default function ChatHeader({
             </button>
           )}
           {!showStreamEmbed && onToggleStreamEmbed && (
-            <button type="button"
+            <button
+              type="button"
               onClick={onToggleStreamEmbed}
               className="show-stream-button"
               title="Show stream embed"

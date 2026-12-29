@@ -43,9 +43,7 @@ describe("GET /api/twitch-vod-chat", () => {
                             emote: { emoteID: "25", from: 6 },
                           },
                         ],
-                        userBadges: [
-                          { setID: "subscriber", version: "12" },
-                        ],
+                        userBadges: [{ setID: "subscriber", version: "12" }],
                         userColor: "#FF0000",
                       },
                     },
@@ -61,7 +59,9 @@ describe("GET /api/twitch-vod-chat", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const res = await GET(context("http://localhost/api/twitch-vod-chat?video_id=123&offset=10"));
+    const res = await GET(
+      context("http://localhost/api/twitch-vod-chat?video_id=123&offset=10"),
+    );
     expect(res.status).toBe(200);
 
     const payload = await res.json();

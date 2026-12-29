@@ -79,9 +79,7 @@ describe("PollPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /add choice/i }));
     expect(creator.addChoice).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove choice 1" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove choice 1" }));
     expect(creator.removeChoice).toHaveBeenCalledWith(0);
   });
 

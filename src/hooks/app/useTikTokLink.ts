@@ -1,8 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import {
-  getTikTokLinkForChannel,
-  getTikTokLinks,
-} from "../../lib/tiktokLinks";
+import { getTikTokLinkForChannel, getTikTokLinks } from "../../lib/tiktokLinks";
 import { IS_TWITCH_ONLY } from "../../lib/constants";
 
 export type UseTikTokLinkOptions = {
@@ -34,10 +31,9 @@ export function useTikTokLink(
     () =>
       IS_TWITCH_ONLY
         ? []
-        : getTikTokLinks()
-            .flatMap((l) =>
-              l.active !== false ? [l.twitchChannelId] : [],
-            ),
+        : getTikTokLinks().flatMap((l) =>
+            l.active !== false ? [l.twitchChannelId] : [],
+          ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ttLinksVersion],
   );

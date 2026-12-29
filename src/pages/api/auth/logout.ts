@@ -82,11 +82,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
   }
 
-  return new Response(
-    JSON.stringify({ ok: true, cleared }),
-    {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    },
-  );
+  return new Response(JSON.stringify({ ok: true, cleared }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 };

@@ -129,11 +129,7 @@ function TikTokChatBanners({
   return (
     <div className="tt-chat-error-banner">
       <span>⚠️ {error}</span>
-      <button
-        type="button"
-        className="tt-chat-reload-btn"
-        onClick={onReload}
-      >
+      <button type="button" className="tt-chat-reload-btn" onClick={onReload}>
         Reload
       </button>
     </div>
@@ -175,7 +171,9 @@ function TikTokChatMessageList({
       }
     >
       {!isConnected && (
-        <div className="tt-chat-placeholder">Reconnecting to TikTok chat...</div>
+        <div className="tt-chat-placeholder">
+          Reconnecting to TikTok chat...
+        </div>
       )}
       {isConnected && messages.length === 0 && (
         <div className="tt-chat-placeholder">Waiting for messages...</div>
@@ -242,8 +240,7 @@ export default function TikTokChat({
     mapStored: (message) => {
       const stored = message as unknown as Record<string, unknown>;
       const parts = stored.parts as
-        | Array<{ type?: string; text?: string }>
-        | undefined;
+        Array<{ type?: string; text?: string }> | undefined;
       return {
         id: String(stored.id),
         author: String(stored.author ?? ""),
@@ -283,9 +280,7 @@ export default function TikTokChat({
     return older.length === 0 ? mergedMessages : [...older, ...mergedMessages];
   }, [olderMessages, mergedMessages]);
 
-  const streamStartMs = streamStartedAt
-    ? streamStartedAt.getTime()
-    : undefined;
+  const streamStartMs = streamStartedAt ? streamStartedAt.getTime() : undefined;
   const firstScanScope = `${channel ?? ""}:${streamStartMs ?? "session"}`;
   const firstScanItems = useMemo(
     () =>
@@ -325,10 +320,7 @@ export default function TikTokChat({
       persistedIdsRef.current = new Set();
     }
 
-    const persistMessage = (
-      msg: TikTokMessage,
-      skipIfPersisted = false,
-    ) => {
+    const persistMessage = (msg: TikTokMessage, skipIfPersisted = false) => {
       if (channel === undefined) return;
       if (skipIfPersisted && persistedIdsRef.current.has(msg.id)) return;
       persistedIdsRef.current.add(msg.id);
@@ -489,8 +481,7 @@ export default function TikTokChat({
         }
         const status = data.status ?? 0;
         const retryable =
-          data.retryable ??
-          (status === 0 || status === 429 || status >= 500);
+          data.retryable ?? (status === 0 || status === 429 || status >= 500);
         closeAndRetry(data.error, retryable);
       });
 

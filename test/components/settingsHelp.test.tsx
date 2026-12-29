@@ -121,12 +121,8 @@ describe("EmbedConfigModal Help section", () => {
   it("shows both wizard buttons when Help tab is active", () => {
     renderModal();
     fireEvent.click(screen.getByRole("button", { name: "Help" }));
-    expect(
-      screen.getByText("Show setup wizard"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Show mobile controls wizard"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Show setup wizard")).toBeInTheDocument();
+    expect(screen.getByText("Show mobile controls wizard")).toBeInTheDocument();
   });
 
   it("dispatches mixchat:show-onboarding when Show setup wizard is clicked", () => {
@@ -196,9 +192,7 @@ describe("EmbedConfigModal Layout tab: auto-fold sidebar", () => {
     const setAutoFoldSidebar = vi.fn();
     const settings = makeSettings();
     render(
-      <SettingsProvider
-        value={{ ...settings, setAutoFoldSidebar }}
-      >
+      <SettingsProvider value={{ ...settings, setAutoFoldSidebar }}>
         <EmbedConfigModal {...makeProps()} />
       </SettingsProvider>,
     );
@@ -284,9 +278,7 @@ describe("EmbedConfigModal Backup tab: Drive auto-save", () => {
           <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
         </SettingsProvider>,
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Backup & Restore" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
       expect(screen.getByRole("status")).toHaveTextContent(
         "Auto-save failed: Quota exceeded",
       );
@@ -308,9 +300,7 @@ describe("EmbedConfigModal Backup tab: Drive auto-save", () => {
           <EmbedConfigModal {...makeProps()} hasYoutubeSession hasDriveScope />
         </SettingsProvider>,
       );
-      fireEvent.click(
-        screen.getByRole("button", { name: "Backup & Restore" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Backup & Restore" }));
       expect(screen.getByRole("status")).toHaveTextContent(
         "Auto-saved to Drive at",
       );

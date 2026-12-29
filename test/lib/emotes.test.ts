@@ -103,9 +103,7 @@ describe("emotes lib", () => {
 
     const emotes = await fetch7TVGlobalEmotes();
 
-    expect(emotes.CachedEmote).toBe(
-      "https://cdn.7tv.app/emote/cached/2x.webp",
-    );
+    expect(emotes.CachedEmote).toBe("https://cdn.7tv.app/emote/cached/2x.webp");
   });
 
   it("handles zero-width emotes from 7TV", async () => {
@@ -483,7 +481,7 @@ describe("emotes lib", () => {
     it("does not break HTML escaping of special characters", () => {
       const result = parseMessageWithEmotes("<script>😀</script>");
       expect(result).not.toContain("<script>");
-      expect(result).toContain('&lt;script&gt;');
+      expect(result).toContain("&lt;script&gt;");
       expect(result).toContain('<img class="emoji"');
     });
   });
@@ -549,9 +547,7 @@ describe("emotes lib", () => {
 
     it("searchEmotes matches an emote by its alias", () => {
       addEmoteAlias("Cool", "CoolPic");
-      expect(searchEmotes("CoolPic").some((r) => r.name === "Cool")).toBe(
-        true,
-      );
+      expect(searchEmotes("CoolPic").some((r) => r.name === "Cool")).toBe(true);
     });
 
     it("searchEmotes still matches the canonical name", () => {
@@ -620,14 +616,19 @@ describe("emotes lib", () => {
     it("prefers 7TV over BTTV over FFZ when the same name exists in multiple providers", () => {
       setEmotes7tv({ Shared: "https://cdn.7tv.app/emote/shared/1x.webp" });
       setEmotesBttv({ Shared: "https://cdn.bttv.gg/emote/shared/1x.webp" });
-      setEmotesFfz({ Shared: "https://cdn.frankerfacez.com/emote/shared/1.webp" });
+      setEmotesFfz({
+        Shared: "https://cdn.frankerfacez.com/emote/shared/1.webp",
+      });
       const tokens = tokenizeThirdPartyEmotesForYoutube("hi Shared bye");
       expect(tokens[1]).toMatchObject({ provider: "7TV" });
     });
 
     it("skips emotes present in the disabled set", () => {
       setEmotes7tv({ Cool: "https://cdn.7tv.app/emote/cool/1x.webp" });
-      const tokens = tokenizeThirdPartyEmotesForYoutube("wow Cool", new Set(["Cool"]));
+      const tokens = tokenizeThirdPartyEmotesForYoutube(
+        "wow Cool",
+        new Set(["Cool"]),
+      );
       expect(tokens).toEqual([
         { type: "text", text: "wow" },
         { type: "text", text: "Cool" },
@@ -662,7 +663,10 @@ describe("emotes lib", () => {
       });
       const tokens = tokenizeThirdPartyEmotesForYoutube("Base Overlay Plain");
       expect(tokens).toHaveLength(2);
-      expect(tokens[0]).toMatchObject({ name: "Base", overlays: [{ name: "Overlay" }] });
+      expect(tokens[0]).toMatchObject({
+        name: "Base",
+        overlays: [{ name: "Overlay" }],
+      });
       expect(tokens[1]).toMatchObject({ name: "Plain" });
     });
 
@@ -895,7 +899,9 @@ describe("emotes lib", () => {
       const result = parseMessageWithEmotes("hi @friend", undefined, {
         mentionColors,
       });
-      expect(result).toBe('hi <strong style="--author-color:#ff0000;color:var(--author-color)">@friend</strong>');
+      expect(result).toBe(
+        'hi <strong style="--author-color:#ff0000;color:var(--author-color)">@friend</strong>',
+      );
     });
 
     it("matches case-insensitively and tolerates trailing punctuation", () => {
@@ -917,9 +923,7 @@ describe("emotes lib", () => {
     });
 
     it("rejects unsafe colour values", () => {
-      const mentionColors = new Map([
-        ["friend", "red;background:url(x)"],
-      ]);
+      const mentionColors = new Map([["friend", "red;background:url(x)"]]);
       const result = parseMessageWithEmotes("hi @friend", undefined, {
         mentionColors,
       });
@@ -940,7 +944,9 @@ describe("emotes lib", () => {
       const mentionColors = new Map([["friend", "#abcdef"]]);
       expect(
         applyMentionColors("<strong>@friend</strong>", mentionColors),
-      ).toBe('<strong style="--author-color:#abcdef;color:var(--author-color)">@friend</strong>');
+      ).toBe(
+        '<strong style="--author-color:#abcdef;color:var(--author-color)">@friend</strong>',
+      );
     });
   });
 });

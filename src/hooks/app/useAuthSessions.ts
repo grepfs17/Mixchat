@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { PlatformSession } from "../../lib/types";
 import { listenForOAuthSession } from "../../lib/oauthSession";
 import {
@@ -9,11 +15,7 @@ import {
   openTwitchHelp,
 } from "../../lib/desktopShell";
 import { useTokenRefresh } from "./useTokenRefresh";
-import {
-  IS_DESKTOP,
-  IS_TWITCH_ONLY,
-  TWITCH_SCOPES,
-} from "../../lib/constants";
+import { IS_DESKTOP, IS_TWITCH_ONLY, TWITCH_SCOPES } from "../../lib/constants";
 import { alertAction } from "../../lib/confirm";
 
 export interface TwitchDeviceState {
@@ -734,9 +736,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
 
     void (async () => {
       const state = await fetchOAuthState();
-      const codeChallenge = IS_DESKTOP
-        ? await fetchPkceChallenge()
-        : undefined;
+      const codeChallenge = IS_DESKTOP ? await fetchPkceChallenge() : undefined;
       const url = buildGoogleAuthUrl(
         "https://www.googleapis.com/auth/youtube.force-ssl",
         state,
@@ -793,9 +793,7 @@ export function useAuthSessions(): UseAuthSessionsResult {
 
     void (async () => {
       const state = await fetchOAuthState("drive");
-      const codeChallenge = IS_DESKTOP
-        ? await fetchPkceChallenge()
-        : undefined;
+      const codeChallenge = IS_DESKTOP ? await fetchPkceChallenge() : undefined;
       const url = buildGoogleAuthUrl(
         "https://www.googleapis.com/auth/drive.file",
         state,
@@ -863,7 +861,9 @@ export function useAuthSessions(): UseAuthSessionsResult {
         setIsLoggingIn(false);
         try {
           localStorage.removeItem("mixchat_drive_granted");
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
     };
     window.addEventListener("storage", onStorage);

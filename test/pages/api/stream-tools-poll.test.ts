@@ -50,7 +50,9 @@ beforeEach(() => {
 describe("GET /api/stream-tools/poll", () => {
   it("returns the relay for an authorized channel", async () => {
     const res = await GET(
-      ctx(`/api/stream-tools/poll?channelKey=${encodeURIComponent(CHANNEL_KEY)}`),
+      ctx(
+        `/api/stream-tools/poll?channelKey=${encodeURIComponent(CHANNEL_KEY)}`,
+      ),
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
@@ -81,7 +83,9 @@ describe("GET /api/stream-tools/poll", () => {
   it("rejects forbidden callers", async () => {
     authorizeChannel.mockResolvedValue("forbidden");
     const res = await GET(
-      ctx(`/api/stream-tools/poll?channelKey=${encodeURIComponent(CHANNEL_KEY)}`),
+      ctx(
+        `/api/stream-tools/poll?channelKey=${encodeURIComponent(CHANNEL_KEY)}`,
+      ),
     );
     expect(res.status).toBe(403);
   });

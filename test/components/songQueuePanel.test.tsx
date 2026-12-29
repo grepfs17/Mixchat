@@ -12,7 +12,8 @@ function makeItem(overrides: Partial<SongQueueItem> = {}): SongQueueItem {
     videoId: overrides.videoId || "dQw4w9WgXcQ",
     title: overrides.title || "Never Gonna Give You Up",
     channelTitle: overrides.channelTitle || "Rick Astley",
-    thumbnail: overrides.thumbnail || "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+    thumbnail:
+      overrides.thumbnail || "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
     durationSec: overrides.durationSec ?? 0,
     submitter: overrides.submitter || {
       userId: "u1",
@@ -24,7 +25,9 @@ function makeItem(overrides: Partial<SongQueueItem> = {}): SongQueueItem {
   };
 }
 
-function makeProps(overrides: Partial<React.ComponentProps<typeof SongQueuePanel>> = {}): React.ComponentProps<typeof SongQueuePanel> {
+function makeProps(
+  overrides: Partial<React.ComponentProps<typeof SongQueuePanel>> = {},
+): React.ComponentProps<typeof SongQueuePanel> {
   return {
     publicOrigin: "https://mixchat.example.com",
     phase: "open",
@@ -62,7 +65,9 @@ beforeEach(() => {
 describe("SongQueuePanel (idle phase)", () => {
   it("renders the config form with default values", () => {
     render(<SongQueuePanel {...makeProps({ phase: "idle" })} />);
-    expect(screen.getByPlaceholderText("e.g. Friday Night Mix")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("e.g. Friday Night Mix"),
+    ).toBeInTheDocument();
     // Default max queue length
     const lenInput = screen.getAllByRole("spinbutton")[0] as HTMLInputElement;
     expect(lenInput.value).toBe("50");
@@ -98,9 +103,10 @@ describe("SongQueuePanel (idle phase)", () => {
       />,
     );
     expect(
-      screen.getByText((content, el) =>
-        el?.classList.contains("song-queue-warning") === true &&
-        /songs longer than 60:00/i.test(el.textContent ?? ""),
+      screen.getByText(
+        (content, el) =>
+          el?.classList.contains("song-queue-warning") === true &&
+          /songs longer than 60:00/i.test(el.textContent ?? ""),
       ),
     ).toBeInTheDocument();
   });

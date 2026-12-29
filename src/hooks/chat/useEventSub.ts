@@ -15,7 +15,8 @@ const POST_429_COOLDOWN_MS = 5000;
 const SUBSCRIPTION_RETRY_BASE_MS = 2000;
 const SUBSCRIPTION_RETRY_MAX_MS = 30000;
 
-export type SubscriptionStatus = "pending" | "connected" | "error" | "scope_error";
+export type SubscriptionStatus =
+  "pending" | "connected" | "error" | "scope_error";
 
 /** Module-level cache: subscription key → session ID they were registered with.
  *  Survives component remounts, preventing re-POSTing within the same session,
@@ -174,9 +175,19 @@ export function useEventSub({
     const abortCtrl = new AbortController();
     const sleep = (ms: number) =>
       new Promise<void>((resolve) => {
-        if (abortCtrl.signal.aborted) { resolve(); return; }
+        if (abortCtrl.signal.aborted) {
+          resolve();
+          return;
+        }
         const timer = setTimeout(resolve, ms);
-        abortCtrl.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
+        abortCtrl.signal.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
+        );
       });
 
     const resetKeepalive = (timeoutSeconds: number, socketId: number) => {
@@ -236,10 +247,13 @@ export function useEventSub({
       if (readyKeys.length > 0) {
         void subscribeAll(sid, readyKeys);
       } else if (nextTs !== null) {
-        retryTimer = setTimeout(() => {
-          retryTimer = null;
-          scheduleRetries();
-        }, Math.max(0, nextTs - Date.now()));
+        retryTimer = setTimeout(
+          () => {
+            retryTimer = null;
+            scheduleRetries();
+          },
+          Math.max(0, nextTs - Date.now()),
+        );
       }
     };
 
@@ -513,9 +527,8 @@ export function useEventSub({
       debounceTimer = setTimeout(() => {
         debounceTimer = null;
         if (active && sessionIdRef.current === sid) {
-          const keysToSubscribe = debouncedKeys.length > 0
-            ? [...new Set(debouncedKeys)]
-            : undefined;
+          const keysToSubscribe =
+            debouncedKeys.length > 0 ? [...new Set(debouncedKeys)] : undefined;
           debouncedKeys = [];
           void subscribeAll(sid, keysToSubscribe);
         } else {

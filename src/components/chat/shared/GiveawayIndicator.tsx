@@ -19,8 +19,7 @@ export default function GiveawayIndicator({
   giveaway,
   onOpen,
 }: GiveawayIndicatorProps) {
-  const { phase, keyword, endsAt, startedAt, liveEntries } =
-    giveaway;
+  const { phase, keyword, endsAt, startedAt, liveEntries } = giveaway;
 
   // Local 1s tick for the countdown display, scoped to this small component
   // so ChatApp never re-renders for the giveaway clock.
@@ -48,7 +47,8 @@ export default function GiveawayIndicator({
     ) : null;
 
   return (
-    <button type="button"
+    <button
+      type="button"
       className={`giveaway-indicator giveaway-indicator--${phase}`}
       onClick={onOpen}
       title="Click to open giveaway tool"

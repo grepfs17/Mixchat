@@ -40,10 +40,7 @@ import ChatStatsOverlay, {
 } from "../shared/ChatStatsOverlay";
 import StreamNotesOverlay from "../shared/StreamNotesOverlay";
 import ChatEmptyState from "../shared/ChatEmptyState";
-import type {
-  EmoteTooltipState,
-  MessageMenuState,
-} from "./types";
+import type { EmoteTooltipState, MessageMenuState } from "./types";
 
 interface ChatDisplayProps {
   messages: TwitchMessage[];
@@ -378,9 +375,7 @@ const ChatDisplay = ({
     userId: string;
     username: string;
   } | null>(null);
-  const [messageMenu, setMessageMenu] = useState<MessageMenuState | null>(
-    null,
-  );
+  const [messageMenu, setMessageMenu] = useState<MessageMenuState | null>(null);
   const [chatterHistory, setChatterHistory] = useState<{
     author: string;
     platform: Platform;
@@ -395,9 +390,9 @@ const ChatDisplay = ({
   const chatStatsWindowRef = useRef<ChatStatsWindow>("all");
   // useRef has no lazy initializer, so allocate the store once instead of
   // rebuilding (and discarding) it on every render.
-  const chatStatsStore = useRef<ReturnType<
-    typeof createChatStatsStore
-  > | null>(null);
+  const chatStatsStore = useRef<ReturnType<typeof createChatStatsStore> | null>(
+    null,
+  );
   if (chatStatsStore.current === null) {
     chatStatsStore.current = createChatStatsStore(channelName);
   }
@@ -522,11 +517,7 @@ const ChatDisplay = ({
   }, [chatStatsOpen, chatStatsWindow, rebuildChatStats]);
 
   const handleViewHistory = useCallback(
-    (
-      author: string,
-      platform: Platform = "twitch",
-      authorAvatar?: string,
-    ) => {
+    (author: string, platform: Platform = "twitch", authorAvatar?: string) => {
       setChatterHistory({ author, platform, authorAvatar });
     },
     [],
@@ -599,10 +590,9 @@ const ChatDisplay = ({
       return !hasReal;
     });
 
-    if (selectedPlatforms.length > 0) {        const platformSet = new Set(selectedPlatforms);
-        filtered = filtered.filter((msg) =>
-          platformSet.has(msg.platform),
-        );
+    if (selectedPlatforms.length > 0) {
+      const platformSet = new Set(selectedPlatforms);
+      filtered = filtered.filter((msg) => platformSet.has(msg.platform));
     }
 
     const ignoredSet = new Set(ignoredUsers.map((u) => u.toLowerCase()));
@@ -726,10 +716,8 @@ const ChatDisplay = ({
     if (target.tagName === "IMG" && target.classList.contains("chat-emote")) {
       const tooltipUrl = target.getAttribute("data-tooltip-url");
       const emoteName = target.getAttribute("data-emote-name") || "Emote";
-      const emoteSource =
-        target.getAttribute("data-emote-source") || "Twitch";
-      const emoteAuthor =
-        target.getAttribute("data-emote-author") || undefined;
+      const emoteSource = target.getAttribute("data-emote-source") || "Twitch";
+      const emoteAuthor = target.getAttribute("data-emote-author") || undefined;
       if (tooltipUrl) {
         const rect = target.getBoundingClientRect();
         setEmoteTooltip((prev) => {
@@ -762,10 +750,7 @@ const ChatDisplay = ({
     }
     return () => {
       if (messagesContainer) {
-        messagesContainer.removeEventListener(
-          "pointermove",
-          handlePointerMove,
-        );
+        messagesContainer.removeEventListener("pointermove", handlePointerMove);
       }
     };
   }, [handlePointerMove]);
@@ -868,12 +853,13 @@ const ChatDisplay = ({
                 }
                 onReply={onReply}
                 onCopy={handleCopy}
-                onUsernameClick={(e, author) =>
-                  handleUsernameClick(e, author)
-                }
+                onUsernameClick={(e, author) => handleUsernameClick(e, author)}
                 fontSize={fontSize}
                 onTimeoutMenu={(state) =>
-                  setTwitchTimeoutDialog({ userId: state.userId, username: state.username })
+                  setTwitchTimeoutDialog({
+                    userId: state.userId,
+                    username: state.username,
+                  })
                 }
                 onScrollToMessage={scrollToMessage}
                 onTouchStart={handleTouchStart}

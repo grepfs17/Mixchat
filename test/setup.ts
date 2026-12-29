@@ -27,7 +27,9 @@ function setupGlobalStorage(): void {
 
 function getStorage(name: "localStorage" | "sessionStorage"): Storage {
   const real = typeof window !== "undefined" ? window[name] : undefined;
-  return real && typeof real.clear === "function" ? real : createInMemoryStorage();
+  return real && typeof real.clear === "function"
+    ? real
+    : createInMemoryStorage();
 }
 
 function createInMemoryStorage(): Storage {
@@ -65,7 +67,10 @@ if (typeof globalThis.SharedArrayBuffer === "undefined") {
 
 // jsdom does not implement HTMLDialogElement.showModal() / close().
 // Mock them so components using native <dialog> render correctly in tests.
-if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
+if (
+  typeof HTMLDialogElement !== "undefined" &&
+  !HTMLDialogElement.prototype.showModal
+) {
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };

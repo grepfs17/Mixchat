@@ -250,9 +250,7 @@ describe("StreamNotesOverlay", () => {
       "https://www.youtube.com/watch?v=abcdefghijk",
     );
 
-    const youtubeLink = screen.getByTitle(
-      "Open YouTube stream at this time",
-    );
+    const youtubeLink = screen.getByTitle("Open YouTube stream at this time");
     expect(youtubeLink).toHaveAttribute(
       "href",
       "https://www.youtube.com/watch?v=abcdefghijk&t=65s",
@@ -276,9 +274,7 @@ describe("StreamNotesOverlay", () => {
   });
 
   it("can add a note without a timestamp", async () => {
-    render(
-      <StreamNotesOverlay channel="streamer" onClose={() => {}} />,
-    );
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
     await screen.findByText("No notes yet. Add one to capture this moment.");
 
     fireEvent.change(screen.getByLabelText("Note text"), {
@@ -292,9 +288,7 @@ describe("StreamNotesOverlay", () => {
   });
 
   it("filters notes by search text", async () => {
-    render(
-      <StreamNotesOverlay channel="streamer" onClose={() => {}} />,
-    );
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
     await screen.findByText("No notes yet. Add one to capture this moment.");
 
     addNote("first note");
@@ -309,9 +303,7 @@ describe("StreamNotesOverlay", () => {
   });
 
   it("edits a note inline", async () => {
-    render(
-      <StreamNotesOverlay channel="streamer" onClose={() => {}} />,
-    );
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
     await screen.findByText("No notes yet. Add one to capture this moment.");
 
     addNote("draft note");
@@ -328,9 +320,7 @@ describe("StreamNotesOverlay", () => {
   });
 
   it("deletes a note after a second confirming click", async () => {
-    render(
-      <StreamNotesOverlay channel="streamer" onClose={() => {}} />,
-    );
+    render(<StreamNotesOverlay channel="streamer" onClose={() => {}} />);
     await screen.findByText("No notes yet. Add one to capture this moment.");
 
     addNote("to delete");

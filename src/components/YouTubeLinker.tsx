@@ -276,7 +276,9 @@ export default function YouTubeLinker({
             />
 
             <div className="ytlinker-url-input">
-              <label className="ytlinker-label" htmlFor="yt-linker-url">YouTube Channel URL</label>
+              <label className="ytlinker-label" htmlFor="yt-linker-url">
+                YouTube Channel URL
+              </label>
               <input
                 id="yt-linker-url"
                 type="text"
@@ -284,7 +286,10 @@ export default function YouTubeLinker({
                 aria-label="YouTube channel URL"
                 value={youtubeUrl}
                 onChange={(e) => {
-                  dispatch({ type: "SET_YOUTUBE_URL", payload: e.target.value });
+                  dispatch({
+                    type: "SET_YOUTUBE_URL",
+                    payload: e.target.value,
+                  });
                 }}
                 className="ytlinker-search"
               />
@@ -293,7 +298,8 @@ export default function YouTubeLinker({
 
           {error && <div className="ytlinker-error">{error}</div>}
 
-          <button type="button"
+          <button
+            type="button"
             className="ytlinker-add-button"
             onClick={handleAddLink}
             disabled={!selectedChannelId || !youtubeUrl.trim()}
@@ -330,22 +336,31 @@ export default function YouTubeLinker({
                         {link.twitchDisplayName}
                       </div>
                       {isEditing ? (
-                        <div className="ytlinker-edit-row">  <input
-    type="text"
-    value={editUrl}
-    onChange={(e) => {
-      dispatch({ type: "SET_EDIT_URL", payload: e.target.value });
-    }}
-    onKeyDown={(e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-        handleEditSave();
-      }
-      if (e.key === "Escape") handleEditCancel();
-    }}
-    className="ytlinker-edit-input"
-    aria-label="Edit video URL"
+                        <div className="ytlinker-edit-row">
+                          {" "}
+                          <input
+                            type="text"
+                            value={editUrl}
+                            onChange={(e) => {
+                              dispatch({
+                                type: "SET_EDIT_URL",
+                                payload: e.target.value,
+                              });
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (
+                                  e.nativeEvent.isComposing ||
+                                  e.keyCode === 229
+                                )
+                                  return;
+                                handleEditSave();
+                              }
+                              if (e.key === "Escape") handleEditCancel();
+                            }}
+                            className="ytlinker-edit-input"
+                            aria-label="Edit video URL"
                             autoFocus
                           />
                           {editError && (
@@ -367,14 +382,16 @@ export default function YouTubeLinker({
                   <div className="ytlinker-item-actions">
                     {isEditing ? (
                       <>
-                        <button type="button"
+                        <button
+                          type="button"
                           className="ytlinker-edit-save"
                           onClick={handleEditSave}
                           title="Save changes"
                         >
                           ✓
                         </button>
-                        <button type="button"
+                        <button
+                          type="button"
                           className="ytlinker-edit-cancel"
                           onClick={handleEditCancel}
                           title="Cancel edit"
@@ -384,7 +401,8 @@ export default function YouTubeLinker({
                       </>
                     ) : (
                       <>
-                        <button type="button"
+                        <button
+                          type="button"
                           className="ytlinker-edit-button"
                           onClick={() =>
                             handleEditStart(
@@ -396,7 +414,8 @@ export default function YouTubeLinker({
                         >
                           <FaPencilAlt />
                         </button>
-                        <button type="button"
+                        <button
+                          type="button"
                           className={`ytlinker-toggle${isActive ? " ytlinker-toggle--active" : ""}`}
                           onClick={() =>
                             handleToggleActive(link.twitchChannelId)
@@ -412,7 +431,8 @@ export default function YouTubeLinker({
                             <span className="ytlinker-toggle-thumb" />
                           </span>
                         </button>
-                        <button type="button"
+                        <button
+                          type="button"
                           className="ytlinker-remove-button"
                           onClick={() => handleRemoveLink(link.twitchChannelId)}
                           title="Remove YouTube link"
@@ -434,7 +454,11 @@ export default function YouTubeLinker({
             When viewing a linked channel, YouTube live chat will appear above
             the Twitch chat
           </p>
-          <button type="button" className="ytlinker-close-button" onClick={onClose}>
+          <button
+            type="button"
+            className="ytlinker-close-button"
+            onClick={onClose}
+          >
             Close
           </button>
         </div>

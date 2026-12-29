@@ -15,13 +15,18 @@ interface ChannelParts {
 }
 
 /** Splits a `platform:name` channel key (e.g. `twitch:alice`). */
-export function parseChannelKey(channelKey: string | null): ChannelParts | null {
+export function parseChannelKey(
+  channelKey: string | null,
+): ChannelParts | null {
   if (!channelKey) return null;
   const idx = channelKey.indexOf(":");
   if (idx <= 0 || idx === channelKey.length - 1) return null;
   const channelPlatform = channelKey.slice(0, idx).trim().toLowerCase();
   const channelName = channelKey.slice(idx + 1).trim();
-  if (!channelName || (channelPlatform !== "twitch" && channelPlatform !== "youtube")) {
+  if (
+    !channelName ||
+    (channelPlatform !== "twitch" && channelPlatform !== "youtube")
+  ) {
     return null;
   }
   return { channelName, channelPlatform };
@@ -63,7 +68,10 @@ function readRetryAfter(res: Response): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
-async function apiError(res: Response, fallback: string): Promise<WheelApiError> {
+async function apiError(
+  res: Response,
+  fallback: string,
+): Promise<WheelApiError> {
   return new WheelApiError(
     await parseError(res, fallback),
     res.status,
@@ -132,7 +140,9 @@ export async function updateWheel(
 ): Promise<WheelPublicView> {
   const params = new URLSearchParams();
   if (auth.channelKey) params.set("channelKey", auth.channelKey);
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (auth.ownerToken) headers.Authorization = `Bearer ${auth.ownerToken}`;
   const res = await fetch(
     `/api/wheel/${encodeURIComponent(wheelId)}?${params.toString()}`,

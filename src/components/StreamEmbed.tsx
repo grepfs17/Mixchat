@@ -267,8 +267,7 @@ function applyQuality(
 ): void {
   // The embed forwards this call to the same player. Send exactly one command:
   // each accepted setQuality reloads the stream at the new rendition.
-  const receiver =
-    typeof embed.setQuality === "function" ? embed : player;
+  const receiver = typeof embed.setQuality === "function" ? embed : player;
   if (typeof receiver.setQuality !== "function") return;
   receiver.setQuality(target);
 }
@@ -330,13 +329,7 @@ export function TwitchJSEmbed({
     resolutionRef.current = defaultResolution;
     startTimeMsRef.current = startTimeMs;
     onPlayerReadyRef.current = onPlayerReady;
-  }, [
-    channelName,
-    oauthToken,
-    defaultResolution,
-    startTimeMs,
-    onPlayerReady,
-  ]);
+  }, [channelName, oauthToken, defaultResolution, startTimeMs, onPlayerReady]);
 
   // Seek when the requested start time changes on an already-mounted VOD, or
   // when the same moment is requested again from the notes overlay.
@@ -703,16 +696,16 @@ export default function StreamEmbed({
         onPlaceholderFadeOut?.();
       }, 600);
       return () => clearTimeout(timer);
-    }    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading]);
+    } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading]);
 
   // Reset placeholder on channel change
   useEffect(() => {
     if (placeholderThumbnailUrl) {
       setShowPlaceholder(true);
       setPlaceholderFading(false);
-    }    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channelName]);
+    } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channelName]);
 
   // Gate the embed player mount on token availability when the user is
   // connected but the access token hasn't been refreshed yet (page reload).
@@ -757,7 +750,9 @@ export default function StreamEmbed({
       hlsRef.current &&
       qualitiesRef.current[externalSelectedQualityIdx]
     ) {
-      hlsRef.current.loadSource(qualitiesRef.current[externalSelectedQualityIdx].url);
+      hlsRef.current.loadSource(
+        qualitiesRef.current[externalSelectedQualityIdx].url,
+      );
       videoRef.current?.play().catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -782,8 +777,8 @@ export default function StreamEmbed({
         setLoading(true);
         setError(null);
         if (!isRetry) {
-      qualitiesRef.current = [];
-      onQualitiesLoaded?.([]);
+          qualitiesRef.current = [];
+          onQualitiesLoaded?.([]);
         }
 
         if (!videoRef.current) {
@@ -864,7 +859,10 @@ export default function StreamEmbed({
 
         // Use server-side subscription check result (more reliable: token has full scopes)
         if (typeof playlistData.authenticated === "boolean") {
-          console.log("[ads] Server reports authenticated:", playlistData.authenticated);
+          console.log(
+            "[ads] Server reports authenticated:",
+            playlistData.authenticated,
+          );
           setStreamAuthenticated(playlistData.authenticated);
         }
 
@@ -885,9 +883,19 @@ export default function StreamEmbed({
               hls.destroy();
               return;
             }
-            console.log("[hls] Manifest parsed, stream loaded for:", channelName);
-            console.log("[hls] Quality:", fetchedQualities[0]?.label ?? "unknown", "URL:", playlistUrl);
-            console.log("[hls] Ad-free via usher oauth_token: ads are controlled server-side, not by this badge");
+            console.log(
+              "[hls] Manifest parsed, stream loaded for:",
+              channelName,
+            );
+            console.log(
+              "[hls] Quality:",
+              fetchedQualities[0]?.label ?? "unknown",
+              "URL:",
+              playlistUrl,
+            );
+            console.log(
+              "[hls] Ad-free via usher oauth_token: ads are controlled server-side, not by this badge",
+            );
             videoRef.current?.play().catch(() => {
               // Auto-play failed, user will need to click play
             });
@@ -933,8 +941,8 @@ export default function StreamEmbed({
         hlsRef.current.destroy();
         hlsRef.current = null;
       }
-    };    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [channelName, playerType]);
+    }; // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [channelName, playerType]);
 
   // Check if the user is subscribed to the current channel, only when in
   // m3u8 mode and Twitch is connected.  Resets to grey on channel change.
@@ -976,7 +984,8 @@ export default function StreamEmbed({
         );
         console.log("[ads] /users response status:", usersRes.status);
         if (!usersRes.ok || cancelled) {
-          if (!usersRes.ok) console.warn("[ads] /users request failed:", usersRes.status);
+          if (!usersRes.ok)
+            console.warn("[ads] /users request failed:", usersRes.status);
           return;
         }
         const usersData = await usersRes.json();
@@ -994,7 +1003,11 @@ export default function StreamEmbed({
         if (!subRes.ok || cancelled) {
           if (!subRes.ok) {
             const errText = await subRes.text().catch(() => "");
-            console.warn("[ads] /subscriptions check failed:", subRes.status, errText.slice(0, 200));
+            console.warn(
+              "[ads] /subscriptions check failed:",
+              subRes.status,
+              errText.slice(0, 200),
+            );
           }
           return;
         }
@@ -1010,7 +1023,11 @@ export default function StreamEmbed({
         // AbortError fires when the effect cleans up before the fetches
         // settle. Don't pollute the console with a spurious error log on
         // every unmount or channel change.
-        if ((err as Error)?.name === "AbortError" || abortController.signal.aborted) return;
+        if (
+          (err as Error)?.name === "AbortError" ||
+          abortController.signal.aborted
+        )
+          return;
         console.error("[ads] Subscription check error:", err);
       }
     };
@@ -1066,8 +1083,8 @@ export default function StreamEmbed({
   return (
     <div className="stream-player">
       {/* Live streams don't have pre-recorded captions */}
-    {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-    <video ref={videoRef} controls title={`${channelName} Twitch Stream`} />
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video ref={videoRef} controls title={`${channelName} Twitch Stream`} />
       {twitchConnected && (
         <StreamAuthBadge authenticated={streamAuthenticated} />
       )}

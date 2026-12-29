@@ -14,11 +14,7 @@ export function renderAuthorLabel(
   displayName: string,
   userName: string | undefined,
 ): ReactNode {
-  if (
-    userName &&
-    displayName !== userName &&
-    NON_ASCII.test(displayName)
-  ) {
+  if (userName && displayName !== userName && NON_ASCII.test(displayName)) {
     return (
       <>
         {displayName} ({userName})

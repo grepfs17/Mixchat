@@ -54,7 +54,10 @@ function isValidWheelId(wheelId: string): boolean {
   return wheelId.length === WHEEL_ID_LENGTH && /^[A-Za-z0-9]+$/.test(wheelId);
 }
 
-function normalizeChannel(name?: string, platform?: string): { name: string; platform: string } {
+function normalizeChannel(
+  name?: string,
+  platform?: string,
+): { name: string; platform: string } {
   return {
     name: (name || "").trim().toLowerCase(),
     platform: (platform || "").trim().toLowerCase(),
@@ -104,7 +107,11 @@ async function readWheel(
   try {
     const raw = await fs.readFile(wheelPath(baseDir, wheelId), "utf8");
     const parsed = JSON.parse(raw) as WheelRecord & { fileVersion?: number };
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.options)) {
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      !Array.isArray(parsed.options)
+    ) {
       return null;
     }
     return parsed;
@@ -254,7 +261,11 @@ export async function mutateWheel<T>(
   opts: WheelStoreOptions,
   wheelId: string,
   ownerToken: string,
-  fn: (wheel: WheelRecord) => { wheel: WheelRecord; result: T } | Promise<{ wheel: WheelRecord; result: T }>,
+  fn: (
+    wheel: WheelRecord,
+  ) =>
+    | { wheel: WheelRecord; result: T }
+    | Promise<{ wheel: WheelRecord; result: T }>,
 ): Promise<
   | { ok: true; result: T; wheel: WheelRecord }
   | { ok: false; reason: "missing" | "auth" }
@@ -281,7 +292,11 @@ export async function mutateWheelByChannel<T>(
   opts: WheelStoreOptions,
   wheelId: string,
   channel: { channelName: string; channelPlatform: string },
-  fn: (wheel: WheelRecord) => { wheel: WheelRecord; result: T } | Promise<{ wheel: WheelRecord; result: T }>,
+  fn: (
+    wheel: WheelRecord,
+  ) =>
+    | { wheel: WheelRecord; result: T }
+    | Promise<{ wheel: WheelRecord; result: T }>,
 ): Promise<
   | { ok: true; result: T; wheel: WheelRecord }
   | { ok: false; reason: "missing" | "auth" }
@@ -319,7 +334,9 @@ export async function readReadableWheel(
 ): Promise<WheelPublicView | null> {
   const wheel = await readWheel(opts.baseDir, wheelId);
   if (!wheel) return null;
-  const isOwner = Boolean(ownerToken) && hashToken(ownerToken as string) === wheel.ownerTokenHash;
+  const isOwner =
+    Boolean(ownerToken) &&
+    hashToken(ownerToken as string) === wheel.ownerTokenHash;
   if (!isOwner && !wheel.isPublic) return null;
   return publicWheelView(wheel);
 }

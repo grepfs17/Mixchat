@@ -68,12 +68,7 @@ export const MAX_WHEEL_OPTION_LENGTH = 80;
 /** Winners retained per wheel. Oldest entries are dropped past this. */
 export const MAX_WHEEL_HISTORY = 100;
 
-export const DEFAULT_WHEEL_OPTIONS = [
-  "Yes",
-  "No",
-  "Maybe",
-  "Ask again later",
-];
+export const DEFAULT_WHEEL_OPTIONS = ["Yes", "No", "Maybe", "Ask again later"];
 
 /**
  * Clamps a raw option list: trims, drops empties and caps the count/length.

@@ -28,7 +28,12 @@ describe("inAppAnchorClick", () => {
   });
 
   it("leaves modified clicks to the browser", () => {
-    for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey"] as const) {
+    for (const modifier of [
+      "ctrlKey",
+      "metaKey",
+      "shiftKey",
+      "altKey",
+    ] as const) {
       const action = vi.fn();
       const event = anchorClick({ [modifier]: true });
 

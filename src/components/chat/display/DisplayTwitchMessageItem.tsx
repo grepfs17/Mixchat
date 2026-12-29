@@ -146,13 +146,16 @@ function DisplayTwitchMessageItemBase({
  * source avatar when applicable. `unifyChatEnabled` selects this vs.
  * `UnifiedTwitchMessageItem`.
  */
-export const DisplayTwitchMessageItem = memo(DisplayTwitchMessageItemBase, (prev, next) => {
-  return (
-    prev.msg.id === next.msg.id &&
-    prev.msg === next.msg &&
-    prev.index === next.index &&
-    prev.currentUserDisplayName === next.currentUserDisplayName &&
-    prev.mentionColors === next.mentionColors &&
-    prev.showFirstMessage === next.showFirstMessage
-  );
-});
+export const DisplayTwitchMessageItem = memo(
+  DisplayTwitchMessageItemBase,
+  (prev, next) => {
+    return (
+      prev.msg.id === next.msg.id &&
+      prev.msg === next.msg &&
+      prev.index === next.index &&
+      prev.currentUserDisplayName === next.currentUserDisplayName &&
+      prev.mentionColors === next.mentionColors &&
+      prev.showFirstMessage === next.showFirstMessage
+    );
+  },
+);

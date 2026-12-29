@@ -27,7 +27,8 @@ export default function PinnedChatBanner({
   onDismiss,
 }: PinnedChatBannerProps) {
   const senderStyle = useMemo(
-    () => (highlight.senderColor ? { color: highlight.senderColor } : undefined),
+    () =>
+      highlight.senderColor ? { color: highlight.senderColor } : undefined,
     [highlight.senderColor],
   );
   // Subscribe to the emote map version so a banner rendered before the

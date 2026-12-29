@@ -29,7 +29,9 @@ vi.mock("../../../src/lib/twitchChatMessages", () => ({
 }));
 
 vi.mock("../../../src/lib/eventSounds", () => ({ playEventSound: vi.fn() }));
-vi.mock("../../../src/lib/twitchChatAudio", () => ({ playMentionSound: vi.fn() }));
+vi.mock("../../../src/lib/twitchChatAudio", () => ({
+  playMentionSound: vi.fn(),
+}));
 
 type Handler = (...args: unknown[]) => void;
 const handlers: Record<string, Handler> = {};
@@ -132,7 +134,12 @@ describe("useTwitchChatEventHandlers: subscription duration", () => {
   it("shows cumulative months and tier on a plain resub", () => {
     const { lastMessage } = renderHandlers();
 
-    handlers.onResub("chan", "someone", makeSubInfo({ plan: "2000", months: 6 }), makeNotice({}));
+    handlers.onResub(
+      "chan",
+      "someone",
+      makeSubInfo({ plan: "2000", months: 6 }),
+      makeNotice({}),
+    );
 
     expect(lastMessage().content).toBe("subscribed for 6 months (Tier 2)");
     expect(lastMessage().messageType).toBe("resub");

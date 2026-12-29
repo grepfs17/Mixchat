@@ -32,8 +32,7 @@ export default defineConfig({
     // The desktop build runs as a Tauri sidecar. It must listen on loopback
     // only, otherwise /api/desktop/open and the OAuth handoff endpoints are
     // reachable from the whole LAN. HOST still overrides at runtime.
-    host:
-      process.env.PUBLIC_APP_PLATFORM === "desktop" ? "127.0.0.1" : true,
+    host: process.env.PUBLIC_APP_PLATFORM === "desktop" ? "127.0.0.1" : true,
     port: 3000,
     allowedHosts: ["mixchat.local"],
   },
@@ -51,13 +50,11 @@ export default defineConfig({
         process.env.PUBLIC_APP_PLATFORM === "desktop"
           ? true
           : ["fs", "path", "url", "util"],
-      external:
-        process.env.PUBLIC_APP_PLATFORM === "desktop" ? ["jsdom"] : [],
+      external: process.env.PUBLIC_APP_PLATFORM === "desktop" ? ["jsdom"] : [],
     },
     server: {
-      host: process.env.PUBLIC_APP_PLATFORM === "desktop"
-        ? "127.0.0.1"
-        : "0.0.0.0",
+      host:
+        process.env.PUBLIC_APP_PLATFORM === "desktop" ? "127.0.0.1" : "0.0.0.0",
       allowedHosts: ["localhost", "127.0.0.1", "mixchat.local"],
     },
     build: {

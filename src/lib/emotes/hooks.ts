@@ -29,8 +29,8 @@ export function useEmoteMapVersion(): number {
  */
 // eslint-disable-next-line react/prefer-use-sync-external-store
 export function useDisabledEmotes(): Set<string> {
-  const [disabled, setDisabled] = useState<Set<string>>(
-    () => getDisabledEmotes(),
+  const [disabled, setDisabled] = useState<Set<string>>(() =>
+    getDisabledEmotes(),
   );
   useEffect(() => {
     const refresh = () => setDisabled(getDisabledEmotes());

@@ -148,9 +148,7 @@ describe("YouTubeMessageContent", () => {
         deletedByText: "Message deleted by @mod",
       });
       render(<YouTubeMessageContent msg={msg} />);
-      expect(
-        screen.getByText("Message deleted by @mod"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Message deleted by @mod")).toBeInTheDocument();
     });
 
     it("shows View deleted message button only when showDeletedMessages is true", () => {
@@ -285,12 +283,8 @@ describe("YouTubeMessageContent", () => {
       // Delete is always present (no isUnmoderatable guard).
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
       // Timeout + Ban are gated on !isUnmoderatable.
-      expect(
-        screen.getByTitle(/Timeout/),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByTitle(/Ban \(this chat\)/),
-      ).toBeInTheDocument();
+      expect(screen.getByTitle(/Timeout/)).toBeInTheDocument();
+      expect(screen.getByTitle(/Ban \(this chat\)/)).toBeInTheDocument();
     });
 
     it("hides timeout and ban for the signed-in user's own messages", () => {
@@ -307,9 +301,7 @@ describe("YouTubeMessageContent", () => {
       expect(
         screen.queryByTitle(/Timeout \(10m\) - Right-click for more/),
       ).not.toBeInTheDocument();
-      expect(
-        screen.queryByTitle(/Ban \(this chat\)/),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle(/Ban \(this chat\)/)).not.toBeInTheDocument();
     });
 
     it("hides timeout and ban for the broadcaster (authorIsOwner=true)", () => {
@@ -384,9 +376,7 @@ describe("YouTubeMessageContent", () => {
           <YouTubeMessageContent msg={msg} onTimeoutMenu={onTimeoutMenu} />
         </ModerationContext.Provider>,
       );
-      fireEvent.click(
-        screen.getByTitle(/Timeout/),
-      );
+      fireEvent.click(screen.getByTitle(/Timeout/));
       expect(onTimeout).not.toHaveBeenCalled();
       expect(onTimeoutMenu).toHaveBeenCalledWith(expect.anything());
     });

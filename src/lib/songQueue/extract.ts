@@ -32,7 +32,10 @@ export interface SongQueueSubmission {
 const YT_URL_IN_TEXT =
   /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/g;
 
-function isEligible(item: SongQueueMessage, eligibility: SongQueueConfig["eligibility"]): boolean {
+function isEligible(
+  item: SongQueueMessage,
+  eligibility: SongQueueConfig["eligibility"],
+): boolean {
   if (eligibility === "everyone") return true;
   return isEligibleForSubscribers(item);
 }
@@ -95,7 +98,10 @@ export function extractSubmissions(
   config: Pick<SongQueueConfig, "scope" | "eligibility" | "perSubmitterLimit">,
   owner: SongQueueOwner = {},
   existingQueue: SongQueueItem[] = [],
-): { accepted: SongQueueSubmission[]; rejected: { messageId: string; reason: string }[] } {
+): {
+  accepted: SongQueueSubmission[];
+  rejected: { messageId: string; reason: string }[];
+} {
   const accepted: SongQueueSubmission[] = [];
   const rejected: { messageId: string; reason: string }[] = [];
   // Per-(platform, userId, videoId) so the same chatter submitting the same
@@ -150,4 +156,3 @@ export function extractSubmissions(
 
   return { accepted, rejected };
 }
-

@@ -9,11 +9,7 @@
  * swallows storage failures so the UI stays usable.
  */
 
-import {
-  MAX_NOTES_PER_CHANNEL,
-  normalizeNote,
-  type StreamNote,
-} from "./types";
+import { MAX_NOTES_PER_CHANNEL, normalizeNote, type StreamNote } from "./types";
 
 const DB_NAME = "mixchat_notes";
 const DB_VERSION = 1;
@@ -22,8 +18,7 @@ const CHANNEL_INDEX = "channel";
 
 function isIDBAvailable(): boolean {
   return (
-    typeof window !== "undefined" &&
-    typeof window.indexedDB !== "undefined"
+    typeof window !== "undefined" && typeof window.indexedDB !== "undefined"
   );
 }
 
@@ -78,9 +73,7 @@ function byNewestFirst(a: StreamNote, b: StreamNote): number {
 }
 
 /** Channel notes newest first. Empty when IndexedDB is unavailable. */
-export async function loadChannelNotes(
-  channel: string,
-): Promise<StreamNote[]> {
+export async function loadChannelNotes(channel: string): Promise<StreamNote[]> {
   if (!isIDBAvailable() || !channel) return [];
   try {
     const db = await openDB();

@@ -114,9 +114,7 @@ export default function PredictionPanel({
               {livePrediction.title}
             </span>
             <span className="prediction-results-status">
-              {livePrediction.status === "canceled"
-                ? "Canceled"
-                : "Resolved"}
+              {livePrediction.status === "canceled" ? "Canceled" : "Resolved"}
             </span>
           </div>
           <PredictionOutcomeBars
@@ -176,8 +174,8 @@ function PredictionConfigForm({
       )}
       {isOwner && !affiliateEligible && (
         <p className="prediction-hint prediction-hint--warn">
-          Twitch predictions are available to Affiliates and Partners
-          only. Channel Points must be enabled.
+          Twitch predictions are available to Affiliates and Partners only.
+          Channel Points must be enabled.
         </p>
       )}
 
@@ -226,17 +224,14 @@ function PredictionConfigForm({
           type="button"
           className="prediction-add-outcome"
           onClick={addOutcome}
-          disabled={
-            config.outcomes.length >= PREDICTION_LIMITS.maxOutcomes
-          }
+          disabled={config.outcomes.length >= PREDICTION_LIMITS.maxOutcomes}
         >
           <FaPlus size={11} />
           Add outcome
         </button>
         <span className="prediction-field-hint">
-          {PREDICTION_LIMITS.minOutcomes}-
-          {PREDICTION_LIMITS.maxOutcomes} outcomes, up to{" "}
-          {PREDICTION_LIMITS.maxOutcomeLength} characters each.
+          {PREDICTION_LIMITS.minOutcomes}-{PREDICTION_LIMITS.maxOutcomes}{" "}
+          outcomes, up to {PREDICTION_LIMITS.maxOutcomeLength} characters each.
         </span>
       </fieldset>
 
@@ -251,10 +246,7 @@ function PredictionConfigForm({
               value={String(config.windowSeconds)}
               aria-label="Prediction window in seconds"
               onChange={(e) =>
-                setField(
-                  "windowSeconds",
-                  parseWindowInput(e.target.value),
-                )
+                setField("windowSeconds", parseWindowInput(e.target.value))
               }
             />
             <span className="prediction-input-suffix-label">sec</span>
@@ -274,8 +266,8 @@ function PredictionConfigForm({
         </div>
         <span className="prediction-field-hint">
           Time viewers have to place points. Twitch allows{" "}
-          {PREDICTION_LIMITS.minWindow}-{PREDICTION_LIMITS.maxWindow}{" "}
-          seconds. Channel Points must be enabled on the channel.
+          {PREDICTION_LIMITS.minWindow}-{PREDICTION_LIMITS.maxWindow} seconds.
+          Channel Points must be enabled on the channel.
         </span>
       </div>
 
@@ -463,14 +455,9 @@ function PredictionOutcomeBars({
         const isWinner = outcome.id === winningOutcomeId;
         const percent =
           prediction.totalPoints > 1
-            ? Math.round(
-                (outcome.channelPoints / prediction.totalPoints) * 100,
-              )
+            ? Math.round((outcome.channelPoints / prediction.totalPoints) * 100)
             : 50;
-        const width = Math.max(
-          4,
-          (outcome.channelPoints / maxPoints) * 100,
-        );
+        const width = Math.max(4, (outcome.channelPoints / maxPoints) * 100);
         return (
           <li
             key={outcome.id}

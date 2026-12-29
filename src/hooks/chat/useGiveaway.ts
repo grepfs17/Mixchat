@@ -191,7 +191,12 @@ export function useGiveaway({
     setHistory(sharedChannel ? [] : getGiveawayHistory());
   }, [sharedChannel]);
 
-  const config: GiveawayConfig = { keyword, durationSeconds: duration, scope, eligibility };
+  const config: GiveawayConfig = {
+    keyword,
+    durationSeconds: duration,
+    scope,
+    eligibility,
+  };
 
   const liveEntries = useMemo<GiveawayEntry[]>(() => {
     if (sharedChannel) return sharedEntries;
@@ -241,7 +246,8 @@ export function useGiveaway({
     let cancelled = false;
     let running = false;
     const poll = async () => {
-      if (running || (typeof document !== "undefined" && document.hidden)) return;
+      if (running || (typeof document !== "undefined" && document.hidden))
+        return;
       running = true;
       try {
         const next = await getSharedGiveaway(sharedChannel);
@@ -369,7 +375,9 @@ export function useGiveaway({
       })
         .then(applySharedResponse)
         .catch((err) =>
-          setError(err instanceof Error ? err.message : "Failed to start giveaway"),
+          setError(
+            err instanceof Error ? err.message : "Failed to start giveaway",
+          ),
         );
       return;
     }
@@ -398,7 +406,9 @@ export function useGiveaway({
       void giveawayAction(sharedChannel, "cancel")
         .then(applySharedResponse)
         .catch((err) =>
-          setError(err instanceof Error ? err.message : "Failed to cancel giveaway"),
+          setError(
+            err instanceof Error ? err.message : "Failed to cancel giveaway",
+          ),
         );
       return;
     }
@@ -419,7 +429,9 @@ export function useGiveaway({
       void giveawayAction(sharedChannel, "cancel")
         .then(applySharedResponse)
         .catch((err) =>
-          setError(err instanceof Error ? err.message : "Failed to reset giveaway"),
+          setError(
+            err instanceof Error ? err.message : "Failed to reset giveaway",
+          ),
         );
       return;
     }
@@ -437,7 +449,9 @@ export function useGiveaway({
       void giveawayAction(sharedChannel, "reveal")
         .then(applySharedResponse)
         .catch((err) =>
-          setError(err instanceof Error ? err.message : "Failed to reveal winner"),
+          setError(
+            err instanceof Error ? err.message : "Failed to reveal winner",
+          ),
         );
       return;
     }
@@ -485,5 +499,3 @@ export function useGiveaway({
     ingestMessage,
   };
 }
-
-

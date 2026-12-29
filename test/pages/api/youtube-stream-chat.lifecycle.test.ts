@@ -44,7 +44,9 @@ function fakeClient(created: FakeChat[]) {
 }
 
 function openStream(videoId: string) {
-  const url = new URL(`http://localhost/api/youtube-stream-chat?videoId=${videoId}`);
+  const url = new URL(
+    `http://localhost/api/youtube-stream-chat?videoId=${videoId}`,
+  );
   return GET({
     request: new Request(url),
     url,
@@ -77,7 +79,8 @@ function eventsNamed(chunks: string[], name: string): unknown[] {
 /** Lets pending promises and stream reads settle. */
 async function settle(ms = 0) {
   await vi.advanceTimersByTimeAsync(ms);
-  for (let i = 0; i < 20; i++) await new Promise<void>((r) => queueMicrotask(() => r()));
+  for (let i = 0; i < 20; i++)
+    await new Promise<void>((r) => queueMicrotask(() => r()));
 }
 
 beforeEach(() => {
@@ -107,7 +110,9 @@ describe("guest chat with a non-transient error", () => {
     await settle(31_000);
 
     expect(eventsNamed(chunks, "error")).toHaveLength(0);
-    expect(eventsNamed(chunks, "notice")).toContainEqual({ status: "reconnecting" });
+    expect(eventsNamed(chunks, "notice")).toContainEqual({
+      status: "reconnecting",
+    });
   });
 });
 

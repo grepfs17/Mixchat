@@ -15,10 +15,7 @@ import { useEmotes } from "./useEmotes";
 import { useSlowMode } from "./useSlowMode";
 import { useInsertAtCursor } from "./useInsertAtCursor";
 import { useAutocompleteMenu } from "./useAutocompleteMenu";
-import {
-  useAutocomplete,
-  type UseAutocompleteReturn,
-} from "./useAutocomplete";
+import { useAutocomplete, type UseAutocompleteReturn } from "./useAutocomplete";
 
 interface YTMessageLike {
   author: string;
@@ -136,7 +133,11 @@ export function useChatInputCore(
   // ---- Authors for @mention ----
   const allAuthors = useMemo(() => {
     const authorMap = new Map<string, string>();
-    if (!mentionSource || mentionSource === "twitch" || mentionSource === "both") {
+    if (
+      !mentionSource ||
+      mentionSource === "twitch" ||
+      mentionSource === "both"
+    ) {
       for (const msg of chatMessages) {
         const lower = msg.author.toLowerCase();
         const existing = authorMap.get(lower);
@@ -149,7 +150,11 @@ export function useChatInputCore(
         }
       }
     }
-    if (!mentionSource || mentionSource === "youtube" || mentionSource === "both") {
+    if (
+      !mentionSource ||
+      mentionSource === "youtube" ||
+      mentionSource === "both"
+    ) {
       for (const m of ytChatMessages) {
         if (m.author) {
           const lower = m.author.toLowerCase();
@@ -161,8 +166,12 @@ export function useChatInputCore(
   }, [chatMessages, ytChatMessages, mentionSource]);
 
   // ---- Insert at cursor ----
-  const { insertWithPrefix, insertAtPosition, replaceCurrentWord, insertMention } =
-    useInsertAtCursor({ message, setMessage, inputRef });
+  const {
+    insertWithPrefix,
+    insertAtPosition,
+    replaceCurrentWord,
+    insertMention,
+  } = useInsertAtCursor({ message, setMessage, inputRef });
 
   // Ref to `closeAll` so `handleSend` can call it without depending on it
   // (closeAll is defined after the autocomplete instances, which depend on handleSend).

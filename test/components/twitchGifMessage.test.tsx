@@ -89,7 +89,9 @@ describe("TwitchMessageContent GIF rendering", () => {
       ],
     };
     renderMsg(msg);
-    const img = document.querySelector("img.chat-gif") as HTMLImageElement | null;
+    const img = document.querySelector(
+      "img.chat-gif",
+    ) as HTMLImageElement | null;
     expect(img).not.toBeNull();
     expect(img!.src).toBe(GIPHY_URL);
     // The caption text is replaced by the image.

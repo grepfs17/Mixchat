@@ -32,7 +32,8 @@ export default function CategoryDropdown({
       }}
     >
       {results.map((cat) => (
-        <button type="button"
+        <button
+          type="button"
           key={cat.id}
           className="stream-info-category-option"
           onClick={() => onSelect(cat.id, cat.name)}

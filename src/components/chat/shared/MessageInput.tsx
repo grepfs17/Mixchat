@@ -6,7 +6,11 @@ import React, {
   useImperativeHandle,
 } from "react";
 import { FaTimes, FaSmile } from "react-icons/fa";
-import type { Platform, TwitchMessage, EmoteAutocompleteMode } from "../../../lib/types";
+import type {
+  Platform,
+  TwitchMessage,
+  EmoteAutocompleteMode,
+} from "../../../lib/types";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import EmoteMenu from "../../EmoteMenu";
 import PresetMessages from "./PresetMessages";
@@ -196,11 +200,9 @@ const MessageInput = ({
     onSend,
   });
 
-  useImperativeHandle(
-    ref,
-    () => ({ insertMention: core.insertMention }),
-    [core.insertMention],
-  );
+  useImperativeHandle(ref, () => ({ insertMention: core.insertMention }), [
+    core.insertMention,
+  ]);
 
   const handleInsertPresetText = useCallback(
     (text: string) => {
@@ -232,7 +234,8 @@ const MessageInput = ({
           isLoading={isLoading}
           emoteAutocompleteMode={emoteAutocompleteMode}
         />
-        <button type="button"
+        <button
+          type="button"
           onClick={() => setShowEmotePicker(!showEmotePicker)}
           disabled={isDisabled}
           className="emote-picker-button"

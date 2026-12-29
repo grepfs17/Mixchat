@@ -92,9 +92,7 @@ export interface BttvPrefixParse {
 }
 
 function isModifierLetter(ch: string): boolean {
-  return (
-    ch === "z" || Object.prototype.hasOwnProperty.call(BTTV_MODIFIERS, ch)
-  );
+  return ch === "z" || Object.prototype.hasOwnProperty.call(BTTV_MODIFIERS, ch);
 }
 
 /**

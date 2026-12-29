@@ -90,15 +90,15 @@ describe("YouTube chat badge parsing", () => {
     it("returns FALSE when the Author instance has is_verified=true (verified != owner)", () => {
       // A verified author is not the broadcaster. Ownership is identified by
       // the OWNER badge, not by the account-level verified flag.
-      expect(
-        isAuthorOwner({ author: { is_verified: true, badges: [] } }),
-      ).toBe(false);
+      expect(isAuthorOwner({ author: { is_verified: true, badges: [] } })).toBe(
+        false,
+      );
     });
 
     it("returns FALSE for a verified-style badge (verified != owner)", () => {
-      expect(
-        isAuthorOwner({ author: { badges: [makeVerifiedBadge()] } }),
-      ).toBe(false);
+      expect(isAuthorOwner({ author: { badges: [makeVerifiedBadge()] } })).toBe(
+        false,
+      );
     });
 
     it("returns true when a badge has icon_type=OWNER", () => {
@@ -110,9 +110,7 @@ describe("YouTube chat badge parsing", () => {
                 icon_type: "OWNER",
                 tooltip: "Owner",
                 label: "Owner",
-                custom_thumbnail: [
-                  { url: "https://example.com/owner.png" },
-                ],
+                custom_thumbnail: [{ url: "https://example.com/owner.png" }],
               },
             ],
           },
@@ -136,9 +134,9 @@ describe("YouTube chat badge parsing", () => {
     });
 
     it("returns false for a mod-only badge", () => {
-      expect(
-        isAuthorOwner({ author: { badges: [makeModBadge()] } }),
-      ).toBe(false);
+      expect(isAuthorOwner({ author: { badges: [makeModBadge()] } })).toBe(
+        false,
+      );
     });
   });
 
@@ -155,9 +153,9 @@ describe("YouTube chat badge parsing", () => {
     });
 
     it("falls back to header_subtext when there is no primary text", () => {
-      expect(
-        getMembershipLabel({ header_subtext: text("Welcome!") }),
-      ).toBe("Welcome!");
+      expect(getMembershipLabel({ header_subtext: text("Welcome!") })).toBe(
+        "Welcome!",
+      );
     });
 
     it("falls back to 'Member' when neither text is present", () => {

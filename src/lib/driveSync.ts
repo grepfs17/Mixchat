@@ -173,9 +173,7 @@ export async function backupSettingsToDrive(
         settings,
       };
 
-      const result = await saveSettingsToDrive(
-        JSON.stringify(backup, null, 2),
-      );
+      const result = await saveSettingsToDrive(JSON.stringify(backup, null, 2));
       // An account switch during the request must not mark the new account
       // as already covered by this payload.
       if (getDriveAccountKey() === accountKey) {
@@ -214,7 +212,9 @@ export async function restoreSettingsFromDrive(): Promise<RestoreResult> {
           try {
             const sounds = JSON.parse(value);
             soundPromises.push(
-              saveEventSounds(sounds).then(() => { count++; }),
+              saveEventSounds(sounds).then(() => {
+                count++;
+              }),
             );
           } catch {
             /* ignore */
@@ -230,7 +230,9 @@ export async function restoreSettingsFromDrive(): Promise<RestoreResult> {
           } catch {
             /* ignore */
           }
-        } else if (SETTINGS_KEYS.includes(key as (typeof SETTINGS_KEYS)[number])) {
+        } else if (
+          SETTINGS_KEYS.includes(key as (typeof SETTINGS_KEYS)[number])
+        ) {
           localStorage.setItem(key, value);
           count++;
         }

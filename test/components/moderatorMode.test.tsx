@@ -249,9 +249,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.getByTitle("Timeout"),
-      ).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
       expect(screen.getByTitle("Ban user")).toBeInTheDocument();
       expect(screen.getByTitle("Warn user")).toBeInTheDocument();
     });
@@ -275,9 +273,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.queryByTitle("Delete message")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
     });
@@ -322,9 +318,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
     });
@@ -348,9 +342,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
     });
@@ -374,9 +366,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Warn user")).not.toBeInTheDocument();
     });
@@ -475,9 +465,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
     });
 
@@ -522,9 +510,7 @@ describe("Moderator Mode", () => {
           },
         ),
       );
-      fireEvent.click(
-        screen.getByTitle("Timeout"),
-      );
+      fireEvent.click(screen.getByTitle("Timeout"));
       expect(screen.getByText("Timeout TestUser?")).toBeInTheDocument();
       expect(screen.getByText("5 minutes")).toBeInTheDocument();
     });
@@ -970,9 +956,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.getByTitle("Timeout"),
-      ).toBeInTheDocument();
+      expect(screen.getByTitle("Timeout")).toBeInTheDocument();
       expect(screen.getByTitle("Ban user")).toBeInTheDocument();
       expect(screen.getByTitle("Warn user")).toBeInTheDocument();
     });
@@ -996,9 +980,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.queryByTitle("Delete message")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
     });
 
     it("shows delete but not timeout/ban/warn for broadcaster messages", () => {
@@ -1020,9 +1002,7 @@ describe("Moderator Mode", () => {
         ),
       );
       expect(screen.getByTitle("Delete message")).toBeInTheDocument();
-      expect(
-        screen.queryByTitle("Timeout"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTitle("Timeout")).not.toBeInTheDocument();
       expect(screen.queryByTitle("Ban user")).not.toBeInTheDocument();
     });
 

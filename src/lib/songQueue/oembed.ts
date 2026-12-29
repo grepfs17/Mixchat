@@ -39,7 +39,10 @@ export async function fetchVideoMeta(
   fetcher: typeof fetch = fetch,
 ): Promise<OEmbedMetadata> {
   if (!parseYouTubeId(videoId)) {
-    throw new VideoValidationError("invalid-id", "Not a valid YouTube video id");
+    throw new VideoValidationError(
+      "invalid-id",
+      "Not a valid YouTube video id",
+    );
   }
   const url = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&format=json`;
   let res: Response;
@@ -64,10 +67,7 @@ export async function fetchVideoMeta(
     );
   }
   if (!res.ok) {
-    throw new VideoValidationError(
-      "network",
-      `oembed returned ${res.status}`,
-    );
+    throw new VideoValidationError("network", `oembed returned ${res.status}`);
   }
   const body = (await res.json()) as {
     title?: string;

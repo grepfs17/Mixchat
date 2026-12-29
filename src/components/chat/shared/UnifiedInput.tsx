@@ -14,7 +14,11 @@ import {
   FaYoutube,
 } from "react-icons/fa";
 import { BsFillPeopleFill } from "react-icons/bs";
-import type { Platform, TwitchMessage, EmoteAutocompleteMode } from "../../../lib/types";
+import type {
+  Platform,
+  TwitchMessage,
+  EmoteAutocompleteMode,
+} from "../../../lib/types";
 import { EMOJI_LIST } from "../../../lib/emojiShortcodes";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import { sendYouTubeChatMessage } from "../../../lib/youtubeChat";
@@ -105,7 +109,8 @@ function ReplyIndicator({ replyingTo, onCancelReply }: ReplyIndicatorProps) {
         </span>
       </div>
       {onCancelReply && (
-        <button type="button"
+        <button
+          type="button"
           onClick={onCancelReply}
           className="unified-reply-cancel"
           title="Cancel reply"
@@ -134,7 +139,8 @@ function PickerButton({
 }: PickerButtonProps) {
   const isYoutubeOnly = showYoutubeFeatures && !showTwitchFeatures;
   return (
-    <button type="button"
+    <button
+      type="button"
       ref={isYoutubeOnly ? ytPickerBtnRef : undefined}
       onClick={() =>
         isYoutubeOnly ? onToggleYtPicker() : onToggleEmotePicker()
@@ -142,11 +148,7 @@ function PickerButton({
       className="unified-icon-btn"
       title={showTwitchFeatures ? "Browse emotes" : "Browse emoji"}
     >
-      {showTwitchFeatures ? (
-        <FaSmile size={16} />
-      ) : (
-        <FaRegSmile size={16} />
-      )}
+      {showTwitchFeatures ? <FaSmile size={16} /> : <FaRegSmile size={16} />}
     </button>
   );
 }
@@ -164,7 +166,8 @@ function PlatformToggle({
 }: PlatformToggleProps) {
   return (
     <div className="unified-toggle">
-      <button type="button"
+      <button
+        type="button"
         onClick={() => onSelectTarget("twitch")}
         className={`unified-toggle-btn ${sendTarget === "twitch" ? "active twitch" : ""}`}
         title="Send to Twitch"
@@ -172,7 +175,8 @@ function PlatformToggle({
         <FaTwitch size={14} />
       </button>
       {youtubeAvailable && (
-        <button type="button"
+        <button
+          type="button"
           onClick={() => onSelectTarget("youtube")}
           className={`unified-toggle-btn ${sendTarget === "youtube" ? "active youtube" : ""}`}
           title="Send to YouTube"
@@ -181,7 +185,8 @@ function PlatformToggle({
         </button>
       )}
       {youtubeAvailable && (
-        <button type="button"
+        <button
+          type="button"
           onClick={() => onSelectTarget("both")}
           className={`unified-toggle-btn ${sendTarget === "both" ? "active both" : ""}`}
           title="Send to both"
@@ -434,15 +439,16 @@ const UnifiedInput = ({
     enableYoutubeEmoji: showYoutubeEmoji,
     emoteAutocompleteMode,
     mentionSource: sendTarget,
-    slowModeWaitTime: (sendTarget === "twitch" || sendTarget === "both") ? slowModeWaitTime : null,
+    slowModeWaitTime:
+      sendTarget === "twitch" || sendTarget === "both"
+        ? slowModeWaitTime
+        : null,
     onSend,
   });
 
-  useImperativeHandle(
-    ref,
-    () => ({ insertMention: core.insertMention }),
-    [core.insertMention],
-  );
+  useImperativeHandle(ref, () => ({ insertMention: core.insertMention }), [
+    core.insertMention,
+  ]);
 
   useEffect(() => {
     if (!youtubeAvailable && sendTarget !== "twitch") setSendTarget("twitch");

@@ -157,7 +157,9 @@ export default function AppModals({
         />
       )}
 
-      {showOnboarding && <OnboardingWizard onComplete={handleOnboardingComplete} />}
+      {showOnboarding && (
+        <OnboardingWizard onComplete={handleOnboardingComplete} />
+      )}
 
       <TwitchDeviceLoginModal
         device={twitchDevice}

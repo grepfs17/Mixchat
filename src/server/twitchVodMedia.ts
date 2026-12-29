@@ -31,7 +31,10 @@ function assertAllowedCdn(url: string): URL {
   } catch {
     throw new VodMediaError("Invalid VOD media URL");
   }
-  if (parsed.protocol !== "https:" || !ALLOWED_CDN_HOST_RE.test(parsed.hostname)) {
+  if (
+    parsed.protocol !== "https:" ||
+    !ALLOWED_CDN_HOST_RE.test(parsed.hostname)
+  ) {
     throw new VodMediaError("Unsupported VOD media host");
   }
   return parsed;
@@ -118,9 +121,7 @@ function parseVariants(masterText: string, baseUrl: string): VodVariant[] {
   const variants: VodVariant[] = [];
   for (let i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith("#EXT-X-STREAM-INF:")) continue;
-    const bandwidth = Number(
-      lines[i].match(/BANDWIDTH=(\d+)/)?.[1] ?? "0",
-    );
+    const bandwidth = Number(lines[i].match(/BANDWIDTH=(\d+)/)?.[1] ?? "0");
     const videoGroup = lines[i].match(/VIDEO="([^"]+)"/)?.[1];
     const uri = lines[i + 1]?.trim();
     if (!uri || uri.startsWith("#")) continue;
@@ -131,7 +132,8 @@ function parseVariants(masterText: string, baseUrl: string): VodVariant[] {
       continue;
     }
     variants.push({
-      name: (videoGroup && nameByGroup.get(videoGroup)) || videoGroup || "unknown",
+      name:
+        (videoGroup && nameByGroup.get(videoGroup)) || videoGroup || "unknown",
       bandwidth,
       url,
     });
@@ -154,7 +156,9 @@ function parseSegments(
     if (line.startsWith("#EXT-X-MAP:")) {
       const uri = line.match(/URI="([^"]+)"/)?.[1];
       if (uri) {
-        segments.push(assertAllowedCdn(new URL(uri, baseUrl).toString()).toString());
+        segments.push(
+          assertAllowedCdn(new URL(uri, baseUrl).toString()).toString(),
+        );
         isFmp4 = true;
       }
       continue;

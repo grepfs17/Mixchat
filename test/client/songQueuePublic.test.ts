@@ -11,17 +11,14 @@ import {
   type PublicListItem,
 } from "../../src/client/songQueuePublic";
 
-function makeItem(
-  overrides: Partial<PublicListItem> = {},
-): PublicListItem {
+function makeItem(overrides: Partial<PublicListItem> = {}): PublicListItem {
   return {
     id: overrides.id || "i1",
     videoId: overrides.videoId || "dQw4w9WgXcQ",
     title: overrides.title || "Never Gonna Give You Up",
     channelTitle: overrides.channelTitle || "Rick Astley",
     thumbnail:
-      overrides.thumbnail ||
-      "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+      overrides.thumbnail || "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
     status: overrides.status || "pending",
     submitter: overrides.submitter || {
       author: "Alice",
@@ -102,7 +99,9 @@ describe("bindCopyHandlers", () => {
       '[data-role="copy"]',
     ) as HTMLButtonElement;
     fireEvent.click(btn);
-    await waitFor(() => expect(onCopy).toHaveBeenCalledWith(true, expect.any(String)));
+    await waitFor(() =>
+      expect(onCopy).toHaveBeenCalledWith(true, expect.any(String)),
+    );
     expect(write).toHaveBeenCalledWith(
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     );
@@ -189,8 +188,12 @@ describe("bindPlayHandlers", () => {
     expect(player.loadVideoById).toHaveBeenCalledWith("dQw4w9WgXcQ");
     expect(player.playVideo).toHaveBeenCalled();
     // The visual current class is updated immediately.
-    expect(container.querySelectorAll("li")[0].classList.contains("current")).toBe(false);
-    expect(container.querySelectorAll("li")[1].classList.contains("current")).toBe(true);
+    expect(
+      container.querySelectorAll("li")[0].classList.contains("current"),
+    ).toBe(false);
+    expect(
+      container.querySelectorAll("li")[1].classList.contains("current"),
+    ).toBe(true);
   });
 
   it("does not throw when the controller is null (player never loaded)", () => {
@@ -256,6 +259,9 @@ describe("PublicListItem type usage", () => {
   it("the shape matches what the server returns", () => {
     const item = makeItem();
     expect(item.id).toBe("i1");
-    expect(item.submitter.platform === "twitch" || item.submitter.platform === "youtube").toBe(true);
+    expect(
+      item.submitter.platform === "twitch" ||
+        item.submitter.platform === "youtube",
+    ).toBe(true);
   });
 });

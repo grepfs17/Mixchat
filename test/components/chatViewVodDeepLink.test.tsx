@@ -143,11 +143,7 @@ describe("ChatView deep-linked VOD", () => {
     const consumed = vi.fn();
 
     const view = render(
-      <DeepLinkHarness
-        deepLink={deepLink}
-        show
-        consumed={consumed}
-      />,
+      <DeepLinkHarness deepLink={deepLink} show consumed={consumed} />,
     );
 
     await waitFor(() => {
@@ -210,7 +206,11 @@ describe("ChatView deep-linked VOD", () => {
     );
 
     expect(
-      dispatchOpenVodEvent({ channel: "alpha", vodId: "555", offsetMs: 60_000 }),
+      dispatchOpenVodEvent({
+        channel: "alpha",
+        vodId: "555",
+        offsetMs: 60_000,
+      }),
     ).toBe(true);
     await waitFor(() => {
       const vods = screen.getByTestId("twitch-vods");

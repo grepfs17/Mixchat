@@ -120,9 +120,7 @@ describe("getModeratedChannels pagination + enrichment", () => {
       vi.fn().mockResolvedValue({ ok: false, status: 401 }),
     );
 
-    await expect(
-      getModeratedChannels("token", "client", "me"),
-    ).rejects.toThrow(
+    await expect(getModeratedChannels("token", "client", "me")).rejects.toThrow(
       "Twitch API error: 401 - Unauthorized. Token may be expired or invalid.",
     );
   });

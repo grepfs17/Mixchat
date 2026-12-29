@@ -33,7 +33,10 @@ export function recordEmoteUsages(names: string[]): void {
     const top = Object.entries(usage)
       .sort((a, b) => b[1] - a[1])
       .slice(0, MAX_TRACKED_EMOTES);
-    localStorage.setItem(EMOTE_USAGE_KEY, JSON.stringify(Object.fromEntries(top)));
+    localStorage.setItem(
+      EMOTE_USAGE_KEY,
+      JSON.stringify(Object.fromEntries(top)),
+    );
   } catch (e) {
     console.warn("Failed to record emote usage", e);
   }

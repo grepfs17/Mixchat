@@ -2,7 +2,6 @@ import React from "react";
 import type { DefaultEmbedResolution } from "../../hooks/app/useChatSettings";
 import type { SettingsItemDef } from "./types";
 
-
 export interface LayoutSettingsProps {
   embedDefaultOpen: boolean;
   onEmbedDefaultOpenChange: (v: boolean) => void;
@@ -126,7 +125,6 @@ function AutoFoldSidebarSetting({
     </div>
   );
 }
-
 
 export function getLayoutSettings(
   props: LayoutSettingsProps,

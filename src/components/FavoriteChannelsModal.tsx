@@ -64,7 +64,9 @@ export default function FavoriteChannelsModal({
       aria-modal="true"
       aria-labelledby="favorites-modal-title"
       onClick={onClose}
-      onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
     >
       <div className="favorites-modal" onClick={(e) => e.stopPropagation()}>
         <div className="favorites-modal-header">
@@ -72,7 +74,8 @@ export default function FavoriteChannelsModal({
             <FaStar size={18} style={{ color: "var(--color-favorite)" }} />
             Favorite Channels
           </h2>
-          <button type="button"
+          <button
+            type="button"
             className="favorites-modal-close"
             onClick={onClose}
             title="Close"
@@ -95,7 +98,8 @@ export default function FavoriteChannelsModal({
             aria-label="Search all followed channels"
           />
           {searchQuery && (
-            <button type="button"
+            <button
+              type="button"
               className="favorites-search-clear"
               onClick={() => setSearchQuery("")}
               title="Clear search"
@@ -113,11 +117,14 @@ export default function FavoriteChannelsModal({
                 Favorites ({filteredFavorites.length})
               </div>
               {filteredFavorites.map((channel) => (
-                <div key={channel.id} className="favorites-channel-item favorites-channel-item--active">
-        <button
-          type="button"
-          className="favorites-channel-info"
-          onClick={() => handleSelect(channel.id)}
+                <div
+                  key={channel.id}
+                  className="favorites-channel-item favorites-channel-item--active"
+                >
+                  <button
+                    type="button"
+                    className="favorites-channel-info"
+                    onClick={() => handleSelect(channel.id)}
                   >
                     {channel.profileImageUrl && (
                       <img
@@ -135,7 +142,8 @@ export default function FavoriteChannelsModal({
                       </span>
                     </div>
                   </button>
-                  <button type="button"
+                  <button
+                    type="button"
                     className="favorites-star-btn favorites-star-btn--active"
                     onClick={() => onToggleFavorite(channel.id)}
                     title="Remove from favorites"
@@ -154,10 +162,10 @@ export default function FavoriteChannelsModal({
               </div>
               {filteredOthers.map((channel) => (
                 <div key={channel.id} className="favorites-channel-item">
-        <button
-          type="button"
-          className="favorites-channel-info"
-          onClick={() => handleSelect(channel.id)}
+                  <button
+                    type="button"
+                    className="favorites-channel-info"
+                    onClick={() => handleSelect(channel.id)}
                   >
                     {channel.profileImageUrl && (
                       <img
@@ -175,7 +183,8 @@ export default function FavoriteChannelsModal({
                       </span>
                     </div>
                   </button>
-                  <button type="button"
+                  <button
+                    type="button"
                     className="favorites-star-btn"
                     onClick={() => onToggleFavorite(channel.id)}
                     title="Add to favorites"
@@ -198,11 +207,17 @@ export default function FavoriteChannelsModal({
 
         <div className="favorites-modal-footer">
           <span className="favorites-footer-hint">
-            {favoritesList.length} favorite{favoritesList.length !== 1 ? "s" : ""}
+            {favoritesList.length} favorite
+            {favoritesList.length !== 1 ? "s" : ""}
             {" \u00b7 "}
-            {allChannels.length} followed channel{allChannels.length !== 1 ? "s" : ""}
+            {allChannels.length} followed channel
+            {allChannels.length !== 1 ? "s" : ""}
           </span>
-          <button type="button" className="favorites-close-btn" onClick={onClose}>
+          <button
+            type="button"
+            className="favorites-close-btn"
+            onClick={onClose}
+          >
             Close
           </button>
         </div>

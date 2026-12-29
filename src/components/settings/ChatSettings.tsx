@@ -217,8 +217,8 @@ function ShowDeletedSetting({
         <span>Show deleted messages</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        When enabled, deleted messages are hidden behind a click-to-reveal
-        link. When disabled, they are removed from chat entirely.
+        When enabled, deleted messages are hidden behind a click-to-reveal link.
+        When disabled, they are removed from chat entirely.
       </p>
     </div>
   );
@@ -232,11 +232,7 @@ interface FollowingChannelListProps {
   searchLabel: string;
   listLabel: string;
   emptyFollowingMessage: string;
-  renderRow: (
-    name: string,
-    label: string,
-    stale: boolean,
-  ) => React.ReactNode;
+  renderRow: (name: string, label: string, stale: boolean) => React.ReactNode;
 }
 
 function FollowingChannelList({
@@ -409,7 +405,8 @@ function MarkFirstMessagesSetting({
       </label>
       <p className="embed-config-description embed-config-description--indented">
         When enabled, the first message each user sends in the current stream
-        gets a distinct indigo "First message on stream" badge on Twitch and YouTube.
+        gets a distinct indigo "First message on stream" badge on Twitch and
+        YouTube.
       </p>
       {markFirstMessages && (
         <MarkFirstChannelsPicker
@@ -487,11 +484,11 @@ function ThirdPartyEmotesSetting({
       </label>
       <p className="embed-config-description embed-config-description--indented">
         When enabled, any word in a YouTube chat message that matches a 7TV,
-        BTTV, or FFZ emote name is rendered as an image. Uses the same emote
-        set as the currently selected Twitch channel, so the scope is global +
-        channel-specific just like Twitch chat. Only Mixchat users will see
-        the emotes. The message is still sent as plain text on YouTube and
-        other viewers see the raw names.
+        BTTV, or FFZ emote name is rendered as an image. Uses the same emote set
+        as the currently selected Twitch channel, so the scope is global +
+        channel-specific just like Twitch chat. Only Mixchat users will see the
+        emotes. The message is still sent as plain text on YouTube and other
+        viewers see the raw names.
       </p>
       {renderThirdPartyEmotesOnYoutube && (
         <>
@@ -507,8 +504,8 @@ function ThirdPartyEmotesSetting({
           </label>
           <p className="embed-config-description embed-config-description--indented">
             When enabled, typing in the YouTube chat input suggests the same
-            7TV, BTTV, FFZ, and Twitch emotes as Twitch chat. Works when
-            sending only to YouTube and when sending to both platforms.
+            7TV, BTTV, FFZ, and Twitch emotes as Twitch chat. Works when sending
+            only to YouTube and when sending to both platforms.
           </p>
         </>
       )}
@@ -526,10 +523,7 @@ function EmoteAutocompleteSetting({
   return (
     <div className="embed-config-section">
       <div className="embed-config-inline-row">
-        <label
-          className="embed-config-label"
-          htmlFor="chat-emote-autocomplete"
-        >
+        <label className="embed-config-label" htmlFor="chat-emote-autocomplete">
           Emote autocomplete
         </label>
         <select
@@ -591,9 +585,7 @@ function HideActionsSetting({
           <input
             type="checkbox"
             checked={keepModActionsVisible}
-            onChange={(e) =>
-              onKeepModActionsVisibleChange(e.target.checked)
-            }
+            onChange={(e) => onKeepModActionsVisibleChange(e.target.checked)}
           />
           <span>Keep mod actions visible</span>
         </label>
@@ -623,10 +615,10 @@ function ModActionsFirstSetting({
         <span>Show mod actions at the start of the message</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        When enabled, the mod action buttons (delete, timeout, ban, warn)
-        appear at the <strong>start</strong> of each message instead of the
-        end, putting them before the timestamp, badges and author. Reply and
-        copy buttons stay at the end. Only visible while moderator mode is on.
+        When enabled, the mod action buttons (delete, timeout, ban, warn) appear
+        at the <strong>start</strong> of each message instead of the end,
+        putting them before the timestamp, badges and author. Reply and copy
+        buttons stay at the end. Only visible while moderator mode is on.
       </p>
     </div>
   );
@@ -637,8 +629,7 @@ function DoubleClickConfirmSetting({
   onDoubleClickConfirmModActionsChange,
 }: Pick<
   ChatSettingsProps,
-  | "doubleClickConfirmModActions"
-  | "onDoubleClickConfirmModActionsChange"
+  "doubleClickConfirmModActions" | "onDoubleClickConfirmModActionsChange"
 >) {
   return (
     <div className="embed-config-section">
@@ -654,8 +645,8 @@ function DoubleClickConfirmSetting({
       </label>
       <p className="embed-config-description embed-config-description--indented">
         When enabled, you must double-click moderator action buttons (delete,
-        timeout, ban, warn) to confirm the action. This helps prevent
-        accidental moderation actions.
+        timeout, ban, warn) to confirm the action. This helps prevent accidental
+        moderation actions.
       </p>
     </div>
   );
@@ -699,8 +690,7 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
       id: "show-deleted",
       group: "chat",
       label: "Show deleted messages",
-      description:
-        "Deleted messages are hidden behind a click-to-reveal link",
+      description: "Deleted messages are hidden behind a click-to-reveal link",
       render: () => (
         <ShowDeletedSetting
           showDeletedMessages={props.showDeletedMessages}
@@ -740,9 +730,7 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
           onRenderThirdPartyEmotesOnYoutubeChange={
             props.onRenderThirdPartyEmotesOnYoutubeChange
           }
-          showEmoteAutocompleteOnYoutube={
-            props.showEmoteAutocompleteOnYoutube
-          }
+          showEmoteAutocompleteOnYoutube={props.showEmoteAutocompleteOnYoutube}
           onShowEmoteAutocompleteOnYoutubeChange={
             props.onShowEmoteAutocompleteOnYoutubeChange
           }
@@ -758,9 +746,7 @@ export function getChatSettings(props: ChatSettingsProps): SettingsItemDef[] {
       render: () => (
         <EmoteAutocompleteSetting
           emoteAutocompleteMode={props.emoteAutocompleteMode}
-          onEmoteAutocompleteModeChange={
-            props.onEmoteAutocompleteModeChange
-          }
+          onEmoteAutocompleteModeChange={props.onEmoteAutocompleteModeChange}
         />
       ),
     },

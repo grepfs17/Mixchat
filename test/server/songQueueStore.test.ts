@@ -25,7 +25,9 @@ beforeEach(async () => {
   );
 });
 
-function makeSubmitter(overrides: Partial<SongQueueSubmitter> = {}): SongQueueSubmitter {
+function makeSubmitter(
+  overrides: Partial<SongQueueSubmitter> = {},
+): SongQueueSubmitter {
   return {
     userId: "u1",
     author: "Alice",
@@ -45,10 +47,13 @@ describe("createSession", () => {
   });
 
   it("persists the provided title and isPublic flag", async () => {
-    const { sessionId } = await createSession({ baseDir }, {
-      title: "Friday Night Mix",
-      isPublic: true,
-    });
+    const { sessionId } = await createSession(
+      { baseDir },
+      {
+        title: "Friday Night Mix",
+        isPublic: true,
+      },
+    );
     const session = await getSession({ baseDir }, sessionId);
     expect(session?.title).toBe("Friday Night Mix");
     expect(session?.isPublic).toBe(true);
@@ -118,12 +123,10 @@ describe("mutateSession", () => {
 
   it("rejects mutations on ended sessions", async () => {
     const { sessionId, ownerToken } = await createSession({ baseDir });
-    await mutateSession(
-      { baseDir },
-      sessionId,
-      ownerToken,
-      (s) => ({ session: { ...s, ended: true }, result: undefined }),
-    );
+    await mutateSession({ baseDir }, sessionId, ownerToken, (s) => ({
+      session: { ...s, ended: true },
+      result: undefined,
+    }));
     const res = await mutateSession(
       { baseDir },
       sessionId,
@@ -137,12 +140,10 @@ describe("mutateSession", () => {
   it("bumps version on every mutation", async () => {
     const { sessionId, ownerToken } = await createSession({ baseDir });
     for (let i = 0; i < 3; i++) {
-      await mutateSession(
-        { baseDir },
-        sessionId,
-        ownerToken,
-        (s) => ({ session: s, result: null }),
-      );
+      await mutateSession({ baseDir }, sessionId, ownerToken, (s) => ({
+        session: s,
+        result: null,
+      }));
     }
     const session = await getSession({ baseDir }, sessionId);
     expect(session?.version).toBe(3);
@@ -155,35 +156,36 @@ describe("publicView / readPublic", () => {
       { baseDir },
       { title: "My Queue", isPublic: true },
     );
-    await mutateSession(
-      { baseDir },
-      sessionId,
-      ownerToken,
-      (s) => ({
-        session: {
-          ...s,
-          items: [
-            makeItem({
-              id: newItemId(),
-              videoId: "dQw4w9WgXcQ",
-              title: "Never Gonna Give You Up",
-              channelTitle: "Rick Astley",
-              thumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-              submitter: makeSubmitter(),
-              submittedAt: new Date().toISOString(),
-            }),
-          ],
-        },
-        result: undefined,
-      }),
-    );
+    await mutateSession({ baseDir }, sessionId, ownerToken, (s) => ({
+      session: {
+        ...s,
+        items: [
+          makeItem({
+            id: newItemId(),
+            videoId: "dQw4w9WgXcQ",
+            title: "Never Gonna Give You Up",
+            channelTitle: "Rick Astley",
+            thumbnail: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            submitter: makeSubmitter(),
+            submittedAt: new Date().toISOString(),
+          }),
+        ],
+      },
+      result: undefined,
+    }));
     const view = await readPublic({ baseDir }, sessionId);
     expect(view).not.toBeNull();
     expect(view?.title).toBe("My Queue");
     expect(view?.items).toHaveLength(1);
-    expect(view?.items[0].submitter).toEqual({ author: "Alice", platform: "twitch" });
+    expect(view?.items[0].submitter).toEqual({
+      author: "Alice",
+      platform: "twitch",
+    });
     // The shape of SongQueueSubmitter in the public view excludes userId.
-    expect(Object.keys(view!.items[0].submitter).sort()).toEqual(["author", "platform"]);
+    expect(Object.keys(view!.items[0].submitter).sort()).toEqual([
+      "author",
+      "platform",
+    ]);
     expect(view?.version).toBe(1);
   });
 
@@ -214,12 +216,10 @@ describe("readSessionWithToken", () => {
 
   it("returns ended once the session is closed", async () => {
     const { sessionId, ownerToken } = await createSession({ baseDir });
-    await mutateSession(
-      { baseDir },
-      sessionId,
-      ownerToken,
-      (s) => ({ session: { ...s, ended: true }, result: undefined }),
-    );
+    await mutateSession({ baseDir }, sessionId, ownerToken, (s) => ({
+      session: { ...s, ended: true },
+      result: undefined,
+    }));
     const res = await readSessionWithToken({ baseDir }, sessionId, ownerToken);
     expect(res.kind).toBe("ended");
   });
@@ -244,20 +244,19 @@ describe("gcSessions", () => {
   it("removes sessions whose lastSeenAt is older than the cutoff", async () => {
     const { sessionId, ownerToken } = await createSession({ baseDir });
     // Force lastSeenAt to be old by mutating after setting createdAt far in the past.
-    await mutateSession(
+    await mutateSession({ baseDir }, sessionId, ownerToken, (s) => ({
+      session: {
+        ...s,
+        createdAt: "2020-01-01T00:00:00.000Z",
+        lastSeenAt: "2020-01-01T00:00:00.000Z",
+      },
+      result: undefined,
+    }));
+    const removed = await gcSessions(
       { baseDir },
-      sessionId,
-      ownerToken,
-      (s) => ({
-        session: {
-          ...s,
-          createdAt: "2020-01-01T00:00:00.000Z",
-          lastSeenAt: "2020-01-01T00:00:00.000Z",
-        },
-        result: undefined,
-      }),
+      30,
+      new Date("2026-06-01T00:00:00Z"),
     );
-    const removed = await gcSessions({ baseDir }, 30, new Date("2026-06-01T00:00:00Z"));
     expect(removed).toBe(1);
     const session = await getSession({ baseDir }, sessionId);
     expect(session).toBeNull();
@@ -341,7 +340,10 @@ describe("publicView (pure projection)", () => {
     });
     expect(view.items[0].submittedAt).toBe("2026-03-12T14:10:00.000Z");
     expect(view.items[0].durationSec).toBe(213);
-    expect(view.items[0].submitter).toEqual({ author: "Alice", platform: "twitch" });
+    expect(view.items[0].submitter).toEqual({
+      author: "Alice",
+      platform: "twitch",
+    });
     // Sensitive fields must not leak
     expect((view.items[0] as Record<string, unknown>).userId).toBeUndefined();
   });

@@ -10,9 +10,7 @@ const clickSpy = vi
   });
 
 function stubPreflight(status = 204) {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValue(new Response(null, { status }));
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status }));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }

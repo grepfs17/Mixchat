@@ -11,9 +11,7 @@ interface AdsIndicatorProps {
   onOpen: () => void;
 }
 
-const COMMERCIAL_LENGTHS: CommercialLength[] = [
-  30, 60, 90, 120, 150, 180,
-];
+const COMMERCIAL_LENGTHS: CommercialLength[] = [30, 60, 90, 120, 150, 180];
 
 function formatCountdown(nextAdAt: string, now: number): string {
   const ms = new Date(nextAdAt).getTime() - now;
@@ -82,7 +80,9 @@ export default function AdsIndicator({
       <label className="ads-indicator-length">
         <select
           value={length}
-          onChange={(e) => setLength(Number(e.target.value) as CommercialLength)}
+          onChange={(e) =>
+            setLength(Number(e.target.value) as CommercialLength)
+          }
           disabled={running}
           aria-label="Ad break length"
         >

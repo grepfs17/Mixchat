@@ -162,7 +162,11 @@ export default function ChatterHistoryOverlay({
   const isTikTok = platform === "tiktok";
   const canModerate =
     !isTikTok && (isYouTube ? isYouTubeModerator : isModerator);
-  const userId = isTikTok ? undefined : isYouTube ? youtubeChannelId : resolvedUserId;
+  const userId = isTikTok
+    ? undefined
+    : isYouTube
+      ? youtubeChannelId
+      : resolvedUserId;
 
   const mostRecentBadges = useMemo(() => {
     if (platform === "tiktok") return null;
@@ -294,7 +298,12 @@ export default function ChatterHistoryOverlay({
               <MdOpenInNew size={20} />
             </a>
           )}
-          <button type="button" onClick={onClose} className="overlay-btn-icon" aria-label="Close chatter history overlay">
+          <button
+            type="button"
+            onClick={onClose}
+            className="overlay-btn-icon"
+            aria-label="Close chatter history overlay"
+          >
             <MdClose size={24} />
           </button>
         </div>
@@ -312,7 +321,8 @@ export default function ChatterHistoryOverlay({
                   { label: "10m", sec: 600 },
                   { label: "1h", sec: 3600 },
                 ].map((t) => (
-                  <button type="button"
+                  <button
+                    type="button"
                     key={t.label}
                     onClick={() => handleTimeout(t.sec)}
                     disabled={!userId}
@@ -326,7 +336,8 @@ export default function ChatterHistoryOverlay({
                   { label: "1h", sec: 3600 },
                   { label: "24h", sec: 86400 },
                 ].map((t) => (
-                  <button type="button"
+                  <button
+                    type="button"
                     key={t.label}
                     onClick={() => handleTimeout(t.sec)}
                     disabled={!userId}
@@ -337,7 +348,8 @@ export default function ChatterHistoryOverlay({
                 ))}
           </div>
 
-          <button type="button"
+          <button
+            type="button"
             onClick={handleBan}
             disabled={!userId}
             className="mod-btn mod-btn-ban"
@@ -346,7 +358,11 @@ export default function ChatterHistoryOverlay({
           </button>
 
           {!isYouTube && (
-            <button type="button" onClick={handleWarn} className="mod-btn mod-btn-warn">
+            <button
+              type="button"
+              onClick={handleWarn}
+              className="mod-btn mod-btn-warn"
+            >
               <MdWarning size={14} /> Warn
             </button>
           )}
@@ -363,8 +379,7 @@ export default function ChatterHistoryOverlay({
         ) : (
           history.map((msg, idx) => {
             const prev = idx > 0 ? history[idx - 1] : null;
-            const showDay =
-              !prev || !isSameDay(prev.timestamp, msg.timestamp);
+            const showDay = !prev || !isSameDay(prev.timestamp, msg.timestamp);
             return (
               <React.Fragment key={msg.id}>
                 {showDay && (
@@ -395,9 +410,13 @@ export default function ChatterHistoryOverlay({
                       <div
                         className={`history-item-text ${msg.isDeleted ? "deleted" : ""}`}
                         dangerouslySetInnerHTML={{
-                          __html: parseMessageWithEmotes(msg.content, msg.emotes, {
-                            gigantified: msg.isGigantifiedEmote,
-                          }),
+                          __html: parseMessageWithEmotes(
+                            msg.content,
+                            msg.emotes,
+                            {
+                              gigantified: msg.isGigantifiedEmote,
+                            },
+                          ),
                         }}
                       />
                     </div>

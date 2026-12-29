@@ -241,9 +241,7 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
       msg({ id: "m4", authorChannelId: BANNED }),
     ];
     const { result } = renderHook(() =>
-      useYouTubeModeration(
-        baseProps({ onLocalDeleteWithLabel, messages }),
-      ),
+      useYouTubeModeration(baseProps({ onLocalDeleteWithLabel, messages })),
     );
 
     await act(() => result.current.handleYtBan(BANNED, "Spammer"));
@@ -308,9 +306,7 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
         baseProps({
           youtubeVideoId: undefined,
           onLocalDeleteWithLabel,
-          messages: [
-            msg({ id: "m1", authorChannelId: BANNED }),
-          ],
+          messages: [msg({ id: "m1", authorChannelId: BANNED })],
         }),
       ),
     );
@@ -329,9 +325,7 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
       msg({ id: "m3", authorChannelId: BANNED }),
     ];
     const { result } = renderHook(() =>
-      useYouTubeModeration(
-        baseProps({ onLocalDeleteWithLabel, messages }),
-      ),
+      useYouTubeModeration(baseProps({ onLocalDeleteWithLabel, messages })),
     );
 
     await act(() => result.current.handleYtTimeout(BANNED, 600, "Spammer"));
@@ -406,9 +400,7 @@ describe("useYouTubeModeration: ban/timeout local message marking", () => {
     ];
 
     const { result } = renderHook(() =>
-      useYouTubeModeration(
-        baseProps({ onLocalDeleteWithLabel, messages }),
-      ),
+      useYouTubeModeration(baseProps({ onLocalDeleteWithLabel, messages })),
     );
 
     await act(() => result.current.handleYtBan(BANNED));

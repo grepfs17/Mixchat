@@ -172,7 +172,9 @@ export const startTwitchDeviceAuth = async (
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Twitch device authorization failed: ${res.status} ${text}`);
+    throw new Error(
+      `Twitch device authorization failed: ${res.status} ${text}`,
+    );
   }
   const data = await res.json();
   return {
@@ -909,10 +911,7 @@ const enrichChannelsWithStatus = async (
     Array.from(
       { length: Math.ceil(channels.length / BATCH_SIZE) },
       (_, idx) => {
-        const batch = channels.slice(
-          idx * BATCH_SIZE,
-          (idx + 1) * BATCH_SIZE,
-        );
+        const batch = channels.slice(idx * BATCH_SIZE, (idx + 1) * BATCH_SIZE);
 
         const profilePromise = fetchTwitch(
           `${TWITCH_API_BASE}/users?${batch.map((ch: any) => `id=${ch.id}`).join("&")}`,
@@ -1108,8 +1107,7 @@ export const getModeratedChannels = async (
       const pageChannels = (data.data || []).map((channel: any) => ({
         id: channel.broadcaster_id,
         name: channel.broadcaster_login,
-        displayName:
-          channel.broadcaster_name || channel.broadcaster_login,
+        displayName: channel.broadcaster_name || channel.broadcaster_login,
         title: "",
       }));
 
@@ -1454,12 +1452,11 @@ export const getRecentMessages = async (
               if (Object.keys(emotes).length > 0) {
                 const adjusted: Record<string, string[]> = {};
                 for (const [id, positions] of Object.entries(emotes)) {
-                  const shiftedPositions = positions
-                    .flatMap((pos) => {
-                      const [s, e] = pos.split("-").map(Number);
-                      const shifted = `${s - emoteOffset}-${e - emoteOffset}`;
-                      return Number(shifted.split("-")[0]) >= 0 ? [shifted] : [];
-                    });
+                  const shiftedPositions = positions.flatMap((pos) => {
+                    const [s, e] = pos.split("-").map(Number);
+                    const shifted = `${s - emoteOffset}-${e - emoteOffset}`;
+                    return Number(shifted.split("-")[0]) >= 0 ? [shifted] : [];
+                  });
                   if (shiftedPositions.length > 0)
                     adjusted[id] = shiftedPositions;
                 }
@@ -1795,7 +1792,9 @@ export const updateTwitchPrediction = async (
     };
     if (status === "RESOLVED") {
       if (!winningOutcomeId) {
-        throw new Error("A winning outcome is required to resolve a prediction.");
+        throw new Error(
+          "A winning outcome is required to resolve a prediction.",
+        );
       }
       body.winning_outcome_id = winningOutcomeId;
     }
@@ -1859,9 +1858,7 @@ export const getActiveTwitchPrediction = async (
     }
 
     const data = await res.json();
-    const prediction = data?.data?.[0] as
-      | TwitchPredictionResponse
-      | undefined;
+    const prediction = data?.data?.[0] as TwitchPredictionResponse | undefined;
     if (
       !prediction ||
       !RESUME_PREDICTION_STATUSES.has(prediction.status?.toUpperCase() ?? "")
@@ -1976,7 +1973,8 @@ export const getTwitchAdSchedule = async (broadcasterId: string) => {
 
     const data = (await res.json()) as TwitchAdScheduleResponse;
     const schedule = data?.data?.[0];
-    if (!schedule) throw new Error("Failed to get ad schedule: no schedule returned");
+    if (!schedule)
+      throw new Error("Failed to get ad schedule: no schedule returned");
     return mapAdSchedule(schedule);
   } catch (error) {
     // 429s are expected while polling and are handled by the caller.
@@ -2042,15 +2040,18 @@ export const startTwitchCommercial = async (
   try {
     const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
 
-    const res = await fetch(`/api/twitch-proxy?path=/helix/channels/commercial`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({
-        broadcaster_id: resolvedBroadcasterId,
-        length,
-      }),
-    });
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/channels/commercial`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          broadcaster_id: resolvedBroadcasterId,
+          length,
+        }),
+      },
+    );
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
@@ -2070,7 +2071,8 @@ export const startTwitchCommercial = async (
       data: Array<{ length: number; message: string; retry_after: number }>;
     };
     const commercial = data?.data?.[0];
-    if (!commercial) throw new Error("Failed to start commercial: no response returned");
+    if (!commercial)
+      throw new Error("Failed to start commercial: no response returned");
     return commercial;
   } catch (error) {
     console.error("startTwitchCommercial failed:", error);

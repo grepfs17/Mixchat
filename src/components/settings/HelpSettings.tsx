@@ -2,7 +2,6 @@ import React from "react";
 import { FaPlay } from "react-icons/fa";
 import type { SettingsItemDef } from "./types";
 
-
 function HelpWizardsSetting() {
   return (
     <div className="embed-config-backup-section">
@@ -14,9 +13,7 @@ function HelpWizardsSetting() {
         <button
           type="button"
           onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("mixchat:show-onboarding"),
-            )
+            window.dispatchEvent(new CustomEvent("mixchat:show-onboarding"))
           }
           className="embed-config-backup-btn"
         >
@@ -25,9 +22,7 @@ function HelpWizardsSetting() {
         <button
           type="button"
           onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("mixchat:show-mobile-hint"),
-            )
+            window.dispatchEvent(new CustomEvent("mixchat:show-mobile-hint"))
           }
           className="embed-config-backup-btn"
         >
@@ -36,9 +31,7 @@ function HelpWizardsSetting() {
         <button
           type="button"
           onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("mixchat:show-firefox-notice"),
-            )
+            window.dispatchEvent(new CustomEvent("mixchat:show-firefox-notice"))
           }
           className="embed-config-backup-btn"
         >
@@ -48,7 +41,6 @@ function HelpWizardsSetting() {
     </div>
   );
 }
-
 
 export function getHelpSettings(): SettingsItemDef[] {
   return [

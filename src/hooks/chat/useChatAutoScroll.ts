@@ -123,8 +123,7 @@ export function useChatAutoScroll({
     if (!el) return;
     const handleScroll = () => {
       if (isAutoScrollingRef.current) return;
-      const atBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight < 85;
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 85;
       isAtBottomRef.current = atBottom;
       setIsAtBottom(atBottom);
       if (atBottom) {

@@ -116,15 +116,12 @@ function normalizeLoaded(
   return {
     ...base,
     version: Number.isInteger(raw.version) ? Number(raw.version) : 0,
-    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : base.updatedAt,
+    updatedAt:
+      typeof raw.updatedAt === "string" ? raw.updatedAt : base.updatedAt,
     giveaway: {
       ...base.giveaway,
-      ...(raw.giveaway && typeof raw.giveaway === "object"
-        ? raw.giveaway
-        : {}),
-      entries: Array.isArray(raw.giveaway?.entries)
-        ? raw.giveaway.entries
-        : [],
+      ...(raw.giveaway && typeof raw.giveaway === "object" ? raw.giveaway : {}),
+      entries: Array.isArray(raw.giveaway?.entries) ? raw.giveaway.entries : [],
     },
     giveawayHistory: Array.isArray(raw.giveawayHistory)
       ? raw.giveawayHistory.filter(validHistoryEntry)
@@ -132,9 +129,7 @@ function normalizeLoaded(
     music: {
       ...base.music,
       ...(raw.music && typeof raw.music === "object" ? raw.music : {}),
-      playlists: Array.isArray(raw.music?.playlists)
-        ? raw.music.playlists
-        : [],
+      playlists: Array.isArray(raw.music?.playlists) ? raw.music.playlists : [],
       settings: {
         ...base.music.settings,
         ...(raw.music?.settings && typeof raw.music.settings === "object"
@@ -306,9 +301,6 @@ export async function mutateStreamToolsStateIfVersion<T>(
   });
 }
 
-export function entryKey(entry: {
-  platform: string;
-  userId: string;
-}): string {
+export function entryKey(entry: { platform: string; userId: string }): string {
   return `${entry.platform}:${entry.userId.toLowerCase()}`;
 }

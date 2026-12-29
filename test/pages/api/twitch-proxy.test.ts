@@ -59,9 +59,7 @@ describe("twitch-proxy path validation", () => {
   it("rejects encoded slashes", async () => {
     const { GET } = await loadHandlers();
     const res = await GET(
-      proxyContext(
-        `?path=${encodeURIComponent("/helix/users/..%2fchannels")}`,
-      ),
+      proxyContext(`?path=${encodeURIComponent("/helix/users/..%2fchannels")}`),
     );
     expect(res.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();

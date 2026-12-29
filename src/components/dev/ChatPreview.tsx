@@ -76,7 +76,9 @@ function badgeSet(...names: string[]): Record<string, string> {
 /* ------------------------------------------------------------------ */
 
 let seq = 0;
-function twitch(partial: Partial<TwitchMessage> & { author: string }): TwitchMessage {
+function twitch(
+  partial: Partial<TwitchMessage> & { author: string },
+): TwitchMessage {
   seq += 1;
   return {
     id: `tw-${seq}`,
@@ -89,9 +91,7 @@ function twitch(partial: Partial<TwitchMessage> & { author: string }): TwitchMes
   };
 }
 
-function yt(
-  partial: Partial<YTMessage> & { author: string },
-): YTMessage {
+function yt(partial: Partial<YTMessage> & { author: string }): YTMessage {
   seq += 1;
   return {
     id: `yt-${seq}`,
@@ -632,10 +632,7 @@ const DEV_YT_BAN_TARGET = {
 
 const noop = () => {};
 const noopTwitch = (_msg: TwitchMessage) => {};
-const noopContext = (
-  _e: React.MouseEvent,
-  _msg: TwitchMessage,
-) => {};
+const noopContext = (_e: React.MouseEvent, _msg: TwitchMessage) => {};
 
 function TwitchRow({
   label,
@@ -734,12 +731,9 @@ export default function ChatPreview() {
     [],
   );
   const closeYtBanDialog = useCallback(() => setYtBanTarget(null), []);
-  const confirmYtBan = useCallback(
-    (_channelId: string, _username: string) => {
-      setYtBanTarget(null);
-    },
-    [],
-  );
+  const confirmYtBan = useCallback((_channelId: string, _username: string) => {
+    setYtBanTarget(null);
+  }, []);
 
   useEffect(() => {
     applyTheme(theme);
@@ -924,8 +918,8 @@ export default function ChatPreview() {
             </button>
             <p className="dev-preview-note">
               Shows the per-stream ban limitation and the popout action for
-              channel-wide hiding. Confirm only closes the dialog here. With
-              Mod tools enabled, the message ban icon opens the same dialog.
+              channel-wide hiding. Confirm only closes the dialog here. With Mod
+              tools enabled, the message ban icon opens the same dialog.
             </p>
           </SectionCard>
 
@@ -1038,7 +1032,9 @@ export default function ChatPreview() {
                 schedule={{
                   snoozeCount: 2,
                   snoozeRefreshAt: null,
-                  nextAdAt: new Date(Date.now() + 6 * 60_000 + 5_000).toISOString(),
+                  nextAdAt: new Date(
+                    Date.now() + 6 * 60_000 + 5_000,
+                  ).toISOString(),
                   lastAdAt: null,
                   prerollFreeTimeSeconds: 0,
                 }}
@@ -1061,8 +1057,8 @@ export default function ChatPreview() {
             <AdPanel broadcasterId="" preview />
             <p className="dev-preview-note">
               Broadcaster-only ad controls with Twitch Ads Manager wording.
-              Actions are simulated here; the real panel polls the schedule
-              from the Twitch API on own channel.
+              Actions are simulated here; the real panel polls the schedule from
+              the Twitch API on own channel.
             </p>
           </SectionCard>
         </div>

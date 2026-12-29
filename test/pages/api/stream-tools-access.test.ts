@@ -26,7 +26,9 @@ function ctx(search = `?channelKey=${encodeURIComponent(CHANNEL_KEY)}`): any {
 
 function setAuth(results: ("ok" | "forbidden" | "unauthenticated")[]): void {
   authorizeChannel.mockReset();
-  authorizeChannel.mockImplementation(async () => results.shift() ?? "forbidden");
+  authorizeChannel.mockImplementation(
+    async () => results.shift() ?? "forbidden",
+  );
 }
 
 beforeEach(() => {

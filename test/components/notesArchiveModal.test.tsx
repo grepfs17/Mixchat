@@ -10,10 +10,7 @@ import {
 } from "fake-indexeddb";
 import NotesArchiveModal from "../../src/components/notes/NotesArchiveModal";
 import { listenToOpenVodEvents } from "../../src/lib/openVodEvent";
-import {
-  _resetForTests,
-  saveNote,
-} from "../../src/lib/notes/idb";
+import { _resetForTests, saveNote } from "../../src/lib/notes/idb";
 import type { StreamNote } from "../../src/lib/notes/types";
 
 function makeNote(id: string, text: string): StreamNote {
@@ -83,7 +80,9 @@ describe("NotesArchiveModal", () => {
 
     const { container } = render(<NotesArchiveModal onClose={onClose} />);
     await screen.findByText("vod moment");
-    const overlay = container.querySelector<HTMLElement>(".notes-modal-overlay")!;
+    const overlay = container.querySelector<HTMLElement>(
+      ".notes-modal-overlay",
+    )!;
     const dialog = screen.getByRole("dialog");
 
     fireEvent.keyDown(document, { key: "Escape" });

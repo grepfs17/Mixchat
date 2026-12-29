@@ -89,7 +89,8 @@ const USER_TYPES: {
   {
     value: "streamer",
     label: "I'm a streamer",
-    description: "I run my own channel and want mod tools & streamer utilities.",
+    description:
+      "I run my own channel and want mod tools & streamer utilities.",
     icon: <FaBroadcastTower size={20} />,
   },
   {
@@ -275,8 +276,8 @@ function WelcomeStep() {
         You're logged in and ready to go.
       </p>
       <p className="onboarding-welcome-detail">
-        This short setup will help us pick a theme, font, and chat defaults
-        that match how you use Mixchat. It only takes a moment.
+        This short setup will help us pick a theme, font, and chat defaults that
+        match how you use Mixchat. It only takes a moment.
       </p>
       <ul className="onboarding-welcome-list">
         <li>Pick a theme and font for the chat</li>
@@ -293,10 +294,12 @@ function ThemeStep() {
     <>
       <div
         className="onboarding-preview"
-        style={{
-          "--chat-font-size": `${s.fontSize}px`,
-          "--chat-font-family": FONT_FAMILY_MAP[s.chatFont],
-        } as React.CSSProperties}
+        style={
+          {
+            "--chat-font-size": `${s.fontSize}px`,
+            "--chat-font-family": FONT_FAMILY_MAP[s.chatFont],
+          } as React.CSSProperties
+        }
       >
         <div className="onboarding-preview-header">
           <span className="onboarding-preview-header-text">Chat preview</span>
@@ -411,13 +414,14 @@ function ThemeStep() {
                 <span className="platform-tag youtube" title="YouTube">
                   <FaYoutube size={14} />
                 </span>
-                <span className="author" style={{ "--author-color": "#f87171" } as React.CSSProperties}>
+                <span
+                  className="author"
+                  style={{ "--author-color": "#f87171" } as React.CSSProperties}
+                >
                   youtube_avg_chatter
                 </span>
                 <span className="message-separator">:</span>
-                <span className="message-text">
-                  I love your Irish accent
-                </span>
+                <span className="message-text">I love your Irish accent</span>
               </div>
             </div>
           </div>
@@ -439,9 +443,7 @@ function ThemeStep() {
                   type="button"
                   onClick={() => s.setChatTheme(value as ChatTheme)}
                   className={`onboarding-theme-btn${
-                    s.chatTheme === value
-                      ? " onboarding-theme-btn--active"
-                      : ""
+                    s.chatTheme === value ? " onboarding-theme-btn--active" : ""
                   }`}
                 >
                   <div className="onboarding-theme-preview">
@@ -496,7 +498,10 @@ function ThemeStep() {
           </div>
         </div>
         <div className="onboarding-typography-row">
-          <span className="onboarding-typography-label" id="onboarding-font-label">
+          <span
+            className="onboarding-typography-label"
+            id="onboarding-font-label"
+          >
             Font
           </span>
           <div
@@ -840,9 +845,7 @@ export default function OnboardingWizard({
       s.setCompactActions(defaults.compactActions);
       s.setKeepModActionsVisible(defaults.keepModActionsVisible);
       s.setModActionsFirst(defaults.modActionsFirst);
-      s.setDoubleClickConfirmModActions(
-        defaults.doubleClickConfirmModActions,
-      );
+      s.setDoubleClickConfirmModActions(defaults.doubleClickConfirmModActions);
       s.setEmbedDefaultOpen(defaults.embedDefaultOpen);
       s.setHideChatTimestamps(defaults.hideChatTimestamps);
       s.setRenderThirdPartyEmotesOnYoutube(

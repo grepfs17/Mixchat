@@ -7,7 +7,11 @@ import {
   type EmoteEffect,
   type YoutubeEmoteToken,
 } from "../lib/emotes";
-import { escapeHtml, renderUnicodeEmojis, parseUrlWord } from "../lib/emotes/utils";
+import {
+  escapeHtml,
+  renderUnicodeEmojis,
+  parseUrlWord,
+} from "../lib/emotes/utils";
 import TwitchLinkPreview from "./chat/TwitchLinkPreview";
 import { parseTwitchUrl } from "../lib/twitchLink";
 
@@ -242,10 +246,7 @@ export default function YTMessageParts({
           </React.Fragment>
         );
       }
-      const tokens = tokenizeThirdPartyEmotesForYoutube(
-        text,
-        disabledEmotes,
-      );
+      const tokens = tokenizeThirdPartyEmotesForYoutube(text, disabledEmotes);
       if (tokens.length === 0)
         return <React.Fragment key={key}>{text}</React.Fragment>;
       const out: React.ReactNode[] = [];
@@ -302,7 +303,11 @@ export default function YTMessageParts({
           return;
         }
         previews.push(
-          <TwitchLinkPreview key={`tw-${i}-${parsed.href}`} url={url} parts={parsed} />,
+          <TwitchLinkPreview
+            key={`tw-${i}-${parsed.href}`}
+            url={url}
+            parts={parsed}
+          />,
         );
         return;
       }

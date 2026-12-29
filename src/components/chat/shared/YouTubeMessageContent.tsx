@@ -562,9 +562,9 @@ export function YouTubeMessageContent({
   const isMobile = isMobileDevice();
   const showModActions = Boolean(
     !msg.isDeleted &&
-      isYouTubeModerator &&
-      youtubeModModeActive &&
-      msg.authorChannelId,
+    isYouTubeModerator &&
+    youtubeModModeActive &&
+    msg.authorChannelId,
   );
 
   if (config) {

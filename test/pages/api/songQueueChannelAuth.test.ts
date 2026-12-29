@@ -22,10 +22,9 @@ vi.mock("../../../src/server/wheelAuth", () => ({
 }));
 
 vi.mock("../../../src/lib/songQueue/oembed", async () => {
-  const actual =
-    await vi.importActual<typeof import("../../../src/lib/songQueue/oembed")>(
-      "../../../src/lib/songQueue/oembed",
-    );
+  const actual = await vi.importActual<
+    typeof import("../../../src/lib/songQueue/oembed")
+  >("../../../src/lib/songQueue/oembed");
   return {
     ...actual,
     fetchVideoMeta: vi.fn(async (videoId: string) => ({
@@ -90,7 +89,10 @@ async function createOpenQueue(): Promise<{
 beforeEach(async () => {
   authorizeChannel.mockClear();
   authorizeChannel.mockResolvedValue("ok");
-  baseDir = path.join(tmpdir(), `song-queue-mod-${randomBytes(6).toString("hex")}`);
+  baseDir = path.join(
+    tmpdir(),
+    `song-queue-mod-${randomBytes(6).toString("hex")}`,
+  );
 });
 
 afterEach(async () => {
@@ -213,10 +215,9 @@ describe("song queue channel-trust access (streamer / Twitch moderator)", () => 
     const claim = () =>
       announceRoute(
         ctx(
-          new Request(
-            `http://localhost/api/song-queue/${sessionId}/announce`,
-            { method: "POST" },
-          ),
+          new Request(`http://localhost/api/song-queue/${sessionId}/announce`, {
+            method: "POST",
+          }),
           { twitch_token: "mod-token" },
           { sessionId },
         ),

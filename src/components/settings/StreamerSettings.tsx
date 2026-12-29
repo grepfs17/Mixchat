@@ -1,13 +1,8 @@
 import React, { useRef, useState, useCallback } from "react";
-import {
-  FaPlay,
-  FaTrash,
-  FaUpload,
-} from "react-icons/fa";
+import { FaPlay, FaTrash, FaUpload } from "react-icons/fa";
 import type { SettingsItemDef } from "./types";
 import { IS_DESKTOP } from "../../lib/constants";
 import { alertAction } from "../../lib/confirm";
-
 
 export interface StreamerSettingsProps {
   streamerToolsEnabled: boolean;
@@ -34,7 +29,6 @@ const EVENT_SOUND_TYPES = [
   { key: "reward-gift", label: "Reward Gift" },
 ];
 
-
 function StreamerToolsSetting({
   streamerToolsEnabled,
   onStreamerToolsEnabledChange,
@@ -53,10 +47,9 @@ function StreamerToolsSetting({
         <span>Stream tools</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        When enabled, a <strong>Stream tools</strong> button appears in the
-        chat header while you are viewing your own channel. It currently
-        contains a <strong>Giveaway</strong> tool and a
-        <strong> Music Player</strong> tool.
+        When enabled, a <strong>Stream tools</strong> button appears in the chat
+        header while you are viewing your own channel. It currently contains a{" "}
+        <strong>Giveaway</strong> tool and a<strong> Music Player</strong> tool.
         {!IS_DESKTOP && (
           <>
             {" "}
@@ -80,10 +73,7 @@ function StreamerToolsSetting({
 function HideViewerCountSetting({
   hideViewerCount,
   onHideViewerCountChange,
-}: Pick<
-  StreamerSettingsProps,
-  "hideViewerCount" | "onHideViewerCountChange"
->) {
+}: Pick<StreamerSettingsProps, "hideViewerCount" | "onHideViewerCountChange">) {
   return (
     <div className="embed-config-section">
       <label className="embed-config-checkbox-label">
@@ -95,8 +85,7 @@ function HideViewerCountSetting({
         <span>Hide viewer count</span>
       </label>
       <p className="embed-config-description embed-config-description--indented">
-        When enabled, the viewer count is hidden while viewing your own
-        channel.
+        When enabled, the viewer count is hidden while viewing your own channel.
       </p>
     </div>
   );
@@ -118,10 +107,7 @@ function IgnoredUsersSetting({
 
   return (
     <div className="embed-config-section">
-      <label
-        className="embed-config-label"
-        htmlFor="embed-ignored-user-input"
-      >
+      <label className="embed-config-label" htmlFor="embed-ignored-user-input">
         Ignored Users
       </label>
       <div className="embed-config-ignored-users-input-row">
@@ -164,9 +150,7 @@ function IgnoredUsersSetting({
                 type="button"
                 className="embed-config-ignored-user-remove"
                 onClick={() =>
-                  onIgnoredUsersChange(
-                    ignoredUsers.filter((u) => u !== user),
-                  )
+                  onIgnoredUsersChange(ignoredUsers.filter((u) => u !== user))
                 }
                 title="Remove"
               >
@@ -248,9 +232,7 @@ function EventSoundsSetting({
         className="embed-config-event-sounds-header"
         onClick={() => setEventSoundsCollapsed((v) => !v)}
       >
-        <div
-          style={{ display: "flex", alignItems: "center", gap: "8px" }}
-        >
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <span
             className="embed-config-label embed-config-label--clickable"
             id="embed-event-sounds-label"
@@ -286,10 +268,7 @@ function EventSoundsSetting({
       </p>
       {!eventSoundsCollapsed && (
         <div className="embed-config-event-sounds">
-          <div
-            className="embed-config-section"
-            style={{ padding: "0 0 8px" }}
-          >
+          <div className="embed-config-section" style={{ padding: "0 0 8px" }}>
             <label
               className="embed-config-volume-label"
               htmlFor="embed-event-sound-volume"
@@ -320,9 +299,7 @@ function EventSoundsSetting({
             const hasSound = !!eventSounds[key];
             return (
               <div key={key} className="embed-config-event-sound-item">
-                <span className="embed-config-event-sound-label">
-                  {label}
-                </span>
+                <span className="embed-config-event-sound-label">{label}</span>
                 <div className="embed-config-event-sound-actions">
                   {hasSound ? (
                     <>
@@ -372,7 +349,6 @@ function EventSoundsSetting({
   );
 }
 
-
 export function getStreamerSettings(
   props: StreamerSettingsProps,
 ): SettingsItemDef[] {
@@ -394,8 +370,7 @@ export function getStreamerSettings(
       id: "hide-viewer-count",
       group: "streamer",
       label: "Hide viewer count",
-      description:
-        "The viewer count is hidden while viewing your own channel",
+      description: "The viewer count is hidden while viewing your own channel",
       render: () => (
         <HideViewerCountSetting
           hideViewerCount={props.hideViewerCount}

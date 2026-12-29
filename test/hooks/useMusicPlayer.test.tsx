@@ -1,5 +1,18 @@
-import { describe, it, expect, beforeEach, afterEach, vi as rawVi } from "vitest";
-import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi as rawVi,
+} from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+} from "@testing-library/react";
 import { useMusicPlayer } from "../../src/hooks/chat/useMusicPlayer";
 import {
   _resetForTests,
@@ -59,9 +72,9 @@ async function waitForHydration(result: { current: UseMusicPlayerResult }) {
  * Spreading `{ ...result.current }` would snapshot stale values and
  * give React a stable but never-updated `player` prop.
  */
-function livePlayer(
-  result: { current: UseMusicPlayerResult },
-): UseMusicPlayerResult {
+function livePlayer(result: {
+  current: UseMusicPlayerResult;
+}): UseMusicPlayerResult {
   return new Proxy({} as UseMusicPlayerResult, {
     get(_target, prop) {
       const value = (result.current as any)[prop];
@@ -331,9 +344,7 @@ describe("useMusicPlayer", () => {
       result.current.removeTrack(trackId);
     });
     expect(result.current.activePlaylist?.items).toHaveLength(1);
-    expect(result.current.activePlaylist?.items[0].videoId).toBe(
-      "bbbbbbbbbbb",
-    );
+    expect(result.current.activePlaylist?.items[0].videoId).toBe("bbbbbbbbbbb");
     expect(result.current.currentIndex).toBe(0);
     expect(result.current.currentItem?.videoId).toBe("bbbbbbbbbbb");
   });
@@ -486,7 +497,9 @@ describe("useMusicPlayer", () => {
 
     // Persisted to IDB across remount.
     unmount();
-    const { result: r2, unmount: unmount2 } = renderHook(() => useMusicPlayer());
+    const { result: r2, unmount: unmount2 } = renderHook(() =>
+      useMusicPlayer(),
+    );
     await waitForHydration(r2);
     expect(r2.current.miniBarHidden).toBe(true);
 

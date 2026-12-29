@@ -14,7 +14,11 @@ export default function TwitchCharCounter({ length }: TwitchCharCounterProps) {
 
   const overLimit = length > TWITCH_CHAT_MESSAGE_LIMIT;
   const remaining = TWITCH_CHAT_MESSAGE_LIMIT - length;
-  const tone = overLimit ? " over-limit" : length >= WARN_AT ? " near-limit" : "";
+  const tone = overLimit
+    ? " over-limit"
+    : length >= WARN_AT
+      ? " near-limit"
+      : "";
 
   return (
     <span

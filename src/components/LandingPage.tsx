@@ -8,16 +8,20 @@ interface LandingPageProps {
   twitchOnly?: boolean;
 }
 
-export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPageProps) {
+export default function LandingPage({
+  onTwitchLogin,
+  twitchOnly,
+}: LandingPageProps) {
   return (
     <div className="landing-page">
       <FloatingEmotes />
       <main className="landing-hero">
-        <Logo
-          twitchOnly={twitchOnly}
-          className="landing-hero-logo"
-        />
-        <button type="button" className="landing-cta-button" onClick={onTwitchLogin}>
+        <Logo twitchOnly={twitchOnly} className="landing-hero-logo" />
+        <button
+          type="button"
+          className="landing-cta-button"
+          onClick={onTwitchLogin}
+        >
           <svg
             width="18"
             height="18"
@@ -40,13 +44,19 @@ export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPagePr
         </p>
         <div className="landing-platforms">
           <span className="landing-platform">
-            <span className="landing-platform-icon" style={{ color: "#9146ff" }}>
+            <span
+              className="landing-platform-icon"
+              style={{ color: "#9146ff" }}
+            >
               <FaTwitch aria-hidden="true" />
             </span>
             Twitch
           </span>
           <span className="landing-platform">
-            <span className="landing-platform-icon" style={{ color: "#ff0000" }}>
+            <span
+              className="landing-platform-icon"
+              style={{ color: "#ff0000" }}
+            >
               <FaYoutube aria-hidden="true" />
             </span>
             YouTube
@@ -66,7 +76,12 @@ export default function LandingPage({ onTwitchLogin, twitchOnly }: LandingPagePr
               style={{ color: "#00b4ff" }}
               aria-hidden="true"
             >
-              <svg width="18" height="13" viewBox="8 24 108.2 80" fill="currentColor">
+              <svg
+                width="18"
+                height="13"
+                viewBox="8 24 108.2 80"
+                fill="currentColor"
+              >
                 <path d="M90.986 45.953L95.9196 37.3498L98.584 32.801L93.65 24.1978V24H67.3036L77.1712 41.2064L79.9344 45.953H90.986Z" />
                 <path d="M36.6158 103.703L66.2184 52.0842L69.8692 45.7554L60.0016 28.549L57.2388 24.099H15.598L10.6642 32.7022L8 37.251L12.9338 45.8542V46.052H44.5098L19.841 89.068L16.3874 95.1992L21.3212 103.802V104H36.6158" />
                 <path d="M77.862 103.703H92.9592L112.694 69.29L116.148 63.357L111.214 54.7538V54.556H96.0184L86.1508 71.7624L85.46 73.048L75.5924 55.8415L74.902 54.556L65.0344 71.7624L62.2716 76.5088L77.0728 102.318L77.862 103.703Z" />

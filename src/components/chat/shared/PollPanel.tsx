@@ -21,10 +21,7 @@ function parseNumberInput(raw: string): number {
 }
 
 function parseDurationInput(raw: string): number {
-  return Math.min(
-    POLL_LIMITS.maxDuration,
-    Math.max(0, parseNumberInput(raw)),
-  );
+  return Math.min(POLL_LIMITS.maxDuration, Math.max(0, parseNumberInput(raw)));
 }
 
 function resultsFor(poll: PollState) {
@@ -157,8 +154,8 @@ function PollConfigForm({
     <div className="poll-form">
       {!isOwner && (
         <p className="poll-hint">
-          Poll requests run as the streamer. Mixchat must be open on
-          their channel.
+          Poll requests run as the streamer. Mixchat must be open on their
+          channel.
         </p>
       )}
       {isOwner && !affiliateEligible && (
@@ -166,9 +163,7 @@ function PollConfigForm({
           Twitch polls are available to Affiliates and Partners only.
         </p>
       )}
-      {relayPending && (
-        <p className="poll-hint">Waiting for the streamer...</p>
-      )}
+      {relayPending && <p className="poll-hint">Waiting for the streamer...</p>}
 
       <label className="poll-field">
         <span className="poll-field-label">Question</span>
@@ -254,8 +249,8 @@ function PollConfigForm({
           ))}
         </div>
         <span className="poll-field-hint">
-          Twitch allows {POLL_LIMITS.minDuration}-
-          {POLL_LIMITS.maxDuration} seconds.
+          Twitch allows {POLL_LIMITS.minDuration}-{POLL_LIMITS.maxDuration}{" "}
+          seconds.
         </span>
       </div>
 
@@ -265,9 +260,7 @@ function PollConfigForm({
           <input
             type="checkbox"
             checked={config.channelPointsVoting}
-            onChange={(e) =>
-              setField("channelPointsVoting", e.target.checked)
-            }
+            onChange={(e) => setField("channelPointsVoting", e.target.checked)}
           />
           <span>Channel Points voting</span>
         </label>
@@ -371,9 +364,7 @@ function PollResults({
         <span>Live from Twitch</span>
       </div>
 
-      {relayPending && (
-        <p className="poll-hint">Waiting for the streamer...</p>
-      )}
+      {relayPending && <p className="poll-hint">Waiting for the streamer...</p>}
       {error && <p className="poll-error">{error}</p>}
 
       <div className="poll-actions">
@@ -402,7 +393,9 @@ function PollVoteBars({
   return (
     <ul className="poll-vote-list">
       {poll.choices.map((choice) => {
-        const percent = Math.round((choice.votes / Math.max(1, poll.totalVotes)) * 100);
+        const percent = Math.round(
+          (choice.votes / Math.max(1, poll.totalVotes)) * 100,
+        );
         const width = Math.round((choice.votes / maxVotes) * 100);
         const isWinner = showWinner && choice.id === winningId;
         return (

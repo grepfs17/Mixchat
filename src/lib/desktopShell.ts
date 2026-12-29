@@ -8,14 +8,15 @@ declare global {
     __MIXCHAT_SHELL__?: string;
     /** Injected by Tauri for the app's own commands. */
     __TAURI_INTERNALS__?: {
-      invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+      invoke: (
+        command: string,
+        args?: Record<string, unknown>,
+      ) => Promise<unknown>;
     };
   }
 }
 
-function normalizeShell(
-  value: string | null | undefined,
-): DesktopShell | null {
+function normalizeShell(value: string | null | undefined): DesktopShell | null {
   return value === "tauri" || value === "electron" ? value : null;
 }
 

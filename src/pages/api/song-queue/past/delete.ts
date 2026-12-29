@@ -1,5 +1,8 @@
 import type { APIRoute } from "astro";
-import { deleteSession, deleteSessionsByChannel } from "../../../../server/songQueueStore";
+import {
+  deleteSession,
+  deleteSessionsByChannel,
+} from "../../../../server/songQueueStore";
 import { getSongQueueStoreOptions } from "../../../../server/songQueueConfig";
 import { clientAddress, json } from "../../../../server/songQueueApi";
 import { authorizeChannel } from "../../../../server/wheelAuth";
@@ -55,10 +58,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   if (!Array.isArray(b.sessions) || b.sessions.length === 0) {
-    return json(
-      { error: "sessions (non-empty array) is required" },
-      400,
-    );
+    return json({ error: "sessions (non-empty array) is required" }, 400);
   }
 
   const sessions: Array<{ sessionId: string; ownerToken: string }> = [];

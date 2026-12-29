@@ -9,7 +9,10 @@ import StreamerToolsModal from "./shared/StreamerToolsModal";
 import GiveawayIndicator from "./shared/GiveawayIndicator";
 import SongQueueMinimizedBar from "./shared/SongQueueIndicator";
 import MusicPlayerMinimizedBar from "./shared/MusicPlayerIndicator";
-import type { ChatAppState, ChatAppStateProps } from "../../hooks/chat/useChatAppState";
+import type {
+  ChatAppState,
+  ChatAppStateProps,
+} from "../../hooks/chat/useChatAppState";
 import { useGiveaway } from "../../hooks/chat/useGiveaway";
 import type { UsePollCreatorResult } from "../../hooks/chat/usePollCreator";
 import type { UsePredictionCreatorResult } from "../../hooks/chat/usePredictionCreator";
@@ -83,16 +86,19 @@ export default function ChatAppChrome(props: ChatAppChromeProps) {
     <>
       <NotificationAndRaid state={props.state} appProps={props.appProps} />
       <StreamerToolsChrome {...props} adBreakNotice={adBreakNotice} />
-      {props.showStreamTools && !props.streamerToolsOpen && props.adsIndicatorVisible && adBreakNotice.schedule && (
-        <AdsIndicator
-          schedule={adBreakNotice.schedule}
-          snoozing={adBreakNotice.snoozing}
-          runningLength={adBreakNotice.runningLength}
-          onSnooze={() => void adBreakNotice.snooze()}
-          onRun={(length) => void adBreakNotice.runCommercial(length)}
-          onOpen={() => props.onOpenStreamerTools("ads")}
-        />
-      )}
+      {props.showStreamTools &&
+        !props.streamerToolsOpen &&
+        props.adsIndicatorVisible &&
+        adBreakNotice.schedule && (
+          <AdsIndicator
+            schedule={adBreakNotice.schedule}
+            snoozing={adBreakNotice.snoozing}
+            runningLength={adBreakNotice.runningLength}
+            onSnooze={() => void adBreakNotice.snooze()}
+            onRun={(length) => void adBreakNotice.runCommercial(length)}
+            onOpen={() => props.onOpenStreamerTools("ads")}
+          />
+        )}
       <EventBanners {...props} adBreakNotice={adBreakNotice} />
     </>
   );
@@ -229,10 +235,9 @@ function EventBanners({
   pinned,
   showPinnedBanner,
   adBreakNotice,
-}: Pick<
-  ChatAppChromeProps,
-  "state" | "pinned" | "showPinnedBanner"
-> & { adBreakNotice: UseAdBreakNoticeResult }) {
+}: Pick<ChatAppChromeProps, "state" | "pinned" | "showPinnedBanner"> & {
+  adBreakNotice: UseAdBreakNoticeResult;
+}) {
   return (
     <>
       {adBreakNotice?.notice && (

@@ -50,27 +50,25 @@ beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   mockedFetch.mockReset();
-  mockedFetch.mockImplementation(
-    async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === "https://gql.twitch.tv/integrity") {
-        return { ok: true, json: async () => ({ token: "integrity" }) };
-      }
-      if (url === "https://gql.twitch.tv/gql") {
-        return { ok: true, json: async () => TOKEN_RESPONSE };
-      }
-      if (url.includes("api.twitch.tv/helix/users")) {
-        return { ok: true, json: async () => ({ data: [{ id: "42" }] }) };
-      }
-      if (url.includes("api.twitch.tv/helix/subscriptions")) {
-        return { ok: true, json: async () => ({ data: [] }) };
-      }
-      if (url.startsWith("https://usher.ttvnw.net/")) {
-        return { ok: true, text: async () => MASTER_PLAYLIST };
-      }
-      throw new Error(`Unexpected fetch: ${url}`);
-    },
-  );
+  mockedFetch.mockImplementation(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === "https://gql.twitch.tv/integrity") {
+      return { ok: true, json: async () => ({ token: "integrity" }) };
+    }
+    if (url === "https://gql.twitch.tv/gql") {
+      return { ok: true, json: async () => TOKEN_RESPONSE };
+    }
+    if (url.includes("api.twitch.tv/helix/users")) {
+      return { ok: true, json: async () => ({ data: [{ id: "42" }] }) };
+    }
+    if (url.includes("api.twitch.tv/helix/subscriptions")) {
+      return { ok: true, json: async () => ({ data: [] }) };
+    }
+    if (url.startsWith("https://usher.ttvnw.net/")) {
+      return { ok: true, text: async () => MASTER_PLAYLIST };
+    }
+    throw new Error(`Unexpected fetch: ${url}`);
+  });
 });
 
 afterEach(() => {
@@ -82,7 +80,10 @@ afterEach(() => {
 
 import { GET } from "../../../src/pages/api/stream-playlist";
 
-function makeRequest(query: Record<string, string>, tokens: Record<string, string>) {
+function makeRequest(
+  query: Record<string, string>,
+  tokens: Record<string, string>,
+) {
   const params = new URLSearchParams(query);
   const url = new URL(`http://localhost/api/stream-playlist?${params}`);
   return {
@@ -201,6 +202,8 @@ describe("GET /api/stream-playlist", () => {
     const usherCall = mockedFetch.mock.calls.find(([input]) =>
       String(input).startsWith("https://usher.ttvnw.net/"),
     );
-    expect(new URL(String(usherCall![0])).searchParams.get("oauth_token")).toBeNull();
+    expect(
+      new URL(String(usherCall![0])).searchParams.get("oauth_token"),
+    ).toBeNull();
   });
 });

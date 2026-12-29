@@ -75,11 +75,7 @@ function clampConfig(input: SongQueueConfig): SongQueueConfig {
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   if (
-    !checkRateLimit(
-      `${clientAddress(request)}:song-queue-create`,
-      10,
-      60_000,
-    )
+    !checkRateLimit(`${clientAddress(request)}:song-queue-create`, 10, 60_000)
   ) {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
@@ -158,8 +154,7 @@ export const GET: APIRoute = async ({ request }) => {
   }
   const url = new URL(request.url);
   const channelName = url.searchParams.get("channelName")?.trim() || "";
-  const channelPlatform =
-    url.searchParams.get("channelPlatform")?.trim() || "";
+  const channelPlatform = url.searchParams.get("channelPlatform")?.trim() || "";
   if (!channelName || !channelPlatform) {
     return json({ error: "Missing channel" }, 400);
   }
@@ -170,7 +165,10 @@ export const GET: APIRoute = async ({ request }) => {
   );
   const summaries: PastPlaylistSummary[] = [];
   const sessionResults = await Promise.all(
-    ids.map(async (id) => ({ id, session: await getSession(getSongQueueStoreOptions(), id) })),
+    ids.map(async (id) => ({
+      id,
+      session: await getSession(getSongQueueStoreOptions(), id),
+    })),
   );
   for (const { id, session } of sessionResults) {
     if (!session) continue;

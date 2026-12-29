@@ -126,8 +126,12 @@ describe("Mark first messages per stream setting", () => {
     expect(
       screen.getByRole("checkbox", { name: "Mark first messages per stream" }),
     ).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "FooChannel" })).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "BarChannel" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "FooChannel" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "BarChannel" }),
+    ).toBeInTheDocument();
   });
 
   it("hides the channel picker when the setting is disabled", () => {
@@ -171,7 +175,9 @@ describe("Mark first messages per stream setting", () => {
       target: { value: "bar" },
     });
     expect(screen.queryByRole("checkbox", { name: "FooChannel" })).toBeNull();
-    expect(screen.getByRole("checkbox", { name: "BarChannel" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "BarChannel" }),
+    ).toBeInTheDocument();
   });
 
   it("still lists stale selected channels when the following list is empty", () => {
@@ -184,9 +190,7 @@ describe("Mark first messages per stream setting", () => {
       }),
       [],
     );
-    expect(
-      screen.getByText(/No followed channels found/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/No followed channels found/)).toBeInTheDocument();
     const stale = screen.getByRole("checkbox", { name: /oldchannel/ });
     expect(stale).toBeChecked();
     fireEvent.click(stale);
@@ -277,7 +281,9 @@ describe("Per-channel unify chat layout", () => {
       screen.getByLabelText("Search followed channels for chat layout"),
       { target: { value: "@bar" } },
     );
-    expect(screen.getByLabelText("Chat layout for BarChannel")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Chat layout for BarChannel"),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Chat layout for FooChannel")).toBeNull();
   });
 

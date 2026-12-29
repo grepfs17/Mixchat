@@ -21,7 +21,7 @@ const QUALITIES = [
   {
     label: "1440p60 (source)",
     url: "/api/hls-proxy?url=hevc",
-    codecs: 'hvc1.1.6.L153.B0,mp4a.40.2',
+    codecs: "hvc1.1.6.L153.B0,mp4a.40.2",
   },
   {
     label: "1080p60",
@@ -115,8 +115,8 @@ describe("StreamEmbed codec negotiation", () => {
 
     const calls = onQualitiesLoaded.mock.calls;
     const qualities = calls[calls.length - 1][0];
-    expect(qualities.map((quality: { label: string }) => quality.label)).toEqual([
-      "1080p60",
-    ]);
+    expect(
+      qualities.map((quality: { label: string }) => quality.label),
+    ).toEqual(["1080p60"]);
   });
 });

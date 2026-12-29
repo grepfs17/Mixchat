@@ -55,7 +55,9 @@ describe("GET /api/twitch-videos", () => {
     const missing = await GET(makeRequest(null, { twitch_token: "tok" }));
     expect(missing.status).toBe(400);
 
-    const invalid = await GET(makeRequest("bad login!", { twitch_token: "tok" }));
+    const invalid = await GET(
+      makeRequest("bad login!", { twitch_token: "tok" }),
+    );
     expect(invalid.status).toBe(400);
   });
 
@@ -99,8 +101,7 @@ describe("GET /api/twitch-videos", () => {
     expect(body.videos[0]).toMatchObject({
       id: "v999",
       title: "A great stream",
-      thumbnailUrl:
-        "https://static-cdn.jtvnw.net/cf_vods/320x180.jpg",
+      thumbnailUrl: "https://static-cdn.jtvnw.net/cf_vods/320x180.jpg",
       duration: "2h3m4s",
       viewCount: 12345,
       type: "archive",
@@ -149,9 +150,7 @@ describe("GET /api/twitch-videos", () => {
     const body = await res.json();
 
     expect(body.cursor).toBe("next-page");
-    expect(String(mockedFetch.mock.calls[1][0])).toContain(
-      "after=prev-cursor",
-    );
+    expect(String(mockedFetch.mock.calls[1][0])).toContain("after=prev-cursor");
   });
 
   it("returns an empty list when the channel cannot be resolved", async () => {

@@ -8,7 +8,9 @@ export default function ScrollToBottomButton({
   onClick,
 }: ScrollToBottomButtonProps) {
   const countLabel =
-    count > 0 ? `${count} new ${count === 1 ? "message" : "messages"}` : "No new messages";
+    count > 0
+      ? `${count} new ${count === 1 ? "message" : "messages"}`
+      : "No new messages";
 
   return (
     <button type="button" className="chat-paused-button" onClick={onClick}>

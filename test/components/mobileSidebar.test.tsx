@@ -94,15 +94,15 @@ describe("mobile sidebar open/close", () => {
     it("gets sidebar-collapsed class when closed via X button", async () => {
       render(<MobileSidebarHarness initialVisible={true} />);
 
-      expect(
-        screen.getByTestId("sidebar").className,
-      ).not.toContain("sidebar-collapsed");
+      expect(screen.getByTestId("sidebar").className).not.toContain(
+        "sidebar-collapsed",
+      );
 
       await userEvent.click(screen.getByTestId("close-sidebar-btn"));
 
-      expect(
-        screen.getByTestId("sidebar").className,
-      ).toContain("sidebar-collapsed");
+      expect(screen.getByTestId("sidebar").className).toContain(
+        "sidebar-collapsed",
+      );
     });
   });
 
@@ -121,9 +121,7 @@ describe("mobile sidebar open/close", () => {
 
       await userEvent.click(screen.getByTestId("close-sidebar-btn"));
 
-      expect(screen.getByTestId("sidebar").className).toBe(
-        "sidebar-collapsed",
-      );
+      expect(screen.getByTestId("sidebar").className).toBe("sidebar-collapsed");
     });
   });
 
@@ -131,17 +129,15 @@ describe("mobile sidebar open/close", () => {
     it("renders with .sidebar-toggle-button--home class", () => {
       render(<MobileSidebarHarness initialVisible={false} />);
 
-      expect(
-        screen.getByTestId("toggle-sidebar-btn").className,
-      ).toContain("sidebar-toggle-button--home");
+      expect(screen.getByTestId("toggle-sidebar-btn").className).toContain(
+        "sidebar-toggle-button--home",
+      );
     });
 
     it("opens sidebar when clicked while closed", async () => {
       render(<MobileSidebarHarness initialVisible={false} />);
 
-      expect(screen.getByTestId("sidebar").className).toBe(
-        "sidebar-collapsed",
-      );
+      expect(screen.getByTestId("sidebar").className).toBe("sidebar-collapsed");
 
       await userEvent.click(screen.getByTestId("toggle-sidebar-btn"));
 
@@ -155,9 +151,7 @@ describe("mobile sidebar open/close", () => {
 
       await userEvent.click(screen.getByTestId("toggle-sidebar-btn"));
 
-      expect(screen.getByTestId("sidebar").className).toBe(
-        "sidebar-collapsed",
-      );
+      expect(screen.getByTestId("sidebar").className).toBe("sidebar-collapsed");
     });
   });
 
@@ -173,25 +167,25 @@ describe("mobile sidebar open/close", () => {
     it('uses "280px 1fr" when sidebar is open', () => {
       render(<MobileSidebarHarness initialVisible={true} />);
 
-      expect(
-        screen.getByTestId("app-layout").style.gridTemplateColumns,
-      ).toBe("280px 1fr");
+      expect(screen.getByTestId("app-layout").style.gridTemplateColumns).toBe(
+        "280px 1fr",
+      );
     });
 
     it('uses "0px 1fr" when sidebar is closed (for transition animation)', () => {
       render(<MobileSidebarHarness initialVisible={false} />);
 
-      expect(
-        screen.getByTestId("app-layout").style.gridTemplateColumns,
-      ).toBe("0px 1fr");
+      expect(screen.getByTestId("app-layout").style.gridTemplateColumns).toBe(
+        "0px 1fr",
+      );
     });
 
     it("has grid-template-columns transition for smooth animation", () => {
       render(<MobileSidebarHarness initialVisible={false} />);
 
-      expect(
-        screen.getByTestId("app-layout").style.transition,
-      ).toContain("grid-template-columns");
+      expect(screen.getByTestId("app-layout").style.transition).toContain(
+        "grid-template-columns",
+      );
     });
   });
 });

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChatFont, ChatTheme, EmoteAutocompleteMode } from "../../lib/types";
+import type {
+  ChatFont,
+  ChatTheme,
+  EmoteAutocompleteMode,
+} from "../../lib/types";
 import {
   MAX_DISPLAYED_MESSAGES,
   MAX_DISPLAYED_MESSAGES_STORAGE_KEY,
@@ -40,7 +44,9 @@ function useLocalStorageState<T>(
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
 }
 
 // 1080p is intentionally the highest option for now: Twitch serves 1440p
@@ -117,7 +123,9 @@ export type UseChatSettingsResult = {
   modActionsFirst: boolean;
   setModActionsFirst: React.Dispatch<React.SetStateAction<boolean>>;
   doubleClickConfirmModActions: boolean;
-  setDoubleClickConfirmModActions: React.Dispatch<React.SetStateAction<boolean>>;
+  setDoubleClickConfirmModActions: React.Dispatch<
+    React.SetStateAction<boolean>
+  >;
   splitChatEnabled: boolean;
   setSplitChatEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   chatTheme: ChatTheme;
@@ -187,12 +195,13 @@ export function useChatSettings(): UseChatSettingsResult {
   const setUnifyChatEnabled = useCallback((value: boolean) => {
     setUnifyChatEnabledRaw(value);
     if (value) setUseYoutubeEmbedRaw(false);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-  const setUseYoutubeEmbed = useCallback((value: boolean) => {
-    setUseYoutubeEmbedRaw(value);if (value) setUnifyChatEnabledRaw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+  }, []);
+  const setUseYoutubeEmbed = useCallback((value: boolean) => {
+    setUseYoutubeEmbedRaw(value);
+    if (value) setUnifyChatEnabledRaw(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setChatLayoutChannelOverride = useCallback(
     (channelName: string, layout: ChatLayoutChannelOverride | null) => {
@@ -234,7 +243,10 @@ export function useChatSettings(): UseChatSettingsResult {
   const [showDeletedMessages, setShowDeletedMessages] =
     useLocalStorageState<boolean>("mixchat_show_deleted_messages", true);
   const [markFirstMessages, setMarkFirstMessages] =
-    useLocalStorageState<boolean>("mixchat_mark_first_messages_per_stream", false);
+    useLocalStorageState<boolean>(
+      "mixchat_mark_first_messages_per_stream",
+      false,
+    );
   const [markFirstMessageChannels, setMarkFirstMessageChannels] =
     useLocalStorageState<string[]>(
       "mixchat_mark_first_messages_channels",
@@ -257,7 +269,10 @@ export function useChatSettings(): UseChatSettingsResult {
     false,
   );
   const [doubleClickConfirmModActions, setDoubleClickConfirmModActions] =
-    useLocalStorageState<boolean>("mixchat_double_click_confirm_mod_actions", false);
+    useLocalStorageState<boolean>(
+      "mixchat_double_click_confirm_mod_actions",
+      false,
+    );
   const [splitChatEnabled, setSplitChatEnabled] = useLocalStorageState<boolean>(
     "mixchat_split_chat",
     false,
@@ -337,13 +352,11 @@ export function useChatSettings(): UseChatSettingsResult {
       "mixchat_render_thirdparty_on_youtube",
       false,
     );
-  const [
-    showEmoteAutocompleteOnYoutube,
-    setShowEmoteAutocompleteOnYoutube,
-  ] = useLocalStorageState<boolean>(
-    "mixchat_emote_autocomplete_on_youtube",
-    false,
-  );
+  const [showEmoteAutocompleteOnYoutube, setShowEmoteAutocompleteOnYoutube] =
+    useLocalStorageState<boolean>(
+      "mixchat_emote_autocomplete_on_youtube",
+      false,
+    );
   const [autoFoldSidebar, setAutoFoldSidebar] = useLocalStorageState<boolean>(
     "mixchat_auto_fold_sidebar",
     false,
@@ -396,74 +409,74 @@ export function useChatSettings(): UseChatSettingsResult {
   // sidebar toggles) don't re-render every settings consumer.
   return useMemo(
     () => ({
-    embedDefaultOpen,
-    setEmbedDefaultOpen,
-    showStreamEmbed,
-    setShowStreamEmbed,
-    unifyChatEnabled,
-    setUnifyChatEnabled,
-    chatLayoutChannelOverrides,
-    setChatLayoutChannelOverride,
-    useYoutubeEmbed,
-    setUseYoutubeEmbed,
-    fontSize,
-    setFontSize,
-    chatFont,
-    setChatFont,
-    mentionSoundEnabled,
-    setMentionSoundEnabled,
-    mentionVolume,
-    setMentionVolume,
-    mentionSoundType,
-    setMentionSoundType,
-    showDeletedMessages,
-    setShowDeletedMessages,
-    markFirstMessages,
-    setMarkFirstMessages,
-    markFirstMessageChannels,
-    setMarkFirstMessageChannels,
-    maxDisplayedMessages,
-    setMaxDisplayedMessages,
-    compactActions,
-    setCompactActions,
-    keepModActionsVisible,
-    setKeepModActionsVisible,
-    modActionsFirst,
-    setModActionsFirst,
-    doubleClickConfirmModActions,
-    setDoubleClickConfirmModActions,
-    splitChatEnabled,
-    setSplitChatEnabled,
-    chatTheme,
-    setChatTheme,
-    hideViewerCount,
-    setHideViewerCount,
-    hideChatTimestamps,
-    setHideChatTimestamps,
-    eventSounds,
-    eventSoundVolume,
-    setEventSoundVolume,
-    ignoredUsers,
-    setIgnoredUsers,
-    handleEventSoundChange,
-    modModeTargets,
-    setModModeTargetForChannel,
-    streamerToolsEnabled,
-    setStreamerToolsEnabled,
-    defaultPlayerType,
-    setDefaultPlayerType,
-    defaultResolution,
-    setDefaultResolution,
-    renderThirdPartyEmotesOnYoutube,
-    setRenderThirdPartyEmotesOnYoutube,
-    showEmoteAutocompleteOnYoutube,
-    setShowEmoteAutocompleteOnYoutube,
-    autoFoldSidebar,
-    setAutoFoldSidebar,
-    emoteAutocompleteMode,
-    setEmoteAutocompleteMode,
-    autoBackupDrive,
-    setAutoBackupDrive,
+      embedDefaultOpen,
+      setEmbedDefaultOpen,
+      showStreamEmbed,
+      setShowStreamEmbed,
+      unifyChatEnabled,
+      setUnifyChatEnabled,
+      chatLayoutChannelOverrides,
+      setChatLayoutChannelOverride,
+      useYoutubeEmbed,
+      setUseYoutubeEmbed,
+      fontSize,
+      setFontSize,
+      chatFont,
+      setChatFont,
+      mentionSoundEnabled,
+      setMentionSoundEnabled,
+      mentionVolume,
+      setMentionVolume,
+      mentionSoundType,
+      setMentionSoundType,
+      showDeletedMessages,
+      setShowDeletedMessages,
+      markFirstMessages,
+      setMarkFirstMessages,
+      markFirstMessageChannels,
+      setMarkFirstMessageChannels,
+      maxDisplayedMessages,
+      setMaxDisplayedMessages,
+      compactActions,
+      setCompactActions,
+      keepModActionsVisible,
+      setKeepModActionsVisible,
+      modActionsFirst,
+      setModActionsFirst,
+      doubleClickConfirmModActions,
+      setDoubleClickConfirmModActions,
+      splitChatEnabled,
+      setSplitChatEnabled,
+      chatTheme,
+      setChatTheme,
+      hideViewerCount,
+      setHideViewerCount,
+      hideChatTimestamps,
+      setHideChatTimestamps,
+      eventSounds,
+      eventSoundVolume,
+      setEventSoundVolume,
+      ignoredUsers,
+      setIgnoredUsers,
+      handleEventSoundChange,
+      modModeTargets,
+      setModModeTargetForChannel,
+      streamerToolsEnabled,
+      setStreamerToolsEnabled,
+      defaultPlayerType,
+      setDefaultPlayerType,
+      defaultResolution,
+      setDefaultResolution,
+      renderThirdPartyEmotesOnYoutube,
+      setRenderThirdPartyEmotesOnYoutube,
+      showEmoteAutocompleteOnYoutube,
+      setShowEmoteAutocompleteOnYoutube,
+      autoFoldSidebar,
+      setAutoFoldSidebar,
+      emoteAutocompleteMode,
+      setEmoteAutocompleteMode,
+      autoBackupDrive,
+      setAutoBackupDrive,
     }),
     [
       embedDefaultOpen,

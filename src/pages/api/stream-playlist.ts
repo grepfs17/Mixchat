@@ -184,7 +184,11 @@ async function fetchPlaybackToken(
     // The value is normally a JSON string, but logging must not break playback.
   }
 
-  return { value: tokenData.value, signature: tokenData.signature, authenticated };
+  return {
+    value: tokenData.value,
+    signature: tokenData.signature,
+    authenticated,
+  };
 }
 
 /** Fetch the master HLS playlist from Twitch's usher CDN. */
@@ -214,9 +218,17 @@ async function fetchMasterPlaylist(
 
   if (oauthToken) {
     usherParams.set("oauth_token", oauthToken);
-    console.log("[hls:server] Passing oauth_token to usher. Ads will be skipped for subscribers/Turbo (channel:", channel, ")");
+    console.log(
+      "[hls:server] Passing oauth_token to usher. Ads will be skipped for subscribers/Turbo (channel:",
+      channel,
+      ")",
+    );
   } else {
-    console.log("[hls:server] No oauth_token available. The stream may include ads (channel:", channel, ")");
+    console.log(
+      "[hls:server] No oauth_token available. The stream may include ads (channel:",
+      channel,
+      ")",
+    );
   }
 
   const usherUrl = `https://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(channel)}.m3u8?${usherParams}`;
@@ -276,15 +288,24 @@ async function checkSubscription(
   if (!clientId) return false;
 
   try {
-    const headers = { "Client-Id": clientId, Authorization: `Bearer ${twitchToken}` };
+    const headers = {
+      "Client-Id": clientId,
+      Authorization: `Bearer ${twitchToken}`,
+    };
     const [selfRes, chanRes] = await Promise.all([
       fetch("https://api.twitch.tv/helix/users", { headers }),
-      fetch(`https://api.twitch.tv/helix/users?login=${encodeURIComponent(channel)}`, {
-        headers,
-      }),
+      fetch(
+        `https://api.twitch.tv/helix/users?login=${encodeURIComponent(channel)}`,
+        {
+          headers,
+        },
+      ),
     ]);
     if (!selfRes.ok || !chanRes.ok) return false;
-    const [selfData, chanData] = await Promise.all([selfRes.json(), chanRes.json()]);
+    const [selfData, chanData] = await Promise.all([
+      selfRes.json(),
+      chanRes.json(),
+    ]);
     const userId = selfData?.data?.[0]?.id;
     if (!userId) return false;
     const broadcasterId = chanData?.data?.[0]?.id;
@@ -292,12 +313,24 @@ async function checkSubscription(
 
     const subRes = await fetch(
       `https://api.twitch.tv/helix/subscriptions/user?broadcaster_id=${broadcasterId}&user_id=${userId}`,
-      { headers: { "Client-Id": clientId, Authorization: `Bearer ${twitchToken}` } },
+      {
+        headers: {
+          "Client-Id": clientId,
+          Authorization: `Bearer ${twitchToken}`,
+        },
+      },
     );
     if (!subRes.ok) return false;
     const subData = await subRes.json();
-    const authenticated = Array.isArray(subData?.data) && subData.data.length > 0;
-    console.log("[hls:server] Subscription check:", { channel, userId, broadcasterId, authenticated, subStatus: subRes.status });
+    const authenticated =
+      Array.isArray(subData?.data) && subData.data.length > 0;
+    console.log("[hls:server] Subscription check:", {
+      channel,
+      userId,
+      broadcasterId,
+      authenticated,
+      subStatus: subRes.status,
+    });
     return authenticated;
   } catch (err) {
     console.warn("[hls:server] Subscription check error (non-fatal):", err);
@@ -305,10 +338,17 @@ async function checkSubscription(
   }
 }
 
-function jsonError(error: string, status: number, extra?: Record<string, string>): Response {
+function jsonError(
+  error: string,
+  status: number,
+  extra?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify({ error, ...extra }), {
     status,
-    headers: { "Content-Type": "application/json", ...(status === 429 ? { "Retry-After": "60" } : {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(status === 429 ? { "Retry-After": "60" } : {}),
+    },
   });
 }
 
@@ -319,7 +359,9 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
     return jsonError("Authentication required", 401);
   }
 
-  if (!checkRateLimit(`${clientAddress(request)}:stream-playlist`, 30, 60_000)) {
+  if (
+    !checkRateLimit(`${clientAddress(request)}:stream-playlist`, 30, 60_000)
+  ) {
     return jsonError("Too many requests", 429);
   }
 
@@ -364,6 +406,10 @@ export const GET: APIRoute = async ({ request, url, cookies }) => {
     }
     console.error("Stream playlist proxy error:", error);
     const isProd = process.env.NODE_ENV === "production";
-    return jsonError("Failed to get playlist", 500, isProd ? {} : { details: String(error ?? "") });
+    return jsonError(
+      "Failed to get playlist",
+      500,
+      isProd ? {} : { details: String(error ?? "") },
+    );
   }
 };

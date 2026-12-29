@@ -9,7 +9,9 @@ function lockup(overrides: Record<string, unknown> = {}) {
     type: "LockupView",
     content_id: "landscape11",
     content_type: "VIDEO",
-    styling: { content_image_aspect_ratio: "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_LANDSCAPE" },
+    styling: {
+      content_image_aspect_ratio: "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_LANDSCAPE",
+    },
     metadata: {
       title: { toString: () => "Main stream" },
       metadata: {
@@ -61,7 +63,13 @@ describe("toYoutubeLiveCandidate", () => {
       lockup({
         styling: undefined,
         content_image: {
-          image: [{ url: "https://img.example/portrait.jpg", width: 320, height: 568 }],
+          image: [
+            {
+              url: "https://img.example/portrait.jpg",
+              width: 320,
+              height: 568,
+            },
+          ],
         },
       }),
     );

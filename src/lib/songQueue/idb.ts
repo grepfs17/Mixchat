@@ -33,7 +33,9 @@ function openDB(): Promise<IDBDatabase> {
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: "channelKey" });
+        const store = db.createObjectStore(STORE_NAME, {
+          keyPath: "channelKey",
+        });
         store.createIndex("sessionId", "sessionId", { unique: false });
       }
     };
@@ -78,7 +80,8 @@ export async function loadSongQueueSession(
     const store = tx.objectStore(STORE_NAME);
     const request = store.get(channelKey);
     return await new Promise<StoredRecord | null>((resolve, reject) => {
-      request.onsuccess = () => resolve((request.result as StoredRecord) || null);
+      request.onsuccess = () =>
+        resolve((request.result as StoredRecord) || null);
       request.onerror = () => reject(request.error);
     });
   } catch (err) {

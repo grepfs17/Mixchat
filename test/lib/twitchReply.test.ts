@@ -33,9 +33,7 @@ describe("stripReplyMention", () => {
   });
 
   it("leaves content without a leading mention unchanged", () => {
-    expect(stripReplyMention("hello @friend", "friend")).toBe(
-      "hello @friend",
-    );
+    expect(stripReplyMention("hello @friend", "friend")).toBe("hello @friend");
   });
 
   it("returns the content when author or content is missing", () => {
@@ -61,12 +59,9 @@ describe("stripReplyMentionFromContent", () => {
   });
 
   it("shifts GIF ranges after stripping the prefix", () => {
-    const result = stripReplyMentionFromContent(
-      "@friend [gif]",
-      "friend",
-      {},
-      [{ id: "g", url: "u", start: 8, end: 12 }],
-    );
+    const result = stripReplyMentionFromContent("@friend [gif]", "friend", {}, [
+      { id: "g", url: "u", start: 8, end: 12 },
+    ]);
     expect(result.content).toBe("[gif]");
     expect(result.gifs).toEqual([{ id: "g", url: "u", start: 0, end: 4 }]);
   });

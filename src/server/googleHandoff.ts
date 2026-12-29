@@ -66,7 +66,12 @@ function prune(now: number): void {
 export function createHandoff(
   flow: GoogleHandoffFlow,
   now = Date.now(),
-): { id: string; state: string; codeChallenge: string; flow: GoogleHandoffFlow } {
+): {
+  id: string;
+  state: string;
+  codeChallenge: string;
+  flow: GoogleHandoffFlow;
+} {
   prune(now);
   const id = randomBytes(24).toString("hex");
   const state = randomBytes(24).toString("hex");
@@ -116,7 +121,10 @@ export function failHandoff(id: string, message: string): boolean {
   return true;
 }
 
-export function takeResult(id: string, now = Date.now()): GoogleHandoffPollResult {
+export function takeResult(
+  id: string,
+  now = Date.now(),
+): GoogleHandoffPollResult {
   prune(now);
   const handoff = handoffs.get(id);
   if (!handoff) return { status: "expired" };

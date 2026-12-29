@@ -100,8 +100,7 @@ const activeSessions =
   globals.__mixchatTikTokSessions ?? new Map<string, TikTokSession>();
 globals.__mixchatTikTokSessions = activeSessions;
 const ipSessions =
-  globals.__mixchatTikTokIpSessions ??
-  new Map<string, Map<string, number>>();
+  globals.__mixchatTikTokIpSessions ?? new Map<string, Map<string, number>>();
 globals.__mixchatTikTokIpSessions = ipSessions;
 
 const textEncoder = new TextEncoder();
@@ -215,11 +214,7 @@ function broadcast(
   }
 }
 
-function closeClients(
-  session: TikTokSession,
-  event?: string,
-  data?: unknown,
-) {
+function closeClients(session: TikTokSession, event?: string, data?: unknown) {
   const payload = data === undefined ? undefined : JSON.stringify(data);
   for (const client of [...session.clients.values()]) {
     try {

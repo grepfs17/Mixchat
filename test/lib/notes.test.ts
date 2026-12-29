@@ -198,9 +198,7 @@ describe("notes types", () => {
         makeNote("b", "b", { channel: "SomeChannel", streamStartMs: 1_000 }),
       ),
     ).toBe("https://www.twitch.tv/SomeChannel/videos");
-    expect(
-      noteVodUrl(makeNote("c", "c", { streamStartMs: null })),
-    ).toBeNull();
+    expect(noteVodUrl(makeNote("c", "c", { streamStartMs: null }))).toBeNull();
   });
 
   it("formats Twitch VOD time parameters", () => {
@@ -239,7 +237,10 @@ describe("notes types", () => {
     ).toBe("edge");
     expect(
       findClosestVodId(
-        [{ createdAt: "2026-01-01T12:00:00.000Z" }, { id: "bad", createdAt: "nope" }],
+        [
+          { createdAt: "2026-01-01T12:00:00.000Z" },
+          { id: "bad", createdAt: "nope" },
+        ],
         streamStart,
       ),
     ).toBeNull();
@@ -250,9 +251,7 @@ describe("notes types", () => {
       noteVodTimeUrl(makeNote("a", "a", { vodId: "123", vodOffsetMs: 65_000 })),
     ).toBe("https://www.twitch.tv/videos/123?t=1m5s");
     expect(
-      noteVodTimeUrl(
-        makeNote("b", "b", { vodId: "123", vodOffsetMs: null }),
-      ),
+      noteVodTimeUrl(makeNote("b", "b", { vodId: "123", vodOffsetMs: null })),
     ).toBe("https://www.twitch.tv/videos/123?t=1s");
     expect(
       noteVodTimeUrl(
@@ -294,9 +293,7 @@ describe("notes types", () => {
     ).toBeNull();
 
     expect(
-      noteVodOffsetMs(
-        makeNote("d", "d", { vodId: "123", vodOffsetMs: null }),
-      ),
+      noteVodOffsetMs(makeNote("d", "d", { vodId: "123", vodOffsetMs: null })),
     ).toBe(1_000);
     expect(noteVodOffsetMs(makeNote("e", "e"))).toBeNull();
 
@@ -314,13 +311,11 @@ describe("notes types", () => {
       vodId: "123",
       offsetMs: 65_000,
     });
-    expect(parseMixchatVodDeepLink("/channel/streamer", "?archive=1")).toEqual(
-      {
-        channel: "streamer",
-        vodId: null,
-        offsetMs: null,
-      },
-    );
+    expect(parseMixchatVodDeepLink("/channel/streamer", "?archive=1")).toEqual({
+      channel: "streamer",
+      vodId: null,
+      offsetMs: null,
+    });
     expect(parseMixchatVodDeepLink("/", "?vod=123")).toBeNull();
   });
 
@@ -382,11 +377,13 @@ describe("notes types", () => {
       ),
     ).toBe("Best moments");
     expect(
-      noteStreamLabel(makeNote("b", "b", { streamStartMs: null, vodId: "123" })),
+      noteStreamLabel(
+        makeNote("b", "b", { streamStartMs: null, vodId: "123" }),
+      ),
     ).toBe("VOD 123");
-    expect(noteStreamLabel(makeNote("c", "c", { streamStartMs: 1_000 }))).toMatch(
-      /^Stream · /,
-    );
+    expect(
+      noteStreamLabel(makeNote("c", "c", { streamStartMs: 1_000 })),
+    ).toMatch(/^Stream · /);
     expect(
       noteStreamLabel(
         makeNote("e", "e", { streamStartMs: 1_000, streamTitle: "Title" }),
@@ -445,7 +442,9 @@ describe("notes IndexedDB", () => {
 
   it("updates and deletes notes", async () => {
     await saveNote(makeNote("a", "draft"));
-    await saveNote(makeNote("a", "edited", { updatedAt: "2026-02-02T00:00:00.000Z" }));
+    await saveNote(
+      makeNote("a", "edited", { updatedAt: "2026-02-02T00:00:00.000Z" }),
+    );
 
     let notes = await loadChannelNotes("streamer");
     expect(notes).toHaveLength(1);
@@ -473,9 +472,9 @@ describe("notes IndexedDB", () => {
     ]);
 
     expect(imported).toBe(2);
-    expect((await loadChannelNotes("streamer")).map((n) => n.id).sort()).toEqual(
-      ["a", "b"],
-    );
+    expect(
+      (await loadChannelNotes("streamer")).map((n) => n.id).sort(),
+    ).toEqual(["a", "b"]);
     expect(await importNotes("not an array")).toBe(0);
   });
 

@@ -96,10 +96,7 @@ async function handlePredictionChatCommand(
   const command = parsePredictionCommand(message);
   if (!command) return false;
   if (!deps.isOnOwnChannel) {
-    deps.notify(
-      "Only the broadcaster can manage Twitch predictions.",
-      "error",
-    );
+    deps.notify("Only the broadcaster can manage Twitch predictions.", "error");
     return true;
   }
   if (command === "createprediction") {
@@ -327,9 +324,7 @@ function useSongAndMusicTools({
   const onSongAnnounce = useCallback(
     async (item: SongQueueItem) => {
       const videoUrl = `https://youtu.be/${item.videoId}`;
-      const channelTitle = item.channelTitle
-        ? ` by ${item.channelTitle}`
-        : "";
+      const channelTitle = item.channelTitle ? ` by ${item.channelTitle}` : "";
       const submitter = item.submitter?.author
         ? ` (added by @${item.submitter.author})`
         : "";
@@ -385,8 +380,7 @@ function useSongAndMusicTools({
   // pushes) is only used when Stream tools are available to this viewer, so a
   // regular viewer never requests the owner/moderator-only music route.
   const musicPlayer = useMusicPlayer({
-    channelKey:
-      IS_DESKTOP || !showStreamTools ? null : streamToolsChannelKey,
+    channelKey: IS_DESKTOP || !showStreamTools ? null : streamToolsChannelKey,
     isHost: isOnOwnChannel,
   });
   const showMusicBar = shouldShowMusicBar(
@@ -413,7 +407,10 @@ export default function ChatApp(props: ChatAppStateProps) {
   const currentModModeTarget: ModModeTarget =
     props.modModeTargets?.[props.selectedTwitchChannel ?? ""] ?? "off";
 
-  const chatState = useChatAppState({ ...props, modModeTarget: currentModModeTarget });
+  const chatState = useChatAppState({
+    ...props,
+    modModeTarget: currentModModeTarget,
+  });
   const {
     messages,
     isLoading,
@@ -633,7 +630,13 @@ export default function ChatApp(props: ChatAppStateProps) {
 
   const [streamerToolsOpen, setStreamerToolsOpen] = useState(false);
   const [streamerToolsInitialTool, setStreamerToolsInitialTool] = useState<
-    "giveaway" | "poll" | "prediction" | "song-queue" | "music-player" | "ads" | null
+    | "giveaway"
+    | "poll"
+    | "prediction"
+    | "song-queue"
+    | "music-player"
+    | "ads"
+    | null
   >(null);
   // The minimized Ads Manager pill is shown after minimizing with the Ads
   // tool active, and cleared when the modal closes without minimizing.
@@ -681,14 +684,11 @@ export default function ChatApp(props: ChatAppStateProps) {
     setStreamerToolsInitialTool(null);
     setAdsIndicatorVisible(false);
   }, []);
-  const minimizeStreamerTools = useCallback(
-    (activeTool: ToolId | null) => {
-      setStreamerToolsOpen(false);
-      setStreamerToolsInitialTool(null);
-      setAdsIndicatorVisible(activeTool === "ads");
-    },
-    [],
-  );
+  const minimizeStreamerTools = useCallback((activeTool: ToolId | null) => {
+    setStreamerToolsOpen(false);
+    setStreamerToolsInitialTool(null);
+    setAdsIndicatorVisible(activeTool === "ads");
+  }, []);
 
   const handleSendFromInput = useCallback(
     async (message: string, platforms: Platform[], replyToId?: string) => {
@@ -747,7 +747,9 @@ export default function ChatApp(props: ChatAppStateProps) {
             await sendYouTubeChatMessage(youtubeVideoId, message);
           } catch (err) {
             showNotification(
-              err instanceof Error ? err.message : "Failed to send winner to YouTube",
+              err instanceof Error
+                ? err.message
+                : "Failed to send winner to YouTube",
               "error",
             );
           }

@@ -41,10 +41,7 @@ function withModeration(ui: React.ReactNode) {
   );
 }
 
-function renderMsg(
-  msg: TwitchMessage,
-  mentionColors?: Map<string, string>,
-) {
+function renderMsg(msg: TwitchMessage, mentionColors?: Map<string, string>) {
   return render(
     withModeration(
       <TwitchMessageContent

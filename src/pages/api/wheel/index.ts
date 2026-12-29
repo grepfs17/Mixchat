@@ -1,8 +1,5 @@
 import type { APIRoute } from "astro";
-import {
-  createWheel,
-  listWheelsForChannel,
-} from "../../../server/wheelStore";
+import { createWheel, listWheelsForChannel } from "../../../server/wheelStore";
 import { getWheelStoreOptions } from "../../../server/wheelConfig";
 import {
   channelFromRequest,
@@ -31,8 +28,10 @@ function isCreateBody(value: unknown): value is CreateBody {
   const v = value as Record<string, unknown>;
   if (v.name !== undefined && typeof v.name !== "string") return false;
   if (v.options !== undefined && !Array.isArray(v.options)) return false;
-  if (v.channelKey !== undefined && typeof v.channelKey !== "string") return false;
-  if (v.channelName !== undefined && typeof v.channelName !== "string") return false;
+  if (v.channelKey !== undefined && typeof v.channelKey !== "string")
+    return false;
+  if (v.channelName !== undefined && typeof v.channelName !== "string")
+    return false;
   if (v.channelPlatform !== undefined && typeof v.channelPlatform !== "string")
     return false;
   if (v.allowDuplicates !== undefined && typeof v.allowDuplicates !== "boolean")
@@ -47,7 +46,9 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   }
   const channel = channelFromRequest(request);
   if (!channel) return json({ error: "Missing channel" }, 400);
-  const auth = await authorizeChannel(cookies, channel, { allowModerators: true });
+  const auth = await authorizeChannel(cookies, channel, {
+    allowModerators: true,
+  });
   if (auth !== "ok") {
     return json(
       { error: auth === "unauthenticated" ? "Not authenticated" : "Forbidden" },
@@ -74,10 +75,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return json({ error: "Invalid JSON body" }, 400);
   }
   if (!isCreateBody(body)) return json({ error: "Invalid body" }, 400);
-  if (
-    Array.isArray(body.options) &&
-    body.options.length > MAX_WHEEL_OPTIONS
-  ) {
+  if (Array.isArray(body.options) && body.options.length > MAX_WHEEL_OPTIONS) {
     return json({ error: "Too many options" }, 400);
   }
   if (
@@ -95,9 +93,12 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           channelName: body.channelName,
           channelPlatform: body.channelPlatform,
         }
-      : (parseChannelKey(body.channelKey ?? null) ?? channelFromRequest(request));
+      : (parseChannelKey(body.channelKey ?? null) ??
+        channelFromRequest(request));
   if (!channel) return json({ error: "Missing channel" }, 400);
-  const auth = await authorizeChannel(cookies, channel, { allowModerators: true });
+  const auth = await authorizeChannel(cookies, channel, {
+    allowModerators: true,
+  });
   if (auth !== "ok") {
     return json(
       { error: auth === "unauthenticated" ? "Not authenticated" : "Forbidden" },
