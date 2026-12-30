@@ -1,6 +1,7 @@
 import type { TikTokMessage } from "../../../lib/tiktokTypes";
+import type { KickMessage } from "../../../lib/kickTypes";
 
-export type { TikTokMessage };
+export type { TikTokMessage, KickMessage };
 
 export interface MessagePart {
   type: "text" | "emoji" | "twitch-link";
@@ -45,7 +46,8 @@ export interface YTMessage {
 export type UnifiedEntry =
   | { source: "twitch"; msg: import("../../../lib/types").TwitchMessage }
   | { source: "youtube"; msg: YTMessage }
-  | { source: "tiktok"; msg: TikTokMessage };
+  | { source: "tiktok"; msg: TikTokMessage }
+  | { source: "kick"; msg: KickMessage };
 
 export function getKey(e: UnifiedEntry) {
   return e.source + ":" + e.msg.id;

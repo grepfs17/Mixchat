@@ -27,8 +27,9 @@ const THIRD_PARTY_SOURCES = [
 ] as const;
 
 const TWITCH_COLOR = "#9146ff";
+const KICK_COLOR = "#53fc18";
 
-type EmoteSourceTab = "twitch" | "7tv" | "bttv" | "ffz";
+type EmoteSourceTab = "twitch" | "kick" | "7tv" | "bttv" | "ffz";
 
 type EmoteNameUrl = { name: string; url: string };
 
@@ -401,6 +402,17 @@ function EmoteMenuTabs({ activeTab, onSelectTab }: EmoteMenuTabsProps) {
       >
         Twitch
       </button>
+      <button
+        type="button"
+        className={`emote-tab ${activeTab === "kick" ? "active" : ""}`}
+        onClick={() => onSelectTab("kick")}
+        style={{
+          color: activeTab === "kick" ? KICK_COLOR : "#cbd5e1",
+          borderBottomColor: activeTab === "kick" ? KICK_COLOR : "transparent",
+        }}
+      >
+        Kick
+      </button>
       {THIRD_PARTY_SOURCES.map(({ key, label, color }) => (
         <button
           type="button"
@@ -457,6 +469,9 @@ function EmoteMenu({ emotes, onSelectEmote, isOpen, onClose }: EmoteMenuProps) {
           e.name.toLowerCase().includes(lowerQuery),
         ),
       })),
+      kick: (emotes.kick ?? []).filter((e) =>
+        e.name.toLowerCase().includes(lowerQuery),
+      ),
       "7tv": emotes["7tv"].filter((e) =>
         e.name.toLowerCase().includes(lowerQuery),
       ),
@@ -641,6 +656,16 @@ function EmoteMenu({ emotes, onSelectEmote, isOpen, onClose }: EmoteMenuProps) {
                 )}
               </div>
             </div>
+          )}
+          {activeTab === "kick" && (
+            <ThirdPartyPanel
+              sourceEmotes={filteredEmotes.kick ?? []}
+              label="Kick"
+              color={KICK_COLOR}
+              isSearching={isSearching}
+              searchQuery={searchQuery}
+              renderEmoteItem={renderEmoteItem}
+            />
           )}
           {activeTab === "7tv" && (
             <ThirdPartyPanel

@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export type ModModeTarget = "off" | "twitch" | "youtube" | "both";
+export type ModModeTarget = "off" | "twitch" | "youtube" | "kick" | "both";
 
 export interface ModerationContextValue {
   isModerator: boolean;
@@ -35,6 +35,17 @@ export interface ModerationContextValue {
     seconds: number,
     displayName?: string,
   ) => void;
+  isKickModerator?: boolean;
+  isKickBroadcaster?: boolean;
+  kickModModeActive?: boolean;
+  onDeleteKickMessage?: (messageId: string) => void;
+  onBanKickUser?: (userId: string, displayName?: string) => void;
+  onTimeoutKickUser?: (
+    userId: string,
+    seconds: number,
+    displayName?: string,
+  ) => void;
+  onUntimeoutKickUser?: (userId: string, displayName?: string) => void;
   onSetModMode?: (target: ModModeTarget) => void;
 }
 
@@ -51,6 +62,9 @@ export const ModerationContext = createContext<ModerationContextValue>({
   youtubeModModeActive: false,
   youtubeVideoId: null,
   youtubeOwnChannelId: null,
+  isKickModerator: false,
+  isKickBroadcaster: false,
+  kickModModeActive: false,
 });
 
 export function useModerationContext() {

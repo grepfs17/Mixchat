@@ -10,6 +10,7 @@ import {
   FaExternalLinkAlt,
   FaFilm,
 } from "react-icons/fa";
+import { SiKick } from "react-icons/si";
 import ChatApp from "../chat/ChatApp";
 import YoutubeStreamSelect from "../chat/shared/YoutubeStreamSelect";
 import StreamEmbed from "../StreamEmbed";
@@ -28,6 +29,8 @@ import { listenToOpenVodEvents } from "../../lib/openVodEvent";
 interface ChatViewProps {
   twitchSession?: PlatformSession;
   youtubeSession?: PlatformSession;
+  kickSession?: PlatformSession;
+  onKickLogin?: () => void;
   selectedTwitchChannel: string;
   selectedTwitchChannelName: string;
   selectedTwitchChannelDisplayName: string;
@@ -39,6 +42,7 @@ interface ChatViewProps {
   setLeftColumnVisible: Dispatch<SetStateAction<boolean | undefined>>;
   linkedYoutubeUrl: string | null;
   linkedTikTokUsername: string | null;
+  linkedKickSlug: string | null;
   youtubeStreams: YoutubeStreamsState;
   playerType: PlayerType;
   setPlayerType: Dispatch<SetStateAction<PlayerType>>;
@@ -128,6 +132,8 @@ function resolveResizerClassName(isDragging: boolean): string {
 export default function ChatView({
   twitchSession,
   youtubeSession,
+  kickSession,
+  onKickLogin,
   selectedTwitchChannel,
   selectedTwitchChannelName,
   selectedTwitchChannelDisplayName,
@@ -139,6 +145,7 @@ export default function ChatView({
   setLeftColumnVisible,
   linkedYoutubeUrl,
   linkedTikTokUsername,
+  linkedKickSlug,
   youtubeStreams,
   playerType,
   setPlayerType,
@@ -379,6 +386,7 @@ export default function ChatView({
             youtubeVideos={youtubeStreams.videos}
             onSelectYoutubeVideo={youtubeStreams.selectVideo}
             selectedTwitchChannelName={selectedTwitchChannelName}
+            linkedKickSlug={linkedKickSlug}
             channelIsLive={channelIsLive}
             twitchSession={twitchSession}
             onTwitchLogin={onTwitchLogin}
@@ -436,6 +444,9 @@ export default function ChatView({
           viewerCount={viewerCount}
           linkedYoutubeUrl={linkedYoutubeUrl || undefined}
           linkedTikTokUsername={linkedTikTokUsername || undefined}
+          linkedKickSlug={linkedKickSlug || undefined}
+          kickSession={kickSession}
+          onKickLogin={onKickLogin}
           youtubeStreams={youtubeStreams}
           youtubeSession={youtubeSession}
           unifyChatEnabled={unifyChatForChannel}
@@ -490,6 +501,7 @@ interface StreamEmbedPanelProps {
   youtubeVideos: YoutubeStreamsState["videos"];
   onSelectYoutubeVideo: (videoId: string) => void;
   selectedTwitchChannelName: string;
+  linkedKickSlug: string | null;
   channelIsLive: boolean | null;
   twitchSession?: PlatformSession;
   onTwitchLogin: () => void;
@@ -521,6 +533,7 @@ function StreamEmbedPanel({
   youtubeVideos,
   onSelectYoutubeVideo,
   selectedTwitchChannelName,
+  linkedKickSlug,
   channelIsLive,
   twitchSession,
   onTwitchLogin,
@@ -549,6 +562,7 @@ function StreamEmbedPanel({
         setLeftColumnVisible={setLeftColumnVisible}
         playerType={playerType}
         onSelectPlayerType={onSelectPlayerType}
+        linkedKickSlug={linkedKickSlug}
         channelIsLive={channelIsLive}
         showArchive={showArchive}
         onToggleArchive={onToggleArchive}
@@ -568,6 +582,7 @@ function StreamEmbedPanel({
       <EmbedPlayer
         playerType={playerType}
         youtubeStreamVideoId={youtubeStreamVideoId}
+        linkedKickSlug={linkedKickSlug}
         selectedTwitchChannelName={selectedTwitchChannelName}
         channelIsLive={channelIsLive}
         showArchive={showArchive}
@@ -592,6 +607,7 @@ interface EmbedHeaderProps {
   setLeftColumnVisible: Dispatch<SetStateAction<boolean | undefined>>;
   playerType: PlayerType;
   onSelectPlayerType: (type: PlayerType) => void;
+  linkedKickSlug: string | null;
   channelIsLive: boolean | null;
   showArchive: boolean;
   onToggleArchive: () => void;
@@ -614,6 +630,7 @@ function EmbedHeader({
   setLeftColumnVisible,
   playerType,
   onSelectPlayerType,
+  linkedKickSlug,
   channelIsLive,
   showArchive,
   onToggleArchive,
@@ -650,6 +667,7 @@ function EmbedHeader({
       <PlayerTypeSwitch
         playerType={playerType}
         onSelectPlayerType={onSelectPlayerType}
+        linkedKickSlug={linkedKickSlug}
         channelIsLive={channelIsLive}
         showArchive={showArchive}
         youtubeHasLive={youtubeVideos.length > 0}
@@ -740,7 +758,11 @@ function EmbedTitleOrBack({
   }
   return (
     <span className="stream-embed-title">
-      {playerType === "youtube" ? "YouTube" : "Twitch"}
+      {playerType === "youtube"
+        ? "YouTube"
+        : playerType === "kick"
+          ? "Kick"
+          : "Twitch"}
     </span>
   );
 }
@@ -748,22 +770,31 @@ function EmbedTitleOrBack({
 function PlayerTypeSwitch({
   playerType,
   onSelectPlayerType,
+  linkedKickSlug,
   channelIsLive,
   showArchive,
   youtubeHasLive,
 }: {
   playerType: PlayerType;
   onSelectPlayerType: (type: PlayerType) => void;
+  linkedKickSlug: string | null;
   channelIsLive: boolean | null;
   showArchive: boolean;
   youtubeHasLive: boolean;
 }) {
-  if (showArchive || (channelIsLive === false && playerType !== "youtube")) {
+  if (
+    showArchive ||
+    (channelIsLive === false &&
+      playerType !== "youtube" &&
+      playerType !== "kick" &&
+      !linkedKickSlug)
+  ) {
     return null;
   }
-  // Keep the YouTube button while it is the active player so an ended stream
-  // does not trap the viewer without a way back to Twitch.
+  // Keep the YouTube/Kick button while it is the active player so an ended
+  // stream does not trap the viewer without a way back to Twitch.
   const showYoutube = youtubeHasLive || playerType === "youtube";
+  const showKick = Boolean(linkedKickSlug) || playerType === "kick";
   return (
     <div className="player-type-center">
       <div className="player-type-buttons">
@@ -796,6 +827,17 @@ function PlayerTypeSwitch({
             <FaYoutube size={13} />
           </button>
         )}
+        {showKick && (
+          <button
+            type="button"
+            onClick={() => onSelectPlayerType("kick")}
+            className={`player-type-btn player-type-btn--kick${playerType === "kick" ? " active-kick" : ""}`}
+            title="Kick live stream"
+            aria-label="Kick live stream"
+          >
+            <SiKick size={13} />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -812,7 +854,12 @@ function ArchiveButton({
   playerType: PlayerType;
   onToggleArchive: () => void;
 }) {
-  if (showArchive || (channelIsLive === false && playerType !== "youtube")) {
+  if (
+    showArchive ||
+    (channelIsLive === false &&
+      playerType !== "youtube" &&
+      playerType !== "kick")
+  ) {
     return null;
   }
   return (
@@ -910,6 +957,7 @@ function HlsQualitySelector({
 interface EmbedPlayerProps {
   playerType: PlayerType;
   youtubeStreamVideoId: string | null;
+  linkedKickSlug: string | null;
   selectedTwitchChannelName: string;
   channelIsLive: boolean | null;
   showArchive: boolean;
@@ -926,12 +974,68 @@ interface EmbedPlayerProps {
   embedRef: RefObject<HTMLDivElement | null>;
 }
 
-function EmbedPlayer({
+function EmbedMessage({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        height: "100%",
+        color: "#999",
+        fontSize: "13px",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function KickEmbedFrame({ slug }: { slug: string | null }) {
+  if (!slug)
+    return <EmbedMessage>No Kick channel linked for this channel</EmbedMessage>;
+  return (
+    <iframe
+      key={slug}
+      width="100%"
+      height="100%"
+      src={`https://player.kick.com/${encodeURIComponent(slug)}?autoplay=true`}
+      frameBorder="0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+      allowFullScreen
+      title="Kick Stream"
+      style={{ border: "none" }}
+    />
+  );
+}
+
+function YoutubeEmbedFrame({ videoId }: { videoId: string | null }) {
+  if (!videoId) {
+    return (
+      <EmbedMessage>No YouTube live stream found for this channel</EmbedMessage>
+    );
+  }
+  return (
+    <iframe
+      key={videoId}
+      width="100%"
+      height="100%"
+      src={`https://www.youtube.com/embed/${videoId}?autoplay=1`}
+      frameBorder="0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      title="YouTube Stream"
+      style={{ border: "none" }}
+    />
+  );
+}
+
+function TwitchEmbedContent({
   playerType,
-  youtubeStreamVideoId,
   selectedTwitchChannelName,
   channelIsLive,
-  showArchive,
+  showArchivePanel,
   activeMedia,
   onSelectMedia,
   onVodPlayerReady,
@@ -942,10 +1046,68 @@ function EmbedPlayer({
   defaultResolution,
   streamTransition,
   setStreamTransition,
-  embedRef,
-}: EmbedPlayerProps) {
+}: {
+  playerType: PlayerType;
+  selectedTwitchChannelName: string;
+  channelIsLive: boolean | null;
+  showArchivePanel: boolean;
+  activeMedia: ActiveMedia | null;
+  onSelectMedia: (media: ActiveMedia | null) => void;
+  onVodPlayerReady: (player: TwitchPlayer | null) => void;
+  twitchSession?: PlatformSession;
+  onTwitchLogin: () => void;
+  setHlsQualities: Dispatch<SetStateAction<HlsQuality[]>>;
+  selectedHlsQualityIdx: number;
+  defaultResolution: string;
+  streamTransition: StreamTransitionInfo | null;
+  setStreamTransition: Dispatch<SetStateAction<StreamTransitionInfo | null>>;
+}) {
+  if (showArchivePanel && selectedTwitchChannelName) {
+    return (
+      <TwitchVods
+        key={selectedTwitchChannelName}
+        channelName={selectedTwitchChannelName}
+        channelIsLive={channelIsLive}
+        twitchAccessToken={twitchSession?.accessToken}
+        activeMedia={activeMedia}
+        onSelectMedia={onSelectMedia}
+        onPlayerReady={onVodPlayerReady}
+      />
+    );
+  }
+  return (
+    <StreamEmbed
+      channelName={selectedTwitchChannelName}
+      playerType={playerType as "embed" | "m3u8"}
+      twitchConnected={!!twitchSession}
+      onTwitchLogin={onTwitchLogin}
+      twitchAccessToken={twitchSession?.accessToken}
+      onQualitiesLoaded={setHlsQualities}
+      externalSelectedQualityIdx={selectedHlsQualityIdx}
+      defaultResolution={defaultResolution}
+      placeholderThumbnailUrl={streamTransition?.thumbnailUrl}
+      onPlaceholderFadeOut={() => setStreamTransition(null)}
+    />
+  );
+}
+
+function EmbedPlayer(props: EmbedPlayerProps) {
+  const {
+    playerType,
+    youtubeStreamVideoId,
+    linkedKickSlug,
+    selectedTwitchChannelName,
+    channelIsLive,
+    showArchive,
+    embedRef,
+  } = props;
   const showArchivePanel =
-    showArchive || (channelIsLive === false && playerType !== "youtube");
+    showArchive ||
+    (channelIsLive === false &&
+      playerType !== "youtube" &&
+      playerType !== "kick");
+  const kickPlayer = playerType === "kick" && !showArchive;
+  const youtubePlayer = playerType === "youtube" && !showArchive;
 
   return (
     <div
@@ -957,57 +1119,10 @@ function EmbedPlayer({
         position: "relative",
       }}
     >
-      {playerType === "youtube" && !showArchive ? (
-        youtubeStreamVideoId ? (
-          <iframe
-            key={youtubeStreamVideoId}
-            width="100%"
-            height="100%"
-            src={`https://www.youtube.com/embed/${youtubeStreamVideoId}?autoplay=1`}
-            frameBorder="0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            title="YouTube Stream"
-            style={{ border: "none" }}
-          />
-        ) : (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: "100%",
-              color: "#999",
-              fontSize: "13px",
-            }}
-          >
-            No YouTube live stream found for this channel
-          </div>
-        )
-      ) : showArchivePanel && selectedTwitchChannelName ? (
-        <TwitchVods
-          key={selectedTwitchChannelName}
-          channelName={selectedTwitchChannelName}
-          channelIsLive={channelIsLive}
-          twitchAccessToken={twitchSession?.accessToken}
-          activeMedia={activeMedia}
-          onSelectMedia={onSelectMedia}
-          onPlayerReady={onVodPlayerReady}
-        />
-      ) : (
-        <StreamEmbed
-          channelName={selectedTwitchChannelName}
-          playerType={playerType as "embed" | "m3u8"}
-          twitchConnected={!!twitchSession}
-          onTwitchLogin={onTwitchLogin}
-          twitchAccessToken={twitchSession?.accessToken}
-          onQualitiesLoaded={setHlsQualities}
-          externalSelectedQualityIdx={selectedHlsQualityIdx}
-          defaultResolution={defaultResolution}
-          placeholderThumbnailUrl={streamTransition?.thumbnailUrl}
-          onPlaceholderFadeOut={() => setStreamTransition(null)}
-        />
+      {kickPlayer && <KickEmbedFrame slug={linkedKickSlug} />}
+      {youtubePlayer && <YoutubeEmbedFrame videoId={youtubeStreamVideoId} />}
+      {!kickPlayer && !youtubePlayer && (
+        <TwitchEmbedContent {...props} showArchivePanel={showArchivePanel} />
       )}
     </div>
   );

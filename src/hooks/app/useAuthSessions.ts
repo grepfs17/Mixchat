@@ -16,6 +16,7 @@ import {
 } from "../../lib/desktopShell";
 import { useTokenRefresh } from "./useTokenRefresh";
 import { IS_DESKTOP, IS_TWITCH_ONLY, TWITCH_SCOPES } from "../../lib/constants";
+import { KICK_SCOPES } from "../../lib/kick";
 import { alertAction } from "../../lib/confirm";
 
 export interface TwitchDeviceState {
@@ -32,6 +33,17 @@ export interface TwitchDeviceState {
 async function fetchPkceChallenge(): Promise<string | undefined> {
   try {
     const res = await fetch("/api/auth/google/pkce", { method: "POST" });
+    if (!res.ok) return undefined;
+    const body = (await res.json()) as { codeChallenge?: string };
+    return body.codeChallenge;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchKickPkceChallenge(): Promise<string | undefined> {
+  try {
+    const res = await fetch("/api/auth/kick/pkce", { method: "POST" });
     if (!res.ok) return undefined;
     const body = (await res.json()) as { codeChallenge?: string };
     return body.codeChallenge;
@@ -144,6 +156,7 @@ function openCenteredPopup(target: string, url: string): Window | null {
 export type AuthSessions = {
   twitch?: PlatformSession;
   youtube?: PlatformSession;
+  kick?: PlatformSession;
 };
 
 function stripTokens<T extends Record<string, PlatformSession | undefined>>(
@@ -211,6 +224,8 @@ export type UseAuthSessionsResult = {
   youtubeLogin: () => void;
   youtubeDriveLogin: () => void;
   youtubeLogout: () => void;
+  kickLogin: () => void;
+  kickLogout: () => void;
   clearTwitchSession: () => void;
   /** Desktop Device Code Grant modal state (null when closed). */
   twitchDevice: TwitchDeviceState | null;
@@ -292,6 +307,22 @@ export function useAuthSessions(): UseAuthSessionsResult {
     setSessions((prev) => {
       const next = { ...prev };
       delete next.youtube;
+      return next;
+    });
+  }, []);
+
+  const handleKickSessionUpdate = useCallback(
+    (updatedSession: PlatformSession) => {
+      setSessions((prev) => ({ ...prev, kick: updatedSession }));
+    },
+    [],
+  );
+
+  const handleKickRefreshError = useCallback((error: Error) => {
+    console.error("Kick token refresh permanently failed:", error);
+    setSessions((prev) => {
+      const next = { ...prev };
+      delete next.kick;
       return next;
     });
   }, []);
@@ -404,6 +435,12 @@ export function useAuthSessions(): UseAuthSessionsResult {
     handleYoutubeRefreshError,
     REFRESH_OPTIONS,
   );
+  useTokenRefresh(
+    sessions.kick || null,
+    handleKickSessionUpdate,
+    handleKickRefreshError,
+    REFRESH_OPTIONS,
+  );
 
   // Restore from localStorage on mount. On reload the accessToken has been
   // stripped for security, so seed expiresAt = now to force an immediate refresh.
@@ -425,11 +462,18 @@ export function useAuthSessions(): UseAuthSessionsResult {
             expiresAt: new Date().getTime(),
           };
         }
-        // In Twitch-only mode, discard any YouTube session persisted from a
-        // previous visit. YouTube integrations must not activate from stale
+        if (restored.kick && !restored.kick.expiresAt) {
+          restored.kick = {
+            ...restored.kick,
+            expiresAt: new Date().getTime(),
+          };
+        }
+        // In Twitch-only mode, discard any non-Twitch session persisted from
+        // a previous visit. Those integrations must not activate from stale
         // browser state.
         if (IS_TWITCH_ONLY) {
           delete restored.youtube;
+          delete restored.kick;
         }
         setSessions(restored);
         if (!restored.twitch) {
@@ -888,6 +932,100 @@ export function useAuthSessions(): UseAuthSessionsResult {
     postLogout(["youtube", "drive"]);
   }, [postLogout]);
 
+  const kickLogin = useCallback(() => {
+    if (IS_TWITCH_ONLY) return;
+    const clientId = import.meta.env.PUBLIC_KICK_CLIENT_ID;
+    const redirectUri =
+      import.meta.env.PUBLIC_KICK_REDIRECT_URI ||
+      `${window.location.origin}/auth/kick/callback`;
+    if (!clientId) {
+      void alertAction("Kick Client ID not configured");
+      return;
+    }
+
+    void (async () => {
+      const state = await fetchOAuthState();
+      const codeChallenge = await fetchKickPkceChallenge();
+      if (!codeChallenge) {
+        void alertAction("Couldn't start Kick sign-in. Please try again.");
+        return;
+      }
+      try {
+        sessionStorage.setItem("kick_oauth_state", state);
+      } catch (_) {
+        console.warn("sessionStorage unavailable for OAuth CSRF state");
+      }
+
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope: KICK_SCOPES,
+        state,
+        code_challenge: codeChallenge,
+        code_challenge_method: "S256",
+      });
+      const authUrl = `https://id.kick.com/oauth/authorize?${params}`;
+      const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(
+        navigator.userAgent,
+      );
+      if (isMobileDevice) {
+        window.location.href = authUrl;
+        return;
+      }
+
+      const popup = openCenteredPopup("kick_oauth", authUrl);
+      if (isPopupClosed(popup)) {
+        window.location.href = authUrl;
+        return;
+      }
+
+      setIsLoggingIn(true);
+      const removeMessageListener = listenForOAuthSession(
+        "kick",
+        popup,
+        (session) =>
+          setSessions((prev) => ({
+            ...prev,
+            kick: session as PlatformSession,
+          })),
+        () => setIsLoggingIn(false),
+      );
+      const pollClosed = setInterval(() => {
+        if (isPopupClosed(popup)) {
+          clearInterval(pollClosed);
+          popupPollRef.current = null;
+          setIsLoggingIn(false);
+          removeMessageListener();
+          // The popup may have written the stripped session before closing.
+          try {
+            const saved = localStorage.getItem(SESSIONS_KEY);
+            if (saved) {
+              const parsed = JSON.parse(saved) as AuthSessions;
+              if (parsed.kick) {
+                setSessions((prev) =>
+                  prev.kick ? prev : { ...prev, kick: parsed.kick },
+                );
+              }
+            }
+          } catch {
+            /* storage unavailable */
+          }
+        }
+      }, 500);
+      popupPollRef.current = pollClosed;
+    })();
+  }, []);
+
+  const kickLogout = useCallback(() => {
+    setSessions((prev) => {
+      const next = { ...prev };
+      delete next.kick;
+      return next;
+    });
+    postLogout(["kick"]);
+  }, [postLogout]);
+
   const clearTwitchSession = useCallback(() => {
     setSessions({});
     localStorage.removeItem(SESSIONS_KEY);
@@ -904,6 +1042,8 @@ export function useAuthSessions(): UseAuthSessionsResult {
     youtubeLogin,
     youtubeDriveLogin,
     youtubeLogout,
+    kickLogin,
+    kickLogout,
     clearTwitchSession,
     twitchDevice,
     cancelTwitchDevice,

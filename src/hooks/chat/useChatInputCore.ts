@@ -98,6 +98,8 @@ export interface UseChatInputCoreResult {
   ) => void;
   /** Keyboard handler. Wire to onKeyDown of the input element. */
   handleKeyDown: (e: React.KeyboardEvent) => void;
+  /** Programmatic send (e.g. send button). */
+  send: () => Promise<void>;
 }
 
 /**
@@ -417,6 +419,7 @@ export function useChatInputCore(
     commandAC,
     menuRect,
     menuRef,
+    send: handleSend,
     insertWithPrefix,
     insertAtPosition,
     replaceCurrentWord,

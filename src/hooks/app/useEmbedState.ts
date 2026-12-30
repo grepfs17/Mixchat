@@ -7,7 +7,7 @@ const VIDEO_RATIO_MIN = 30;
 const VIDEO_RATIO_MAX = 80;
 const VIEWER_COUNT_REFRESH_MS = 30000;
 
-export type PlayerType = "embed" | "m3u8" | "youtube";
+export type PlayerType = "embed" | "m3u8" | "youtube" | "kick";
 
 export type HlsQuality = { label: string; url: string };
 
@@ -18,6 +18,7 @@ export type UseEmbedStateOptions = {
   /** Resolved linked YouTube URL. When the player is in YouTube mode and this
    * goes away we have to fall back to the Twitch embed. */
   linkedYoutubeUrl: string | null;
+  linkedKickSlug?: string | null;
   defaultPlayerType?: "embed" | "m3u8";
   defaultResolution?: string;
 };
@@ -49,6 +50,7 @@ export function useEmbedState(
     selectedTwitchChannelName,
     twitchAccessToken,
     linkedYoutubeUrl,
+    linkedKickSlug,
     defaultPlayerType,
     defaultResolution,
   } = options;
@@ -128,7 +130,10 @@ export function useEmbedState(
     if (playerType === "youtube" && !linkedYoutubeUrl) {
       setPlayerType("embed");
     }
-  }, [linkedYoutubeUrl, playerType]);
+    if (playerType === "kick" && !linkedKickSlug) {
+      setPlayerType("embed");
+    }
+  }, [linkedYoutubeUrl, linkedKickSlug, playerType]);
   /* eslint-enable no-adjust-state-on-prop-change */
 
   // Reset the live state immediately on channel switch so the previous

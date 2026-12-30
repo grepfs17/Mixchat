@@ -15,6 +15,7 @@ import { useAutoDriveBackup } from "../hooks/app/useAutoDriveBackup";
 import { useYoutubeLink } from "../hooks/app/useYoutubeLink";
 import { useYoutubeStreams } from "../hooks/app/useYoutubeStreams";
 import { useTikTokLink } from "../hooks/app/useTikTokLink";
+import { useKickLink } from "../hooks/app/useKickLink";
 import { useEmbedState } from "../hooks/app/useEmbedState";
 import { useUiState } from "../hooks/app/useUiState";
 import { useMyChannelInfo } from "../hooks/app/useMyChannelInfo";
@@ -64,6 +65,8 @@ export default function AppContainer() {
     youtubeLogin: handleYoutubeLogin,
     youtubeDriveLogin: handleYoutubeDriveLogin,
     youtubeLogout: handleYoutubeLogout,
+    kickLogin: handleKickLogin,
+    kickLogout: handleKickLogout,
     clearTwitchSession,
     twitchDevice,
     cancelTwitchDevice,
@@ -156,6 +159,8 @@ export default function AppContainer() {
     linkedTikTokChannelIds,
     notifyTikTokLinksChanged,
   } = useTikTokLink({ selectedTwitchChannel });
+  const { linkedKickSlug, linkedKickChannelIds, notifyKickLinksChanged } =
+    useKickLink({ selectedTwitchChannel });
   const {
     videoRatio,
     isDragging,
@@ -176,6 +181,7 @@ export default function AppContainer() {
     selectedTwitchChannelName,
     twitchAccessToken: sessions.twitch?.accessToken,
     linkedYoutubeUrl,
+    linkedKickSlug,
     defaultPlayerType: chatSettings.defaultPlayerType,
     defaultResolution: chatSettings.defaultResolution,
   });
@@ -188,6 +194,8 @@ export default function AppContainer() {
     setShowYoutubeLinker,
     showTikTokLinker,
     setShowTikTokLinker,
+    showKickLinker,
+    setShowKickLinker,
   } = useUiState();
   const myChannelInfo = useMyChannelInfo(sessions.twitch);
 
@@ -335,16 +343,20 @@ export default function AppContainer() {
           favoriteChannels={favoriteChannels}
           linkedYoutubeChannelIds={linkedYoutubeChannelIds}
           linkedTikTokChannelIds={linkedTikTokChannelIds}
+          linkedKickChannelIds={linkedKickChannelIds}
           onToggleFavorite={toggleFavorite}
           onChannelSelect={handleChannelSelect}
           onTwitchLogin={handleTwitchLogin}
           onTwitchLogout={handleTwitchLogout}
           onYoutubeLogin={handleYoutubeLogin}
           onYoutubeLogout={handleYoutubeLogout}
+          onKickLogin={handleKickLogin}
+          onKickLogout={handleKickLogout}
           onYoutubeDriveLogin={handleYoutubeDriveLogin}
           onManageWatchlist={() => setShowWatchlistManager(true)}
           onManageYoutubeLinks={() => setShowYoutubeLinker(true)}
           onManageTikTokLinks={() => setShowTikTokLinker(true)}
+          onManageKickLinks={() => setShowKickLinker(true)}
           onGoHome={() => {
             clearSelection();
             consumeInitialVod();
@@ -397,6 +409,9 @@ export default function AppContainer() {
               setLeftColumnVisible={setLeftColumnVisible}
               linkedYoutubeUrl={linkedYoutubeUrl}
               linkedTikTokUsername={linkedTikTokUsername}
+              linkedKickSlug={linkedKickSlug}
+              kickSession={sessions.kick}
+              onKickLogin={handleKickLogin}
               youtubeStreams={youtubeStreams}
               playerType={playerType}
               setPlayerType={setPlayerType}
@@ -431,8 +446,11 @@ export default function AppContainer() {
           setShowYoutubeLinker={setShowYoutubeLinker}
           showTikTokLinker={showTikTokLinker}
           setShowTikTokLinker={setShowTikTokLinker}
+          showKickLinker={showKickLinker}
+          setShowKickLinker={setShowKickLinker}
           notifyLinksChanged={notifyLinksChanged}
           notifyTikTokLinksChanged={notifyTikTokLinksChanged}
+          notifyKickLinksChanged={notifyKickLinksChanged}
           showFavoriteChannels={showFavoriteChannels}
           setShowFavoriteChannels={setShowFavoriteChannels}
           favoriteChannels={favoriteChannels}

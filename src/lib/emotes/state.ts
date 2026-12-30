@@ -16,6 +16,7 @@ export let reconnect7tvTimer: ReturnType<typeof setTimeout> | null = null;
 export let reconnect7tvDelay = 5000;
 
 /** Emote maps populated by each service. */
+export let emotesKick: EmoteMap = {};
 export let emotes7tv: EmoteMap = {};
 export let emotesBttv: EmoteMap = {};
 export let emotesFfz: EmoteMap = {};
@@ -56,6 +57,10 @@ export const MAX_PARSE_CACHE = 500;
 
 export function setActiveEmoteSetId(id: string | null): void {
   activeEmoteSetId = id;
+}
+
+export function setEmotesKick(map: EmoteMap): void {
+  emotesKick = map;
 }
 
 export function setEmotes7tv(map: EmoteMap): void {
@@ -186,6 +191,7 @@ export async function getCachedAuthors(
 async function clearEmoteCache(): Promise<void> {
   await clearAllEmoteCaches();
 
+  emotesKick = {};
   emotes7tv = {};
   emotesBttv = {};
   emotesFfz = {};

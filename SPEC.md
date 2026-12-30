@@ -31,8 +31,8 @@ mixchat/
 ├── src/
 │   ├── components/          # React components
 │   │   ├── chat/            # Chat UI (largest subsystem)
-│   │   │   ├── shared/      # Shared chat components (input, banners, panels, modals, empty states)
-│   │   │   ├── unified/     # Unified chat (merged Twitch+YouTube+TikTok)
+│   │   │   ├── shared/      # Shared chat components (input, banners, panels, modals, empty states, KickChat/KickPanel/KickMessageInput/KickMessageContent/KickTimeoutDialog)
+│   │   │   ├── unified/     # Unified chat (merged Twitch+YouTube+TikTok+Kick)
 │   │   │   ├── display/     # Display-mode chat components
 │   │   │   ├── ChatApp.tsx  # Central chat orchestrator component
 │   │   │   ├── ChatAppChrome.tsx  # Chat banners + streamer tool chrome
@@ -54,16 +54,24 @@ mixchat/
 │   │   ├── OnboardingWizard.tsx  # First-run setup wizard
 │   │   ├── FirefoxTrackingProtectionModal.tsx  # Firefox ETP notice popup (home + global)
 │   │   ├── TikTokLinker.tsx # Sidebar modal for linking TikTok accounts to Twitch channels
-│   │   ├── LinkChannelPicker.tsx # Searchable followed-channel picker shared by YouTube/TikTok linkers
+│   │   ├── KickLinker.tsx   # Sidebar modal for linking Kick channels to Twitch channels
+│   │   ├── LinkChannelPicker.tsx # Searchable followed-channel picker shared by YouTube/TikTok/Kick linkers
 │   │   └── ...              # Misc components (WatchlistManager, YouTubeLinker, etc.)
 │   ├── hooks/               # Custom React hooks
-│   │   ├── app/             # App-level hooks (auth, channels, settings, embed, stream monitor, onboarding, loading, selection)
+│   │   ├── app/             # App-level hooks (auth, channels, settings, embed, stream monitor, onboarding, loading, selection, useKickLink)
 │   │   ├── chat/            # Chat hooks (state, messages, moderation, emotes, song queue, lazy history, VOD chat replay + info)
-│   │   │   ├── chatAppStateHelpers/  # Decomposed helpers for ChatApp state
+│   │   │   ├── chatAppStateHelpers/  # Decomposed helpers for ChatApp state (incl. useKickSync/useKickModeration)
 │   │   │   ├── twitchChatHelpers/     # Twitch connection lifecycle helpers
+│   │   │   ├── useKickChannel.ts      # Linked Kick channel metadata resolution
 │   │   │   └── eventSubHelpers/       # EventSub consumer hooks
 │   │   └── ui/              # Generic UI hooks (countdown timer)
 │   ├── lib/                 # Pure business logic & utilities (no React import)
+│   │   ├── kick.ts          # Kick channel/emote/chat normalizers + Pusher event parser
+│   │   ├── kickClient.ts    # Browser wrappers for Kick channel, emotes, history, chat, moderation
+│   │   ├── kickServer.ts    # Server-side Kick web/OAuth/Public API helpers
+│   │   ├── kickLinks.ts     # Twitch channel to Kick slug links (localStorage)
+│   │   ├── kickTypes.ts     # KickMessage/KickOptimisticMessage shared types + helpers
+│   │   ├── kickTimeoutPresets.ts # Kick timeout presets/limits/formatting
 │   │   ├── twitch.ts        # Twitch Helix API client (moderation, users, streams, follows)
 │   │   ├── twitchGifs.ts    # Twitch Giphy GIF tag parsing + chat text segmentation
 │   │   ├── twitchReply.ts   # Twitch reply mention-prefix stripping for quoted previews
@@ -109,6 +117,7 @@ mixchat/
 │   │   ├── streamToolsSettings.ts # Per-channel Stream tools access settings (enabled, allowMods, modAccess, allowedMods)
 │   │   ├── streamToolsState.ts    # Shared Giveaway + Music Player state (versioned, atomic)
 │   │   ├── streamToolPollRelay.ts # Ephemeral mod -> broadcaster poll command relay
+│   │   ├── kickToken.ts        # Kick access-token cookie + refresh retry helper
 │   │   ├── googleHandoff.ts    # Short-lived Tauri Google OAuth handoff store (PKCE, single use)
 │   │   └── providerTokens.ts   # Refresh provider access tokens from httpOnly refresh cookies
 │   ├── pages/               # Astro pages + API routes
@@ -119,13 +128,13 @@ mixchat/
 │   │   ├── wheel/index.astro     # Wheel Spin manager (opens from Stream tools in a new tab)
 │   │   ├── wheel/[wheelId].astro # Shared/public wheel page
 │   │   ├── dev/chat-preview.astro # Dev-only chat styling, banners, drawers + streamer tools gallery (blocked in prod by middleware)
-│   │   ├── auth/            # OAuth callback pages (twitch, youtube)
+│   │   ├── auth/            # OAuth callback pages (twitch, youtube, kick)
 │   │   ├── desktop/         # Desktop-only pages (twitch-activate redirect)
 │   │   ├── help/twitch-login.astro # Desktop Twitch login guide (auto-opens during device login)
-│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, tiktok-stream-chat, tiktok-send, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
+│   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, tiktok-stream-chat, tiktok-send, kick-channel, kick-emotes, kick-chat-connection, kick-history, kick-chat, kick-moderation, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
 │   │       ├── auth/google/desktop/  # Tauri Google OAuth handoff start + poll
 │   │       └── desktop/open.ts       # Desktop-only system-browser opener
-│   ├── styles/              # CSS stylesheets (theme system, component styles)
+│   ├── styles/              # CSS stylesheets (theme system, component styles, KickLinker.css, chat/KickChat.css)
 │   ├── contexts/            # React contexts (ModerationContext)
 │   └── client/              # Client-side entry points (songQueuePublic)
 ├── test/                    # Mirror of src structure for tests
@@ -164,7 +173,7 @@ mixchat/
 
 ### 5. Emote System
 
-- `src/lib/emotes/`: modular providers: `7tv.ts`, `bttv.ts`, `ffz.ts`, `twitch.ts`.
+- `src/lib/emotes/`: modular providers: `7tv.ts`, `bttv.ts`, `ffz.ts`, `twitch.ts`, plus `kick.ts` for Kick native emotes and Kick-account 7TV sets (`/v3/users/kick/{id}`). BTTV and FFZ do not support Kick channels directly, so their channel sets come from the linked Twitch channel (`channelId` / `channelName`) while their global sets apply everywhere. Kick native channel/global/emoji sets are fetched through `/api/kick-emotes` and merged into a `Kick` emote map; `parseKickMessageContent` renders `[emote:id:name]` tokens from Kick messages as `files.kick.com` images and runs the surrounding text through the shared third-party pipeline.
 - `parser.ts`: parses message text, replaces emote codes with `<img>` elements.
 - `modifiers.ts`: BTTV (`w!`, `h!`, `v!`, `z!`, …) and FFZ (`ffzX`, `ffzW`, `ffzCursed`, …) emote modifier vocabulary and CSS-effect mapping.
 - `search.ts`: global emote search across all providers.
@@ -181,6 +190,7 @@ mixchat/
 
 - **Twitch**: Uses Twitch Helix API (ban, timeout, unban, delete, clear, warn, announce, shoutout, automod, create/end poll, create/manage prediction) via `src/lib/twitch.ts` → proxied through `/api/twitch-proxy`. The proxy forwards `PATCH` so polls can be ended and predictions can be locked, resolved, or canceled. One handler serves every verb (`src/pages/api/twitch-proxy.ts`), checks the Helix allowlist against the normalised pathname (so `..` segments, percent-encoded separators, and backslashes cannot reach an unlisted endpoint), and rate-limits through `src/lib/clientAddress.ts`.
 - **YouTube**: Uses YouTube Data API v3 (delete, timeout, ban) with quota tracking (50 units per ban, 10K daily default). AutoMod held messages are not exposed by the Data API and are reviewed in YouTube's own chat UI instead of being mirrored in Mixchat. The Data API only supports per-broadcast bans, so every ban entry point opens `src/components/chat/shared/YouTubeBanDialog.tsx` before calling the API. The dialog explains that the user is banned from the current live stream only and offers an "Open YouTube chat popout" action so the user can choose "Hide user" from the official chat menu to hide them channel-wide.
+- **Kick**: Uses the official Kick Public API with the logged-in Kick user's OAuth token stored in the httpOnly `kick_token` / `kick_refresh_token` cookies (`src/pages/api/kick-moderation.ts`, `src/pages/api/kick-chat.ts`, token refresh through `src/server/kickToken.ts` + `providerTokens.ts`). Supports delete message, permanent ban, timeout (Kick duration is in minutes, 1 to 10080), unban/remove timeout, and sending chat messages. The OAuth flow uses Kick's PKCE endpoints (`/api/auth/kick/pkce`, `/auth/kick/callback.ts`, scopes in `KICK_SCOPES`) and the client login/session wiring lives in `useAuthSessions`. Broadcaster role is matched by Kick user ID or username/slug, and Kick moderators are detected from their own Kick message moderator badge; Mod Mode in the header has a Kick target. Moderation helpers live in `src/lib/kickClient.ts` and `useKickModeration`.
 - Moderation state (`ModerationContext`) shared across message rendering components.
 
 ### 7. YouTube Proxy System
@@ -280,11 +290,21 @@ mixchat/
 
 ### 17. Chat layout (unified vs split vs official embed)
 
-- **Global default**: Global Settings → Chat → **Unify chats** (`unifyChatEnabled`, localStorage `mixchat_unify_chat`, default on). When on, `ChatAppContent` renders the merged `UnifiedChat` (Twitch chat with linked YouTube and TikTok chats together); when off, `SplitChatContent` renders Twitch chat and the linked YouTube chat/embed and TikTok panel as separate panes. **Use official YouTube chat embed** (`useYoutubeEmbed`, localStorage `mixchat_use_youtube_embed`) replaces the custom YouTube chat when the layout is split. The global setters keep both flags mutually exclusive, and unified chat takes precedence if both are somehow saved as on.
+- **Global default**: Global Settings → Chat → **Unify chats** (`unifyChatEnabled`, localStorage `mixchat_unify_chat`, default on). When on, `ChatAppContent` renders the merged `UnifiedChat` (Twitch chat with linked YouTube, TikTok, and Kick chats together); when off, `SplitChatContent` renders Twitch chat and the linked YouTube chat/embed, TikTok panel, and Kick panel as separate panes. **Use official YouTube chat embed** (`useYoutubeEmbed`, localStorage `mixchat_use_youtube_embed`) replaces the custom YouTube chat when the layout is split. The global setters keep both flags mutually exclusive, and unified chat takes precedence if both are somehow saved as on.
 - **TikTok in split vs unified**: with a linked TikTok account, `SplitChatContent` stacks a `TikTokPanel` beside the YouTube panel (both flex-share the secondary pane height) and `UnifiedChat` includes TikTok messages when unified mode is on; TikTok is read-only unless the server has `TIKTOK_API_KEY` and `TIKTOK_SESSION_ID` configured.
+- **Kick in split vs unified**: with a linked Kick channel, `SplitChatContent` stacks a `KickPanel` (Kick chat, emotes, sign-in/send input) beside the other panels and `UnifiedChat` includes Kick messages with a Kick status indicator. Kick messages persist in IndexedDB on the `kick` platform and lazy-load like the other chats. In unified mode the Kick send input sits below the shared input when signed in to Kick.
 - **Per-channel overrides**: under the checkbox, a searchable picker lists the Twitch following list (same `allTwitchChannels` threading as first-message marks) with a `Default` / `Unified` / `Split (custom YouTube chat)` / `Official YouTube embed` select per channel. Overrides are stored as a login-keyed map in `mixchat_unify_chat_channels` (`ChatLayoutChannelOverrides`, included in file and Google Drive backups) whose values are `unified`, `split`, or `embed`. A missing entry follows the global default. Saved overrides for channels that are no longer followed stay listed as stale rows so they can be cleared, and the picker's search stays available when only saved rows remain. `normalizeChatLayoutChannelOverrides` trims and lowercases keys and migrates legacy boolean values (`true` unified, `false` split) on load so imported or hand-edited maps resolve and can be removed.
 - **Resolution**: `resolveChatLayout` (`src/lib/chatLayout.ts`) matches the channel login case-insensitively and ignores surrounding whitespace. `ChatView` resolves the effective `unifyChatEnabled` and `useYoutubeEmbed` for `selectedTwitchChannelName` before passing them to `ChatApp`, so the layout branch, YouTube polling, and scroll behavior all use the same per-channel mode. Explicit per-channel choices win in both directions, including turning the official embed on or off for a single channel.
 - **Official YouTube chat (desktop)**: with the official embed enabled in the Tauri shell, `YouTubePanel` renders `DesktopYouTubeChat` (`src/components/chat/shared/DesktopYouTubeChat.tsx`, styles in `src/styles/chat/DesktopYouTubeChat.css`) as a placeholder while the shell places its own popout over the rectangle through `youtubeChatSync` / `youtubeChatDetach` (`src/lib/desktopShell.ts`). Panel toolbar styles live in `src/styles/chat/YouTubePanel.css`.
+
+### 18. Kick integration
+
+- **Account/channel linking**: Twitch-channel-to-Kick-slug links are stored in localStorage under `mixchat_kick_links:v1` (`src/lib/kickLinks.ts`, `useKickLink`, `KickLinker.tsx`, included in settings backups). Slug normalization accepts a slug, `@slug`, or `kick.com` URL. Linked channels show a Kick badge in the sidebar and expose a Kick login card plus link button.
+- **Channel data**: `GET /api/kick-channel?slug=` proxies `https://kick.com/api/v2/channels/{slug}` (normalized `KickChannelInfo` with channel ID, Kick user ID, chatroom ID, live metadata, avatar) with a 60s cache. `GET /api/kick-emotes?slug=` proxies `https://kick.com/emotes/{slug}`. `GET /api/kick-history?channelId=` proxies recent chat messages.
+- **Realtime chat**: `GET /api/kick-chat-connection?chatroomId=` negotiates a Pusher connection descriptor from `https://web.kick.com/api/v1/realtime/channels/{chatroomId}/chat/connection`; `KickChat` connects to `wss://ws-{cluster}.pusher.com`, subscribes to `chatrooms.{chatroomId}.v2`, and handles `App\Events\ChatMessageEvent`, `App\Events\MessageDeletedEvent`, and `App\Events\UserBannedEvent` (plus Pusher ping/pong and reconnect backoff). Native Kick emotes arrive as `[emote:id:name]` tokens.
+- **Emotes**: Kick native emotes + 7TV Kick channel set load with the shared emote initialization; BTTV/FFZ globals and the linked Twitch channel sets are merged through the shared maps. Kick emote tokens are rendered by `parseKickMessageContent`, and the Emote menu has a Kick tab.
+- **Moderation/sending**: OAuth 2.1 PKCE login via `https://id.kick.com/oauth/authorize` with `PUBLIC_KICK_CLIENT_ID`, optional `KICK_CLIENT_SECRET`, and `PUBLIC_KICK_REDIRECT_URI` (defaults to `<origin>/auth/kick/callback`). `POST /api/kick-chat` sends messages via `POST /public/v1/chat`; `POST /api/kick-moderation` performs `DELETE /public/v1/chat/{message_id}`, `POST/DELETE /public/v1/moderation/bans`. Cookies are set by `/auth/kick/callback.ts` and refreshed by `/api/refresh-token` and `providerTokens.ts`.
+- **Embed**: the stream embed header adds a Kick player button when a Kick channel is linked (`PlayerType = "kick"`), rendering `https://player.kick.com/{slug}?autoplay=true` in an iframe. The CSP allows `player.kick.com` frames, `files.kick.com` / `ext.cdn.kick.com` images, and `wss://*.pusher.com` connections.
 
 ## Project Conventions
 

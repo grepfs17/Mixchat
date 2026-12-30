@@ -10,6 +10,7 @@ import {
   MdVisibilityOff,
 } from "react-icons/md";
 import { FaTiktok, FaTwitch, FaYoutube } from "react-icons/fa";
+import { SiKick } from "react-icons/si";
 import type { Platform } from "../../../lib/types";
 import {
   CHAT_STATS_WINDOWS,
@@ -50,6 +51,9 @@ function platformIcon(platform: Platform) {
   }
   if (platform === "tiktok") {
     return <FaTiktok size={11} className="chat-stats-user-platform tiktok" />;
+  }
+  if (platform === "kick") {
+    return <SiKick size={11} className="chat-stats-user-platform kick" />;
   }
   return <FaTwitch size={11} className="chat-stats-user-platform twitch" />;
 }

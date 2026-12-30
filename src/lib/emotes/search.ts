@@ -1,5 +1,6 @@
 import type { EmotesBySource } from "./types";
 import {
+  emotesKick,
   emotes7tv,
   emotesBttv,
   emotesFfz,
@@ -65,6 +66,12 @@ export function searchEmotes(
     }
   });
 
+  Object.entries(emotesKick).forEach(([name, url]) => {
+    if (matchesQuery(name) && !isEmoteDisabled(name)) {
+      results.push({ name, url, source: "Kick" });
+    }
+  });
+
   const usage = getEmoteUsage();
 
   results.sort((a, b) => {
@@ -96,7 +103,7 @@ function isKnownEmote(name: string): boolean {
   const has = (map: Record<string, string>) =>
     Object.prototype.hasOwnProperty.call(map, name);
   if (has(emotesTwitchGlobal) || has(emotes7tv)) return true;
-  if (has(emotesBttv) || has(emotesFfz)) return true;
+  if (has(emotesBttv) || has(emotesFfz) || has(emotesKick)) return true;
   return emotesTwitchByChannel.some((group) => has(group.emotes));
 }
 
@@ -256,6 +263,9 @@ export function getAllEmotesOrganized(): EmotesBySource {
         .map(([name, url]) => ({ name, url }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     })),
+    kick: Object.entries(emotesKick)
+      .map(([name, url]) => ({ name, url }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     "7tv": Object.entries(emotes7tv)
       .map(([name, url]) => ({ name, url: getEmoteUrl(url) }))
       .sort((a, b) => a.name.localeCompare(b.name)),

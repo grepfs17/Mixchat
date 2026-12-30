@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Mixchat** is an advanced multiplatform stream chat client with **Twitch** as the main platform and support for **YouTube** and **TikTok**, built with Astro 7.x (SSR + Server) and React 19.x. It surfaces Twitch chat alongside linked YouTube and TikTok chats in split or unified views, supports third-party emotes (7TV, BTTV, FFZ) without browser extensions, and includes moderation tools, a song-queue system, giveaways, an HLS video player, music player, and stream-event notifications.
+**Mixchat** is an advanced multiplatform stream chat client with **Twitch** as the main platform and support for **YouTube**, **TikTok**, and **Kick**, built with Astro 7.x (SSR + Server) and React 19.x. It surfaces Twitch chat alongside linked YouTube, TikTok, and Kick chats in split or unified views, supports third-party emotes (7TV, BTTV, FFZ) plus Kick native emotes without browser extensions, and includes moderation tools, a song-queue system, giveaways, an HLS video player, Kick embed player, music player, and stream-event notifications.
 - Complete tech specs and file structure on SPEC.md
 
 ## Operating principles
@@ -31,6 +31,9 @@
 | `TWITCH_CLIENT_SECRET` | Twitch app client secret |
 | `PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
+| `PUBLIC_KICK_CLIENT_ID` | Kick OAuth client ID (for Kick login, send, and moderation) |
+| `KICK_CLIENT_SECRET` | Kick OAuth client secret |
+| `PUBLIC_KICK_REDIRECT_URI` | Kick OAuth redirect URI (defaults to `<origin>/auth/kick/callback`) |
 | `YT_PROXY` | Comma-separated YouTube proxy URLs |
 | `YT_PROXY_TOKEN` | Auth token for YouTube proxies |
 | `YT_POTOKEN` | PoToken (bot guard) for YouTube API |

@@ -30,6 +30,7 @@ import {
   FaYoutube,
 } from "react-icons/fa";
 import { GiCrossedSwords } from "react-icons/gi";
+import { SiKick } from "react-icons/si";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import CategoryDropdown from "./CategoryDropdown";
 import type { CategoryResult } from "./types";
@@ -146,11 +147,16 @@ function statusLabel(s: SubscriptionStatus | "disconnected") {
 function ModModeIcon({
   modActive,
   ytActive,
+  kickActive,
 }: {
   modActive: boolean;
   ytActive?: boolean;
+  kickActive?: boolean;
 }) {
-  if (modActive && ytActive)
+  const activeCount = [modActive, !!ytActive, !!kickActive].filter(
+    Boolean,
+  ).length;
+  if (activeCount > 1)
     return (
       <GiCrossedSwords
         size={16}
@@ -174,6 +180,14 @@ function ModModeIcon({
         style={{ color: "var(--color-youtube, #ff2222)" }}
       />
     );
+  if (kickActive)
+    return (
+      <SiKick
+        size={16}
+        className="mod-icon"
+        style={{ color: "var(--color-kick, #53fc18)" }}
+      />
+    );
   return (
     <GiCrossedSwords
       size={16}
@@ -187,32 +201,42 @@ function getModModeOptionState(
   target: ModModeTarget,
   modModeActive: boolean,
   youtubeModModeActive?: boolean,
+  kickModModeActive?: boolean,
 ): { active: boolean; activeVariant: string; checked: boolean } {
+  const tw = !!modModeActive;
   const yt = !!youtubeModModeActive;
+  const kick = !!kickModModeActive;
+  const activeCount = [tw, yt, kick].filter(Boolean).length;
   switch (target) {
     case "off":
       return {
-        active: !modModeActive && !yt,
+        active: activeCount === 0,
         activeVariant: "",
-        checked: modModeActive === false && youtubeModModeActive === false,
+        checked: activeCount === 0,
       };
     case "twitch":
       return {
-        active: modModeActive && !yt,
+        active: tw && activeCount === 1,
         activeVariant: " twitch",
-        checked: modModeActive === true && youtubeModModeActive === false,
+        checked: tw && activeCount === 1,
       };
     case "youtube":
       return {
-        active: !modModeActive && yt,
+        active: yt && activeCount === 1,
         activeVariant: " youtube",
-        checked: modModeActive === false && youtubeModModeActive === true,
+        checked: yt && activeCount === 1,
+      };
+    case "kick":
+      return {
+        active: kick && activeCount === 1,
+        activeVariant: " kick",
+        checked: kick && activeCount === 1,
       };
     case "both":
       return {
-        active: modModeActive && yt,
+        active: activeCount > 1,
         activeVariant: " both",
-        checked: modModeActive === true && youtubeModModeActive === true,
+        checked: activeCount > 1,
       };
   }
 }
@@ -221,6 +245,7 @@ function ModModeOption({
   target,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSelect,
   title,
   icon,
@@ -229,6 +254,7 @@ function ModModeOption({
   target: ModModeTarget;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSelect: (mode: ModModeTarget) => void;
   title: string;
   icon: ReactNode;
@@ -238,6 +264,7 @@ function ModModeOption({
     target,
     modModeActive,
     youtubeModModeActive,
+    kickModModeActive,
   );
   return (
     <button
@@ -256,15 +283,19 @@ function ModModeOption({
 function ModModeDropdownMenu({
   isModerator,
   isYouTubeModerator,
+  isKickModerator,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSelectMode,
   onClose,
 }: {
   isModerator: boolean;
   isYouTubeModerator?: boolean;
+  isKickModerator?: boolean;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSelectMode?: (mode: ModModeTarget) => void;
   onClose: () => void;
 }) {
@@ -272,13 +303,19 @@ function ModModeDropdownMenu({
     onSelectMode?.(mode);
     onClose();
   };
+  const modRoleCount = [
+    isModerator,
+    !!isYouTubeModerator,
+    !!isKickModerator,
+  ].filter(Boolean).length;
   return (
     <div className="mod-mode-dropdown">
-      {(isModerator || isYouTubeModerator) && (
+      {(isModerator || isYouTubeModerator || isKickModerator) && (
         <ModModeOption
           target="off"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           title="Disable Mod Mode"
           icon={<GiCrossedSwords size={14} />}
@@ -290,6 +327,7 @@ function ModModeDropdownMenu({
           target="twitch"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           title="Twitch Mod Mode"
           icon={<FaTwitch size={14} />}
@@ -301,19 +339,33 @@ function ModModeDropdownMenu({
           target="youtube"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           title="YouTube Mod Mode"
           icon={<FaYoutube size={14} />}
           label="YouTube"
         />
       )}
-      {isModerator && isYouTubeModerator && (
+      {isKickModerator && (
+        <ModModeOption
+          target="kick"
+          modModeActive={modModeActive}
+          youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
+          onSelect={select}
+          title="Kick Mod Mode"
+          icon={<SiKick size={14} />}
+          label="Kick"
+        />
+      )}
+      {modRoleCount > 1 && (
         <ModModeOption
           target="both"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
-          title="Both Platforms Mod Mode"
+          title="All Platforms Mod Mode"
           icon={<GiCrossedSwords size={14} />}
           label="Both"
         />
@@ -325,8 +377,10 @@ function ModModeDropdownMenu({
 function ModModeDropdown({
   isModerator,
   isYouTubeModerator,
+  isKickModerator,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSetMode,
   containerRef,
   isOpen,
@@ -334,8 +388,10 @@ function ModModeDropdown({
 }: {
   isModerator: boolean;
   isYouTubeModerator?: boolean;
+  isKickModerator?: boolean;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSetMode?: (mode: ModModeTarget) => void;
   containerRef: RefObject<HTMLDivElement | null>;
   isOpen: boolean;
@@ -347,13 +403,16 @@ function ModModeDropdown({
         type="button"
         onClick={onToggle}
         className={`header-button mod-mode-trigger ${
-          modModeActive || youtubeModModeActive ? "mod-active" : ""
+          modModeActive || youtubeModModeActive || kickModModeActive
+            ? "mod-active"
+            : ""
         }`}
         title="Mod Mode"
       >
         <ModModeIcon
           modActive={modModeActive}
           ytActive={youtubeModModeActive}
+          kickActive={kickModModeActive}
         />
         <span className="mod-label">Mod Mode</span>
       </button>
@@ -361,8 +420,10 @@ function ModModeDropdown({
         <ModModeDropdownMenu
           isModerator={isModerator}
           isYouTubeModerator={isYouTubeModerator}
+          isKickModerator={isKickModerator}
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelectMode={onSetMode}
           onClose={onToggle}
         />
@@ -1108,15 +1169,21 @@ function getMobileModActive(
   target: ModModeTarget,
   modModeActive: boolean,
   youtubeModModeActive?: boolean,
+  kickModModeActive?: boolean,
 ): boolean {
+  const tw = !!modModeActive;
   const yt = !!youtubeModModeActive;
+  const kick = !!kickModModeActive;
+  const activeCount = [tw, yt, kick].filter(Boolean).length;
   switch (target) {
     case "twitch":
-      return modModeActive && !yt;
+      return tw && activeCount === 1;
     case "youtube":
-      return !modModeActive && yt;
+      return yt && activeCount === 1;
+    case "kick":
+      return kick && activeCount === 1;
     case "both":
-      return modModeActive && yt;
+      return activeCount > 1;
     case "off":
       return false;
   }
@@ -1126,6 +1193,7 @@ function MobileModModeButton({
   target,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSelect,
   label,
   icon,
@@ -1133,6 +1201,7 @@ function MobileModModeButton({
   target: ModModeTarget;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSelect: (mode: ModModeTarget) => void;
   label: string;
   icon: ReactNode;
@@ -1141,6 +1210,7 @@ function MobileModModeButton({
     target,
     modModeActive,
     youtubeModModeActive,
+    kickModModeActive,
   );
   return (
     <button
@@ -1159,15 +1229,19 @@ function MobileModModeButton({
 function MobileModModeSection({
   isModerator,
   isYouTubeModerator,
+  isKickModerator,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSetModMode,
   onClose,
 }: {
   isModerator: boolean;
   isYouTubeModerator?: boolean;
+  isKickModerator?: boolean;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSetModMode?: (mode: ModModeTarget) => void;
   onClose: () => void;
 }) {
@@ -1175,6 +1249,11 @@ function MobileModModeSection({
     onSetModMode?.(mode);
     onClose();
   };
+  const modRoleCount = [
+    isModerator,
+    !!isYouTubeModerator,
+    !!isKickModerator,
+  ].filter(Boolean).length;
   return (
     <>
       <div className="mobile-menu-separator" />
@@ -1183,6 +1262,7 @@ function MobileModModeSection({
           target="twitch"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           label="Twitch Mod"
           icon={<FaTwitch size={14} />}
@@ -1193,22 +1273,35 @@ function MobileModModeSection({
           target="youtube"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           label="YouTube Mod"
           icon={<FaYoutube size={14} />}
         />
       )}
-      {isModerator && isYouTubeModerator && (
+      {isKickModerator && (
+        <MobileModModeButton
+          target="kick"
+          modModeActive={modModeActive}
+          youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
+          onSelect={select}
+          label="Kick Mod"
+          icon={<SiKick size={14} />}
+        />
+      )}
+      {modRoleCount > 1 && (
         <MobileModModeButton
           target="both"
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSelect={select}
           label="Both Platforms"
           icon={<GiCrossedSwords size={14} />}
         />
       )}
-      {(modModeActive || youtubeModModeActive) && (
+      {(modModeActive || youtubeModModeActive || kickModModeActive) && (
         <button
           type="button"
           className="mobile-menu-item"
@@ -1364,8 +1457,10 @@ function DesktopHeaderActions({
   showModToggle,
   isModerator,
   isYouTubeModerator,
+  isKickModerator,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSetModMode,
   modModeDropdownRef,
   modModeDropdownOpen,
@@ -1378,8 +1473,10 @@ function DesktopHeaderActions({
   showModToggle: boolean;
   isModerator: boolean;
   isYouTubeModerator?: boolean;
+  isKickModerator?: boolean;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSetModMode?: (mode: ModModeTarget) => void;
   modModeDropdownRef: RefObject<HTMLDivElement | null>;
   modModeDropdownOpen: boolean;
@@ -1418,8 +1515,10 @@ function DesktopHeaderActions({
         <ModModeDropdown
           isModerator={isModerator}
           isYouTubeModerator={isYouTubeModerator}
+          isKickModerator={isKickModerator}
           modModeActive={modModeActive}
           youtubeModModeActive={youtubeModModeActive}
+          kickModModeActive={kickModModeActive}
           onSetMode={onSetModMode}
           containerRef={modModeDropdownRef}
           isOpen={modModeDropdownOpen}
@@ -1450,8 +1549,10 @@ function MobileHeaderMenu({
   showModToggle,
   isModerator,
   isYouTubeModerator,
+  isKickModerator,
   modModeActive,
   youtubeModModeActive,
+  kickModModeActive,
   onSetModMode,
   showModTools,
   onOpenModTools,
@@ -1465,8 +1566,10 @@ function MobileHeaderMenu({
   showModToggle: boolean;
   isModerator: boolean;
   isYouTubeModerator?: boolean;
+  isKickModerator?: boolean;
   modModeActive: boolean;
   youtubeModModeActive?: boolean;
+  kickModModeActive?: boolean;
   onSetModMode?: (mode: ModModeTarget) => void;
   showModTools: boolean;
   onOpenModTools?: () => void;
@@ -1514,8 +1617,10 @@ function MobileHeaderMenu({
             <MobileModModeSection
               isModerator={isModerator}
               isYouTubeModerator={isYouTubeModerator}
+              isKickModerator={isKickModerator}
               modModeActive={modModeActive}
               youtubeModModeActive={youtubeModModeActive}
+              kickModModeActive={kickModModeActive}
               onSetModMode={onSetModMode}
               onClose={onClose}
             />
@@ -1579,10 +1684,14 @@ export default function ChatHeader({
     modModeActive,
     isYouTubeModerator,
     youtubeModModeActive,
+    isKickModerator,
+    kickModModeActive,
     youtubeVideoId,
     onSetModMode,
   } = useModerationContext();
-  const showModToggle = Boolean(isModerator || isYouTubeModerator);
+  const showModToggle = Boolean(
+    isModerator || isYouTubeModerator || isKickModerator,
+  );
   const modModeDropdownRef = useRef<HTMLDivElement>(null);
   const [modModeDropdownOpen, setModModeDropdownOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
@@ -1664,8 +1773,10 @@ export default function ChatHeader({
             showModToggle={showModToggle}
             isModerator={isModerator}
             isYouTubeModerator={isYouTubeModerator}
+            isKickModerator={isKickModerator}
             modModeActive={modModeActive}
             youtubeModModeActive={youtubeModModeActive}
+            kickModModeActive={kickModModeActive}
             onSetModMode={onSetModMode}
             modModeDropdownRef={modModeDropdownRef}
             modModeDropdownOpen={modModeDropdownOpen}
@@ -1683,8 +1794,10 @@ export default function ChatHeader({
             showModToggle={showModToggle}
             isModerator={isModerator}
             isYouTubeModerator={isYouTubeModerator}
+            isKickModerator={isKickModerator}
             modModeActive={modModeActive}
             youtubeModModeActive={youtubeModModeActive}
+            kickModModeActive={kickModModeActive}
             onSetModMode={onSetModMode}
             showModTools={showModTools}
             onOpenModTools={onOpenModTools}

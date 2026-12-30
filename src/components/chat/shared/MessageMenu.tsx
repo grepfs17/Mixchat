@@ -1,6 +1,11 @@
 import { createPortal } from "react-dom";
 import type { TwitchMessage } from "../../../lib/types";
-import type { UnifiedEntry, TikTokMessage, YTMessage } from "../unified/types";
+import type {
+  UnifiedEntry,
+  TikTokMessage,
+  YTMessage,
+  KickMessage,
+} from "../unified/types";
 import {
   useModerationContext,
   type ModerationContextValue,
@@ -28,6 +33,7 @@ interface MessageMenuProps {
     channelId: string,
     username: string,
   ) => void;
+  onOpenKickTimeoutMenu?: (userId: string, username: string) => void;
   /**
    * Opens the Twitch timeout duration picker dialog for the given user.
    */
@@ -47,8 +53,10 @@ type MenuEntry = MenuItem | MenuDivider;
 interface NormalizedEntry {
   isTwitch: boolean;
   isYouTube: boolean;
+  isKick: boolean;
   chatMsg: TwitchMessage | null;
   ytMsg: YTMessage | null;
+  kickMsg: KickMessage | null;
   isSystemMessage: boolean | "" | undefined;
   author: string;
   authorAvatar?: string;
@@ -60,22 +68,29 @@ function normalizeEntry(entry: MessageMenuProps["entry"]): NormalizedEntry {
   const msg = isUnified ? entry.msg : entry;
   const isTwitch = source === "twitch";
   const isYouTube = source === "youtube";
+  const isKick = source === "kick";
   const chatMsg = isTwitch ? (msg as TwitchMessage) : null;
   const ytMsg = isYouTube ? (msg as YTMessage) : null;
+  const kickMsg = isKick ? (msg as KickMessage) : null;
   const ttMsg = source === "tiktok" ? (msg as TikTokMessage) : null;
 
   return {
     isTwitch,
     isYouTube,
+    isKick,
     chatMsg,
     ytMsg,
+    kickMsg,
     isSystemMessage: chatMsg?.messageType && chatMsg.messageType !== "chat",
     author: chatMsg
       ? chatMsg.author
       : ytMsg
         ? ytMsg.author
-        : ttMsg?.author || "Unknown",
-    authorAvatar: chatMsg?.authorAvatar || ytMsg?.authorAvatar,
+        : kickMsg
+          ? kickMsg.author
+          : ttMsg?.author || "Unknown",
+    authorAvatar:
+      chatMsg?.authorAvatar || ytMsg?.authorAvatar || kickMsg?.authorAvatar,
   };
 }
 
@@ -308,6 +323,90 @@ function buildYouTubeModerationItems(
   return items;
 }
 
+function buildKickModerationItems(
+  normalized: NormalizedEntry,
+  moderation: ModerationContextValue,
+  props: MessageMenuProps,
+  isMobile: boolean,
+): MenuEntry[] {
+  const { isKick, kickMsg } = normalized;
+  const {
+    isKickModerator,
+    isKickBroadcaster,
+    kickModModeActive,
+    compactActions,
+    keepModActionsVisible,
+    onBanKickUser,
+    onDeleteKickMessage,
+    onTimeoutKickUser,
+    onUntimeoutKickUser,
+  } = moderation;
+  const items: MenuEntry[] = [];
+  if (!isKick || !kickMsg || !isKickModerator) return items;
+
+  if (
+    (kickMsg.messageType === "ban" || kickMsg.messageType === "timeout") &&
+    kickMsg.targetUserId
+  ) {
+    items.push({ key: "kick-undo-divider", divider: true });
+    items.push({
+      key: "kick-undo",
+      label: "Remove timeout/ban",
+      onClick: () => {
+        onUntimeoutKickUser?.(kickMsg.targetUserId!, kickMsg.targetUsername);
+        props.onClose();
+      },
+    });
+    return items;
+  }
+
+  const canModerate = Boolean(
+    kickMsg &&
+    kickModModeActive &&
+    !kickMsg.isCurrentUser &&
+    !kickMsg.authorIsOwner &&
+    (!kickMsg.authorIsModerator || isKickBroadcaster) &&
+    kickMsg.messageType !== "ban" &&
+    kickMsg.messageType !== "timeout",
+  );
+  const inlineActionsVisible =
+    canModerate && (isMobile || !compactActions || keepModActionsVisible);
+  if (canModerate && !inlineActionsVisible) {
+    const userId = kickMsg.userId || kickMsg.authorId || "";
+    items.push({ key: "kick-mod-divider", divider: true });
+    items.push({
+      key: "kick-ban",
+      label: "Ban",
+      onClick: () => {
+        onBanKickUser?.(userId, kickMsg.author);
+        props.onClose();
+      },
+    });
+    items.push({
+      key: "kick-timeout",
+      label: "Timeout…",
+      onClick: () => {
+        if (props.onOpenKickTimeoutMenu && userId) {
+          props.onOpenKickTimeoutMenu(userId, kickMsg.author);
+        } else {
+          onTimeoutKickUser?.(userId, 300, kickMsg.author);
+        }
+        props.onClose();
+      },
+    });
+    items.push({
+      key: "kick-delete",
+      label: "Delete",
+      onClick: () => {
+        onDeleteKickMessage?.(kickMsg.id);
+        props.onClose();
+      },
+    });
+  }
+
+  return items;
+}
+
 export default function MessageMenu({
   x,
   y,
@@ -316,6 +415,7 @@ export default function MessageMenu({
   onCopy,
   onViewHistory,
   onOpenYouTubeTimeoutMenu,
+  onOpenKickTimeoutMenu,
   onOpenTwitchTimeoutMenu,
   onClose,
 }: MessageMenuProps) {
@@ -333,6 +433,7 @@ export default function MessageMenu({
         onCopy,
         onViewHistory,
         onOpenYouTubeTimeoutMenu,
+        onOpenKickTimeoutMenu,
         onOpenTwitchTimeoutMenu,
         onClose,
       },
@@ -350,6 +451,7 @@ export default function MessageMenu({
         onCopy,
         onViewHistory,
         onOpenYouTubeTimeoutMenu,
+        onOpenKickTimeoutMenu,
         onOpenTwitchTimeoutMenu,
         onClose,
       },
@@ -366,6 +468,24 @@ export default function MessageMenu({
         onCopy,
         onViewHistory,
         onOpenYouTubeTimeoutMenu,
+        onOpenKickTimeoutMenu,
+        onOpenTwitchTimeoutMenu,
+        onClose,
+      },
+      isMobile,
+    ),
+    ...buildKickModerationItems(
+      normalized,
+      moderation,
+      {
+        x,
+        y,
+        entry,
+        onReply,
+        onCopy,
+        onViewHistory,
+        onOpenYouTubeTimeoutMenu,
+        onOpenKickTimeoutMenu,
         onOpenTwitchTimeoutMenu,
         onClose,
       },

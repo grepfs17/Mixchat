@@ -1199,6 +1199,10 @@ img.emoji {
     color: var(--color-youtube, #ff2222);
     background: rgba(255, 34, 34, 0.1);
 }
+.mod-mode-item.active.kick {
+    color: var(--color-kick, #53fc18);
+    background: color-mix(in srgb, var(--color-kick, #53fc18) 12%, transparent);
+}
 .mod-mode-item.active.both {
     color: var(--color-green, #22c55e);
     background: rgba(34, 197, 94, 0.08);

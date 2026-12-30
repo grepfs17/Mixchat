@@ -1,6 +1,7 @@
 import {
   bumpEmoteMapVersion,
   notifyEmotesReloaded,
+  setEmotesKick,
   setEmotes7tv,
   setEmotesBttv,
   setEmotesFfz,
@@ -10,11 +11,14 @@ import {
   setEmoteAuthors,
   setLastUserId,
   lastUserId,
+  emotesKick,
   emotesTwitch,
 } from "./state";
 import { fetch7TVGlobalEmotes, fetch7TVEmotes, authors7tv } from "./7tv";
 import { fetchBTTVGlobalEmotes, fetchBTTVEmotes, authorsBttv } from "./bttv";
 import { fetchFFZGlobalEmotes, fetchFFZEmotes, authorsFfz } from "./ffz";
+import { fetch7TVKickEmotes, fetchKickNativeEmotes } from "./kick";
+import { getKickChannelInfo } from "../kickClient";
 import {
   fetchTwitchGlobalEmotes,
   fetchTwitchChannelEmotes,
@@ -25,7 +29,7 @@ import { migrateEmoteCachesFromLocalStorage } from "./emoteStorage";
 
 export type { EmotesBySource } from "./types";
 
-export { parseMessageWithEmotes } from "./parser";
+export { parseMessageWithEmotes, parseKickMessageContent } from "./parser";
 export { applyMentionColors } from "./parser";
 export { tokenizeThirdPartyEmotesForYoutube } from "./parser";
 export type { YoutubeEmoteToken } from "./parser";
@@ -79,14 +83,43 @@ export async function initializeEmotes(
   channelId: string,
   channelName: string,
   userId?: string,
+  kickSlug?: string,
 ): Promise<void> {
   await migrateEmoteCachesFromLocalStorage();
+
+  const kickPayload = kickSlug
+    ? getKickChannelInfo(kickSlug)
+        .then(async (channel) => {
+          const [kick7tv, native] = await Promise.all([
+            fetch7TVKickEmotes(String(channel.userId)).catch(() => ({})),
+            fetchKickNativeEmotes(kickSlug).catch(() => ({})),
+          ]);
+          return { emotes7tv: kick7tv, native };
+        })
+        .catch(() => ({
+          emotes7tv: {} as Record<string, string>,
+          native: {} as Record<string, string>,
+        }))
+    : Promise.resolve({
+        emotes7tv: {} as Record<string, string>,
+        native: {} as Record<string, string>,
+      });
 
   const stv7 = Promise.all([
     fetch7TVGlobalEmotes(),
     fetch7TVEmotes(channelId),
-  ]).then(([g, c]) => {
-    setEmotes7tv({ ...g, ...c });
+    kickPayload.then((k) => k.emotes7tv),
+  ]).then(([g, c, k]) => {
+    setEmotes7tv({ ...g, ...c, ...k });
+    bumpEmoteMapVersion();
+    notifyEmotesReloaded();
+  });
+
+  const kickNative = kickPayload.then(({ native }) => {
+    const hasNew = Object.keys(native).length > 0;
+    const hasOld = Object.keys(emotesKick).length > 0;
+    if (!hasNew && !hasOld) return;
+    setEmotesKick(native);
     bumpEmoteMapVersion();
     notifyEmotesReloaded();
   });
@@ -132,7 +165,7 @@ export async function initializeEmotes(
     notifyEmotesReloaded();
   });
 
-  await Promise.allSettled([stv7, bttv, ffz, twitch]);
+  await Promise.allSettled([stv7, bttv, ffz, twitch, kickNative]);
 
   setEmoteAuthors({
     ...authors7tv,

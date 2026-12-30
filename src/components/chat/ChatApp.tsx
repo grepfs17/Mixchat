@@ -6,6 +6,7 @@ import { usePinnedChatHighlight } from "../../hooks/chat/usePinnedChatHighlight"
 import ChatAppChrome from "./ChatAppChrome";
 import ChatAppContent, {
   shouldMountTikTokChat,
+  shouldMountKickChat,
   type YtConnectionState,
 } from "./ChatAppContent";
 import ThemeMascots from "./ThemeMascots";
@@ -435,6 +436,7 @@ export default function ChatApp(props: ChatAppStateProps) {
     ytError,
     showYoutubeSection,
     showTikTokSection,
+    showKickSection,
     chatSplitRatio,
     isDraggingChatSplit,
     ytMessages,
@@ -445,6 +447,9 @@ export default function ChatApp(props: ChatAppStateProps) {
     modModeActive,
     isYouTubeModerator,
     youtubeModModeActive,
+    isKickModerator,
+    isKickBroadcaster,
+    kickModModeActive,
     isFollowingChannelState,
     hypeTrain,
     setHypeTrain,
@@ -475,6 +480,10 @@ export default function ChatApp(props: ChatAppStateProps) {
     handleYtMessages,
     handleYtOptimisticMessage,
     handleYtOptimisticFailed,
+    handleKickDelete,
+    handleKickBan,
+    handleKickTimeout,
+    handleKickUntimeout,
     handleYtDelete,
     handleYtBan,
     handleYtTimeout,
@@ -552,6 +561,33 @@ export default function ChatApp(props: ChatAppStateProps) {
       });
     }
   }, [tiktokChatMounted]);
+
+  const [kickConnectionState, setKickConnectionState] =
+    useState<YtConnectionState>({
+      connected: false,
+      loading: true,
+      error: null,
+      reconnecting: false,
+    });
+  const handleKickConnectionChange = useCallback((state: YtConnectionState) => {
+    setKickConnectionState(state);
+  }, []);
+  const kickChatMounted = shouldMountKickChat(
+    isVodPlayback,
+    props.linkedKickSlug,
+    props.unifyChatEnabled,
+    showKickSection,
+  );
+  useEffect(() => {
+    if (!kickChatMounted) {
+      setKickConnectionState({
+        connected: false,
+        loading: false,
+        error: null,
+        reconnecting: false,
+      });
+    }
+  }, [kickChatMounted]);
 
   const showNotification = useCallback(
     (message: string, type: "success" | "error" | "info") => {
@@ -817,6 +853,13 @@ export default function ChatApp(props: ChatAppStateProps) {
       youtubeModModeActive,
       youtubeVideoId,
       youtubeOwnChannelId: youtubeSession?.userId ?? null,
+      isKickModerator,
+      isKickBroadcaster,
+      kickModModeActive,
+      onDeleteKickMessage: handleKickDelete,
+      onBanKickUser: handleKickBan,
+      onTimeoutKickUser: handleKickTimeout,
+      onUntimeoutKickUser: handleKickUntimeout,
       onDeleteMessage: handleDelete,
       onBanUser: handleBan,
       onTimeoutUser: handleTimeout,
@@ -843,6 +886,13 @@ export default function ChatApp(props: ChatAppStateProps) {
       youtubeModModeActive,
       youtubeVideoId,
       youtubeSession?.userId,
+      isKickModerator,
+      isKickBroadcaster,
+      kickModModeActive,
+      handleKickDelete,
+      handleKickBan,
+      handleKickTimeout,
+      handleKickUntimeout,
       handleDelete,
       handleBan,
       handleTimeout,
@@ -905,6 +955,8 @@ export default function ChatApp(props: ChatAppStateProps) {
           onYtConnectionChange={handleYtConnectionChange}
           ttConnectionState={ttConnectionState}
           onTtConnectionChange={handleTtConnectionChange}
+          kickConnectionState={kickConnectionState}
+          onKickConnectionChange={handleKickConnectionChange}
           messageInputRef={messageInputRef}
           unifiedInputRef={unifiedInputRef}
           onMentionUser={handleMentionUser}

@@ -37,6 +37,7 @@ export const SETTINGS_KEYS = [
   "mixchat_watched_streamers:v1",
   "mixchat_youtube_links:v1",
   "mixchat_tiktok_links:v1",
+  "mixchat_kick_links:v1",
   "mixchat_streamer_tools_enabled",
   "mixchat_ignored_users",
   "mixchat_mod_mode_targets",

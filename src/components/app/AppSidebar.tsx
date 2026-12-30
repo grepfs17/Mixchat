@@ -18,17 +18,75 @@ interface AppSidebarProps {
   favoriteChannels: string[];
   linkedYoutubeChannelIds: string[];
   linkedTikTokChannelIds: string[];
+  linkedKickChannelIds: string[];
   onToggleFavorite: (channelId: string) => void;
   onChannelSelect: (channelId: string) => void;
   onTwitchLogin: () => void;
   onTwitchLogout: () => void;
   onYoutubeLogin: () => void;
   onYoutubeLogout: () => void;
+  onKickLogin: () => void;
+  onKickLogout: () => void;
   onYoutubeDriveLogin: () => void;
   onManageWatchlist: () => void;
   onManageYoutubeLinks: () => void;
   onManageTikTokLinks: () => void;
+  onManageKickLinks: () => void;
   onGoHome: () => void;
+}
+
+interface PlatformSidebarProps {
+  youtubeConnected: boolean;
+  youtubeUser?: string;
+  onYoutubeLogin?: () => void;
+  onYoutubeLogout?: () => void;
+  onYoutubeDriveLogin: () => void;
+  onReauthYoutube: () => void;
+  kickConnected: boolean;
+  kickUser?: string;
+  onKickLogin?: () => void;
+  onKickLogout?: () => void;
+  onManageYoutubeLinks?: () => void;
+  onManageTikTokLinks?: () => void;
+  onManageKickLinks?: () => void;
+  hasYoutubeSession: boolean;
+  hasDriveScope: boolean;
+}
+
+function getPlatformSidebarProps(
+  sessions: AuthSessions,
+  handlers: {
+    onYoutubeLogin: () => void;
+    onYoutubeLogout: () => void;
+    onYoutubeDriveLogin: () => void;
+    onKickLogin: () => void;
+    onKickLogout: () => void;
+    onManageYoutubeLinks: () => void;
+    onManageTikTokLinks: () => void;
+    onManageKickLinks: () => void;
+  },
+): PlatformSidebarProps {
+  const disabled = IS_TWITCH_ONLY;
+  const youtube = disabled ? undefined : sessions.youtube;
+  const kick = disabled ? undefined : sessions.kick;
+  const noop = () => {};
+  return {
+    youtubeConnected: Boolean(youtube),
+    youtubeUser: youtube?.displayName,
+    onYoutubeLogin: disabled ? undefined : handlers.onYoutubeLogin,
+    onYoutubeLogout: disabled ? undefined : handlers.onYoutubeLogout,
+    onYoutubeDriveLogin: disabled ? noop : handlers.onYoutubeDriveLogin,
+    onReauthYoutube: disabled ? noop : handlers.onYoutubeLogin,
+    kickConnected: Boolean(kick),
+    kickUser: kick?.displayName,
+    onKickLogin: disabled ? undefined : handlers.onKickLogin,
+    onKickLogout: disabled ? undefined : handlers.onKickLogout,
+    onManageYoutubeLinks: disabled ? undefined : handlers.onManageYoutubeLinks,
+    onManageTikTokLinks: disabled ? undefined : handlers.onManageTikTokLinks,
+    onManageKickLinks: disabled ? undefined : handlers.onManageKickLinks,
+    hasYoutubeSession: Boolean(youtube),
+    hasDriveScope: Boolean(youtube?.hasDriveScope),
+  };
 }
 
 export default function AppSidebar({
@@ -44,18 +102,33 @@ export default function AppSidebar({
   favoriteChannels,
   linkedYoutubeChannelIds,
   linkedTikTokChannelIds,
+  linkedKickChannelIds,
   onToggleFavorite,
   onChannelSelect,
   onTwitchLogin,
   onTwitchLogout,
   onYoutubeLogin,
   onYoutubeLogout,
+  onKickLogin,
+  onKickLogout,
   onYoutubeDriveLogin,
   onManageWatchlist,
   onManageYoutubeLinks,
   onManageTikTokLinks,
+  onManageKickLinks,
   onGoHome,
 }: AppSidebarProps) {
+  const platformProps = getPlatformSidebarProps(sessions, {
+    onYoutubeLogin,
+    onYoutubeLogout,
+    onYoutubeDriveLogin,
+    onKickLogin,
+    onKickLogout,
+    onManageYoutubeLinks,
+    onManageTikTokLinks,
+    onManageKickLinks,
+  });
+
   return (
     <div
       data-sidebar-section
@@ -120,22 +193,12 @@ export default function AppSidebar({
         }}
         onTwitchLogin={onTwitchLogin}
         onTwitchLogout={onTwitchLogout}
-        youtubeConnected={IS_TWITCH_ONLY ? false : !!sessions.youtube}
-        youtubeUser={sessions.youtube?.displayName}
-        onYoutubeLogin={IS_TWITCH_ONLY ? undefined : onYoutubeLogin}
-        onYoutubeLogout={IS_TWITCH_ONLY ? undefined : onYoutubeLogout}
         onManageWatchlist={onManageWatchlist}
-        onManageYoutubeLinks={IS_TWITCH_ONLY ? undefined : onManageYoutubeLinks}
-        onManageTikTokLinks={IS_TWITCH_ONLY ? undefined : onManageTikTokLinks}
         linkedYoutubeChannelIds={linkedYoutubeChannelIds}
         linkedTikTokChannelIds={linkedTikTokChannelIds}
-        hasYoutubeSession={IS_TWITCH_ONLY ? false : !!sessions.youtube}
-        hasDriveScope={
-          IS_TWITCH_ONLY ? false : !!sessions.youtube?.hasDriveScope
-        }
-        onYoutubeDriveLogin={IS_TWITCH_ONLY ? () => {} : onYoutubeDriveLogin}
-        onReauthYoutube={IS_TWITCH_ONLY ? () => {} : onYoutubeLogin}
+        linkedKickChannelIds={linkedKickChannelIds}
         onGoHome={onGoHome}
+        {...platformProps}
       />
     </div>
   );

@@ -4,6 +4,8 @@ import UnifiedInput, { type UnifiedInputHandle } from "./shared/UnifiedInput";
 import MessageInput, { type MessageInputHandle } from "./shared/MessageInput";
 import YouTubeChat from "./shared/YouTubeChat";
 import TikTokChat from "./shared/TikTokChat";
+import KickChat from "./shared/KickChat";
+import KickMessageInput from "./shared/KickMessageInput";
 import UnifiedChat from "./unified";
 import SplitLayout from "./SplitLayout";
 import type {
@@ -13,7 +15,8 @@ import type {
 import type { ChatFont, TwitchMessage } from "../../lib/types";
 import { MAX_DISPLAYED_MESSAGES } from "../../lib/types";
 import { getUnmatchedTikTokOptimistic } from "../../lib/tiktokMessages";
-import type { TikTokMessage, YTMessage } from "./unified/types";
+import { getUnmatchedKickOptimistic } from "../../lib/kickTypes";
+import type { KickMessage, TikTokMessage, YTMessage } from "./unified/types";
 
 export interface YtConnectionState {
   connected: boolean;
@@ -137,6 +140,19 @@ function getDisplayTikTokMessages(
   return [...ttMessages, ...pending];
 }
 
+function getDisplayKickMessages(
+  isVodPlayback: boolean,
+  kickMessages: KickMessage[],
+  kickOptimisticMessages: KickMessage[],
+): KickMessage[] {
+  if (isVodPlayback) return [];
+  const pending = getUnmatchedKickOptimistic(
+    kickMessages,
+    kickOptimisticMessages,
+  );
+  return pending.length > 0 ? [...kickMessages, ...pending] : kickMessages;
+}
+
 interface YoutubeChatDisplay {
   ytConnectionState: YtConnectionState | undefined;
   ytLoading: boolean;
@@ -222,6 +238,19 @@ export function shouldMountTikTokChat(
   );
 }
 
+export function shouldMountKickChat(
+  isVodPlayback: boolean,
+  linkedKickSlug: string | null | undefined,
+  unifyChatEnabled: boolean | undefined,
+  showKickSection: boolean,
+): boolean {
+  return (
+    !isVodPlayback &&
+    Boolean(linkedKickSlug) &&
+    (Boolean(unifyChatEnabled) || showKickSection)
+  );
+}
+
 function hasYoutubeInput(
   linkedYoutubeUrl: string | undefined,
   youtubeVideoId: string | null | undefined,
@@ -240,6 +269,8 @@ interface ChatAppContentProps {
   onYtConnectionChange: (state: YtConnectionState) => void;
   ttConnectionState: YtConnectionState;
   onTtConnectionChange: (state: YtConnectionState) => void;
+  kickConnectionState: YtConnectionState;
+  onKickConnectionChange: (state: YtConnectionState) => void;
   messageInputRef: RefObject<MessageInputHandle | null>;
   unifiedInputRef: RefObject<UnifiedInputHandle | null>;
   onMentionUser: (username: string) => void;
@@ -288,140 +319,85 @@ function deriveVodDisplay(
   };
 }
 
-function UnifiedChatContent({
-  state,
-  appProps,
+function pickChatState<T>(
+  isVodPlayback: boolean,
+  key: string | null | undefined,
+  state: T | undefined,
+): T | undefined {
+  return !isVodPlayback && key ? state : undefined;
+}
+
+function HiddenUnifiedPlatformChats({
+  isVodPlayback,
+  linkedYoutubeUrl,
+  linkedKickSlug,
+  youtubeVideoId,
+  tiktokUsername,
+  showYoutubeSection,
+  selectedTwitchChannelName,
+  youtubeSession,
   ytConnectionState,
   onYtConnectionChange,
   ttConnectionState,
   onTtConnectionChange,
-  unifiedInputRef,
-  onMentionUser,
-  onOpenModTools,
-  onNotification,
-  showModTools,
-}: ChatAppContentProps) {
-  const {
-    linkedYoutubeUrl,
-    selectedTwitchChannelName,
-    selectedTwitchChannelDisplayName,
-    youtubeSession,
-    viewerCount,
-    onToggleSidebar,
-    onToggleStreamEmbed,
-  } = appProps;
-  const {
-    fontSize,
-    chatFont,
-    splitChatEnabled,
-    showDeletedMessages,
-    maxDisplayedMessages,
-    hideViewerCount,
-    sidebarVisible,
-    showStreamEmbed,
-    renderThirdPartyEmotesOnYoutube,
-    showEmoteAutocompleteOnYoutube,
-    markFirstMessages,
-    markFirstMessageChannels,
-    isOnOwnChannel,
-  } = resolveChatAppSettings(appProps);
-  const {
-    messages,
-    isLoading,
-    isTwitchChatConnected,
-    isVodPlayback,
-    activeVodId,
-    vodPlayerRef,
-    vodChatError,
-    downloadVod,
-    downloadVodChat,
-    selectedPlatforms,
-    setReplyingTo,
-    streamUptime,
-    streamStartedAt,
-    handleRefreshEmotes,
-    isRefreshingEmotes,
-    handleUpdateTitle,
-    handleUpdateCategory,
-    handleSearchCategories,
-    ignoredUsers,
-    ytMessages,
-    ytOptimisticMessages,
-    youtubeVideoId,
-    ytVideos,
-    selectYoutubeVideo,
-    showYoutubeSection,
-    handleYtMessages,
-    markYtMessageDeleted,
-    unifiedChatRef,
-    getYtMessageText,
-    ytLoading,
-    ytError,
-    tiktokUsername,
-    ttMessages,
-    ttOptimisticMessages,
-    handleTtMessages,
-    handleTtOptimisticMessage,
-    handleTtOptimisticFailed,
-    handleSendMessage,
-    replyingTo,
-    handleYtOptimisticMessage,
-    handleYtOptimisticFailed,
-    slowModeWaitTime,
-    followerModeMinutes,
-    isFollowingChannelState,
-  } = state;
-
-  const handleReply = useCallback(
-    (message: TwitchMessage) => setReplyingTo(message),
-    [setReplyingTo],
-  );
-
-  const getVodOffsetMs = useCallback(
-    () => readVodOffsetMs(vodPlayerRef),
-    [vodPlayerRef],
-  );
-
-  const markFirstMessagesActive = shouldMarkFirstMessages(
-    markFirstMessages,
-    markFirstMessageChannels,
-    selectedTwitchChannelName,
-  );
-
-  const display = deriveVodDisplay(state, viewerCount);
-  const displayMessages = display.messages;
-  const displayLoading = display.loading;
-  const displayStreamTitle = display.streamTitle;
-  const displayStreamGameName = display.streamGameName;
-  const displayStreamIsLive = display.streamIsLive;
-  const displayViewerCount = display.viewerCount;
-  const displayYtMessages = getDisplayYoutubeMessages(
-    isVodPlayback,
-    ytMessages,
-    ytOptimisticMessages,
-    getYtMessageText,
-  );
-  const displayTtMessages = getDisplayTikTokMessages(
-    isVodPlayback,
-    ttMessages,
-    ttOptimisticMessages,
-  );
-  const tiktokChatState =
-    !isVodPlayback && tiktokUsername ? ttConnectionState : undefined;
-  const youtubeChatDisplay = getYoutubeChatDisplay(
-    isVodPlayback,
-    linkedYoutubeUrl,
-    ytConnectionState,
-    ytLoading,
-    ytError,
-    isTwitchChatConnected,
-  );
-  const interactions = getLiveChatInteractions(
-    isVodPlayback,
-    handleReply,
-    onMentionUser,
-    streamUptime,
-  );
+  kickConnectionState,
+  onKickConnectionChange,
+  fontSize,
+  chatFont,
+  splitChatEnabled,
+  renderThirdPartyEmotesOnYoutube,
+  ytMessages,
+  handleYtMessages,
+  markYtMessageDeleted,
+  ttMessages,
+  handleTtMessages,
+  kickChatMounted,
+  kickChannel,
+  kickChannelLoading,
+  kickChannelError,
+  retryKickChannel,
+  kickMessages,
+  kickOptimisticMessages,
+  handleKickHistory,
+  handleKickMessage,
+  handleKickMessageDeleted,
+  handleKickUserBanned,
+}: {
+  isVodPlayback: boolean;
+  linkedYoutubeUrl?: string;
+  linkedKickSlug?: string;
+  youtubeVideoId: string | null;
+  tiktokUsername: string | null;
+  showYoutubeSection: boolean;
+  selectedTwitchChannelName: string;
+  youtubeSession?: import("../../lib/types").PlatformSession;
+  ytConnectionState: YtConnectionState;
+  onYtConnectionChange: (state: YtConnectionState) => void;
+  ttConnectionState: YtConnectionState;
+  onTtConnectionChange: (state: YtConnectionState) => void;
+  kickConnectionState: YtConnectionState;
+  onKickConnectionChange: (state: YtConnectionState) => void;
+  fontSize: number;
+  chatFont: ChatFont;
+  splitChatEnabled: boolean;
+  renderThirdPartyEmotesOnYoutube: boolean;
+  ytMessages: YTMessage[];
+  handleYtMessages: (messages: YTMessage[]) => void;
+  markYtMessageDeleted: (id: string, deletedByText?: string) => void;
+  ttMessages: TikTokMessage[];
+  handleTtMessages: (messages: TikTokMessage[]) => void;
+  kickChatMounted: boolean;
+  kickChannel: ChatAppState["kickChannel"];
+  kickChannelLoading: boolean;
+  kickChannelError: string | null;
+  retryKickChannel: () => void;
+  kickMessages: KickMessage[];
+  kickOptimisticMessages: KickMessage[];
+  handleKickHistory: ChatAppState["handleKickHistory"];
+  handleKickMessage: ChatAppState["handleKickMessage"];
+  handleKickMessageDeleted: ChatAppState["handleKickMessageDeleted"];
+  handleKickUserBanned: ChatAppState["handleKickUserBanned"];
+}) {
   const showHiddenYoutubeChat = shouldShowHiddenYoutubeChat(
     isVodPlayback,
     linkedYoutubeUrl,
@@ -432,14 +408,6 @@ function UnifiedChatContent({
     isVodPlayback,
     tiktokUsername,
   );
-  const youtubeInputAvailable = hasYoutubeInput(
-    linkedYoutubeUrl,
-    youtubeVideoId,
-  );
-  const unifiedChannelName = getUnifiedChannelName(selectedTwitchChannelName);
-  const viewerUsername = getViewerUsername(appProps.twitchSession);
-  const viewerDisplayName = getViewerDisplayName(appProps.twitchSession);
-
   return (
     <>
       {showHiddenYoutubeChat && youtubeVideoId && (
@@ -460,7 +428,6 @@ function UnifiedChatContent({
           />
         </div>
       )}
-
       {showHiddenTikTokChat && tiktokUsername && (
         <div style={{ display: "none" }} aria-hidden="true">
           <TikTokChat
@@ -475,123 +442,503 @@ function UnifiedChatContent({
           />
         </div>
       )}
+      {kickChatMounted && linkedKickSlug && (
+        <div style={{ display: "none" }} aria-hidden="true">
+          <KickChat
+            slug={linkedKickSlug}
+            channel={selectedTwitchChannelName}
+            channelInfo={kickChannel}
+            channelLoading={kickChannelLoading}
+            channelError={kickChannelError}
+            onRetryChannel={retryKickChannel}
+            messages={kickMessages}
+            optimisticMessages={kickOptimisticMessages}
+            onHistory={handleKickHistory}
+            onMessage={handleKickMessage}
+            onMessageDeleted={handleKickMessageDeleted}
+            onUserBanned={handleKickUserBanned}
+            onConnectionChange={onKickConnectionChange}
+            fontSize={fontSize}
+            chatFont={chatFont}
+            splitChatEnabled={splitChatEnabled}
+            enableLazyHistory={false}
+          />
+        </div>
+      )}
+    </>
+  );
+}
 
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          minHeight: 0,
-        }}
-      >
-        <ChatDisplay
-          messages={displayMessages}
-          isLoading={displayLoading}
-          vodMode={isVodPlayback}
-          vodError={vodChatError}
-          onDownloadVod={downloadVod}
-          onDownloadVodChat={downloadVodChat}
-          selectedPlatforms={selectedPlatforms}
-          onReply={interactions.onReply}
-          onMentionUser={interactions.onMentionUser}
-          channelName={selectedTwitchChannelName}
-          channelDisplayName={selectedTwitchChannelDisplayName}
-          streamTitle={displayStreamTitle}
-          streamGameName={displayStreamGameName}
-          isStreamLive={displayStreamIsLive}
-          streamUptime={interactions.streamUptime}
-          streamStartedAt={streamStartedAt}
-          vodId={activeVodId}
-          getVodOffsetMs={getVodOffsetMs}
-          onOpenVod={appProps.onOpenVod}
-          youtubeVideoId={youtubeVideoId}
-          viewerCount={displayViewerCount}
-          hideViewerCount={hideViewerCount}
-          onRefreshEmotes={handleRefreshEmotes}
-          isRefreshingEmotes={isRefreshingEmotes}
-          onToggleSidebar={onToggleSidebar}
-          sidebarVisible={sidebarVisible}
-          onCopyMessage={() => onNotification("Message copied!", "success")}
-          showStreamEmbed={showStreamEmbed}
-          onToggleStreamEmbed={onToggleStreamEmbed}
-          currentUserDisplayName={viewerDisplayName}
-          fontSize={fontSize}
-          chatFont={chatFont}
-          splitChatEnabled={splitChatEnabled}
-          onUpdateTitle={handleUpdateTitle}
-          onUpdateCategory={handleUpdateCategory}
-          onSearchCategories={handleSearchCategories}
-          youtubeVideos={ytVideos}
-          onSelectYoutubeVideo={selectYoutubeVideo}
-          ignoredUsers={ignoredUsers}
-          ytMessages={ytMessages}
-          showModTools={showModTools}
-          onOpenModTools={onOpenModTools}
-          subscriptionStatuses={state.subscriptionStatuses}
-          redemptionPubSubStatus={state.redemptionPubSubStatus}
-          isOnOwnChannel={isOnOwnChannel}
-          maxDisplayedMessages={maxDisplayedMessages}
-          markFirstMessages={markFirstMessagesActive}
-          unifiedChatSlot={
-            <UnifiedChat
-              ref={unifiedChatRef}
-              twitchMessages={displayMessages}
-              channelName={unifiedChannelName}
-              ytMessages={displayYtMessages}
-              ytConnectionState={youtubeChatDisplay.ytConnectionState}
-              ytLoading={youtubeChatDisplay.ytLoading}
-              ytError={youtubeChatDisplay.ytError}
-              ttMessages={displayTtMessages}
-              tiktokUsername={tiktokUsername}
-              ttConnectionState={tiktokChatState}
-              ttLoading={tiktokChatState?.loading ?? false}
-              ttError={tiktokChatState?.error ?? null}
-              twitchConnected={youtubeChatDisplay.twitchConnected}
-              onReply={interactions.onReply}
-              onMentionUser={interactions.onMentionUser}
-              onCopyMessage={() => onNotification("Message copied!", "success")}
-              currentUserDisplayName={viewerDisplayName}
-              fontSize={fontSize}
-              chatFont={chatFont}
-              splitChatEnabled={splitChatEnabled}
-              ignoredUsers={ignoredUsers}
-              showDeletedMessages={showDeletedMessages}
-              maxDisplayedMessages={maxDisplayedMessages}
-              renderThirdPartyEmotesOnYoutube={renderThirdPartyEmotesOnYoutube}
-              markFirstMessages={markFirstMessagesActive}
-              streamStartedAt={streamStartedAt}
-            />
-          }
-        />
-      </div>
+interface UnifiedChatSurfaceProps {
+  state: ChatAppState;
+  appProps: ChatAppStateProps;
+  display: ReturnType<typeof deriveVodDisplay>;
+  displayYtMessages: YTMessage[];
+  displayTtMessages: TikTokMessage[];
+  displayKickMessages: KickMessage[];
+  youtubeChatDisplay: ReturnType<typeof getYoutubeChatDisplay>;
+  interactions: LiveChatInteractions;
+  tiktokChatState?: YtConnectionState;
+  kickChatState?: YtConnectionState;
+  unifiedChannelName: string;
+  viewerDisplayName?: string;
+  markFirstMessagesActive: boolean;
+  getVodOffsetMs: () => number | null;
+  onNotification: (message: string, type: "success" | "error" | "info") => void;
+  onOpenModTools: () => void;
+  showModTools: boolean;
+  selectedTwitchChannelName: string;
+  selectedTwitchChannelDisplayName: string;
+  fontSize: number;
+  chatFont: ChatFont;
+  splitChatEnabled: boolean;
+  showDeletedMessages: boolean;
+  maxDisplayedMessages: number;
+  hideViewerCount: boolean;
+  sidebarVisible: boolean;
+  showStreamEmbed: boolean;
+  renderThirdPartyEmotesOnYoutube: boolean;
+  markFirstMessages: boolean;
+  isOnOwnChannel: boolean;
+  streamStartedAt?: Date | null;
+  linkedKickSlug?: string;
+  tiktokUsername: string | null;
+}
 
-      {!isVodPlayback && (
-        <UnifiedInput
-          ref={unifiedInputRef}
-          onSendMessage={handleSendMessage}
-          isLoading={isLoading}
-          replyingTo={replyingTo}
-          onCancelReply={() => setReplyingTo(undefined)}
-          chatMessages={messages}
-          currentUsername={viewerUsername}
-          onInputFocus={() => unifiedChatRef.current?.scrollToBottom()}
-          slowModeWaitTime={slowModeWaitTime}
-          followerModeMinutes={followerModeMinutes}
-          isFollowing={isFollowingChannelState}
-          channelName={selectedTwitchChannelName}
-          youtubeVideoId={youtubeVideoId}
-          ytChatMessages={ytMessages}
-          onOptimisticYoutube={handleYtOptimisticMessage}
-          onOptimisticYoutubeFailed={handleYtOptimisticFailed}
-          youtubeAvailable={youtubeInputAvailable}
-          youtubeAuthenticated={Boolean(youtubeSession)}
-          onYoutubeLogin={appProps.onYoutubeLogin}
+function UnifiedChatSurface(props: UnifiedChatSurfaceProps) {
+  const {
+    state,
+    appProps,
+    display,
+    displayYtMessages,
+    displayTtMessages,
+    displayKickMessages,
+    youtubeChatDisplay,
+    interactions,
+    tiktokChatState,
+    kickChatState,
+    unifiedChannelName,
+    viewerDisplayName,
+    markFirstMessagesActive,
+    getVodOffsetMs,
+    onNotification,
+    onOpenModTools,
+    showModTools,
+    selectedTwitchChannelName,
+    selectedTwitchChannelDisplayName,
+    fontSize,
+    chatFont,
+    splitChatEnabled,
+    showDeletedMessages,
+    maxDisplayedMessages,
+    hideViewerCount,
+    sidebarVisible,
+    showStreamEmbed,
+    renderThirdPartyEmotesOnYoutube,
+    markFirstMessages,
+    isOnOwnChannel,
+    streamStartedAt,
+    linkedKickSlug,
+    tiktokUsername,
+  } = props;
+
+  return (
+    <div
+      style={{
+        flex: 1,
+        display: "flex",
+        flexDirection: "column",
+        minHeight: 0,
+      }}
+    >
+      <ChatDisplay
+        messages={display.messages}
+        isLoading={display.loading}
+        vodMode={state.isVodPlayback}
+        vodError={state.vodChatError}
+        onDownloadVod={state.downloadVod}
+        onDownloadVodChat={state.downloadVodChat}
+        selectedPlatforms={state.selectedPlatforms}
+        onReply={interactions.onReply}
+        onMentionUser={interactions.onMentionUser}
+        channelName={selectedTwitchChannelName}
+        channelDisplayName={selectedTwitchChannelDisplayName}
+        streamTitle={display.streamTitle}
+        streamGameName={display.streamGameName}
+        isStreamLive={display.streamIsLive}
+        streamUptime={interactions.streamUptime}
+        streamStartedAt={streamStartedAt}
+        vodId={state.activeVodId}
+        getVodOffsetMs={getVodOffsetMs}
+        onOpenVod={appProps.onOpenVod}
+        youtubeVideoId={state.youtubeVideoId}
+        viewerCount={display.viewerCount}
+        hideViewerCount={hideViewerCount}
+        onRefreshEmotes={state.handleRefreshEmotes}
+        isRefreshingEmotes={state.isRefreshingEmotes}
+        onToggleSidebar={appProps.onToggleSidebar}
+        sidebarVisible={sidebarVisible}
+        onCopyMessage={() => onNotification("Message copied!", "success")}
+        showStreamEmbed={showStreamEmbed}
+        onToggleStreamEmbed={appProps.onToggleStreamEmbed}
+        currentUserDisplayName={viewerDisplayName}
+        fontSize={fontSize}
+        chatFont={chatFont}
+        splitChatEnabled={splitChatEnabled}
+        onUpdateTitle={state.handleUpdateTitle}
+        onUpdateCategory={state.handleUpdateCategory}
+        onSearchCategories={state.handleSearchCategories}
+        youtubeVideos={state.ytVideos}
+        onSelectYoutubeVideo={state.selectYoutubeVideo}
+        ignoredUsers={state.ignoredUsers}
+        ytMessages={state.ytMessages}
+        showModTools={showModTools}
+        onOpenModTools={onOpenModTools}
+        subscriptionStatuses={state.subscriptionStatuses}
+        redemptionPubSubStatus={state.redemptionPubSubStatus}
+        isOnOwnChannel={isOnOwnChannel}
+        maxDisplayedMessages={maxDisplayedMessages}
+        markFirstMessages={markFirstMessagesActive}
+        unifiedChatSlot={
+          <UnifiedChat
+            ref={state.unifiedChatRef}
+            twitchMessages={display.messages}
+            channelName={unifiedChannelName}
+            ytMessages={displayYtMessages}
+            ytConnectionState={youtubeChatDisplay.ytConnectionState}
+            ytLoading={youtubeChatDisplay.ytLoading}
+            ytError={youtubeChatDisplay.ytError}
+            ttMessages={displayTtMessages}
+            tiktokUsername={tiktokUsername}
+            ttConnectionState={tiktokChatState}
+            ttLoading={tiktokChatState?.loading ?? false}
+            ttError={tiktokChatState?.error ?? null}
+            kickMessages={displayKickMessages}
+            kickSlug={linkedKickSlug}
+            kickConnectionState={kickChatState}
+            kickLoading={kickChatState?.loading ?? false}
+            kickError={kickChatState?.error ?? null}
+            twitchConnected={youtubeChatDisplay.twitchConnected}
+            onReply={interactions.onReply}
+            onMentionUser={interactions.onMentionUser}
+            onCopyMessage={() => onNotification("Message copied!", "success")}
+            currentUserDisplayName={viewerDisplayName}
+            fontSize={fontSize}
+            chatFont={chatFont}
+            splitChatEnabled={splitChatEnabled}
+            ignoredUsers={state.ignoredUsers}
+            showDeletedMessages={showDeletedMessages}
+            maxDisplayedMessages={maxDisplayedMessages}
+            renderThirdPartyEmotesOnYoutube={renderThirdPartyEmotesOnYoutube}
+            markFirstMessages={markFirstMessagesActive}
+            streamStartedAt={streamStartedAt}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+function UnifiedChatInputArea({
+  state,
+  appProps,
+  unifiedInputRef,
+  viewerUsername,
+  youtubeInputAvailable,
+  isVodPlayback,
+  onNotification,
+  renderThirdPartyEmotesOnYoutube,
+  showEmoteAutocompleteOnYoutube,
+}: {
+  state: ChatAppState;
+  appProps: ChatAppStateProps;
+  unifiedInputRef: RefObject<UnifiedInputHandle | null>;
+  viewerUsername: string;
+  youtubeInputAvailable: boolean;
+  isVodPlayback: boolean;
+  onNotification: (message: string, type: "success" | "error" | "info") => void;
+  renderThirdPartyEmotesOnYoutube: boolean;
+  showEmoteAutocompleteOnYoutube: boolean;
+}) {
+  const { linkedKickSlug, kickSession, onKickLogin } = appProps;
+  if (isVodPlayback) return null;
+  const { kickChannel, kickMessages, youtubeVideoId, ytMessages } = state;
+  return (
+    <>
+      <UnifiedInput
+        ref={unifiedInputRef}
+        onSendMessage={state.handleSendMessage}
+        isLoading={state.isLoading}
+        replyingTo={state.replyingTo}
+        onCancelReply={() => state.setReplyingTo(undefined)}
+        chatMessages={state.messages}
+        currentUsername={viewerUsername}
+        onInputFocus={() => state.unifiedChatRef.current?.scrollToBottom()}
+        slowModeWaitTime={state.slowModeWaitTime}
+        followerModeMinutes={state.followerModeMinutes}
+        isFollowing={state.isFollowingChannelState}
+        channelName={appProps.selectedTwitchChannelName ?? ""}
+        youtubeVideoId={youtubeVideoId}
+        ytChatMessages={ytMessages}
+        onOptimisticYoutube={state.handleYtOptimisticMessage}
+        onOptimisticYoutubeFailed={state.handleYtOptimisticFailed}
+        youtubeAvailable={youtubeInputAvailable}
+        youtubeAuthenticated={Boolean(appProps.youtubeSession)}
+        onYoutubeLogin={appProps.onYoutubeLogin}
+        emoteAutocompleteMode={appProps.emoteAutocompleteMode}
+        showEmoteAutocompleteOnYoutube={
+          renderThirdPartyEmotesOnYoutube && showEmoteAutocompleteOnYoutube
+        }
+      />
+      {linkedKickSlug && kickSession && kickChannel && (
+        <KickMessageInput
+          slug={linkedKickSlug}
+          broadcasterUserId={kickChannel.userId}
+          chatMessages={kickMessages}
+          currentUsername={kickSession.username || kickSession.displayName}
           emoteAutocompleteMode={appProps.emoteAutocompleteMode}
-          showEmoteAutocompleteOnYoutube={
-            renderThirdPartyEmotesOnYoutube && showEmoteAutocompleteOnYoutube
-          }
+          onOptimisticMessage={state.handleKickOptimisticMessage}
+          onOptimisticFailed={state.handleKickOptimisticFailed}
+          onError={(message) => onNotification(message, "error")}
         />
       )}
+      {linkedKickSlug && !kickSession && onKickLogin && (
+        <div className="kick-readonly-bar">
+          <button
+            type="button"
+            className="kick-signin-btn"
+            onClick={onKickLogin}
+          >
+            Sign in with Kick to chat
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function UnifiedChatContent({
+  state,
+  appProps,
+  ytConnectionState,
+  onYtConnectionChange,
+  ttConnectionState,
+  onTtConnectionChange,
+  kickConnectionState,
+  onKickConnectionChange,
+  unifiedInputRef,
+  onMentionUser,
+  onOpenModTools,
+  onNotification,
+  showModTools,
+}: ChatAppContentProps) {
+  const {
+    linkedYoutubeUrl,
+    linkedKickSlug,
+    selectedTwitchChannelName = "",
+    selectedTwitchChannelDisplayName = "",
+    youtubeSession,
+    viewerCount,
+  } = appProps;
+  const {
+    fontSize,
+    chatFont,
+    splitChatEnabled,
+    showDeletedMessages,
+    maxDisplayedMessages,
+    hideViewerCount,
+    sidebarVisible,
+    showStreamEmbed,
+    renderThirdPartyEmotesOnYoutube,
+    showEmoteAutocompleteOnYoutube,
+    markFirstMessages,
+    markFirstMessageChannels,
+    isOnOwnChannel,
+  } = resolveChatAppSettings(appProps);
+  const {
+    isTwitchChatConnected,
+    isVodPlayback,
+    vodPlayerRef,
+    setReplyingTo,
+    streamUptime,
+    streamStartedAt,
+    ytMessages,
+    ytOptimisticMessages,
+    youtubeVideoId,
+    getYtMessageText,
+    ytLoading,
+    ytError,
+    tiktokUsername,
+    ttMessages,
+    ttOptimisticMessages,
+    showKickSection,
+    kickMessages,
+    kickOptimisticMessages,
+    kickChannel,
+    kickChannelLoading,
+    kickChannelError,
+    retryKickChannel,
+    handleKickHistory,
+    handleKickMessage,
+    handleKickMessageDeleted,
+    handleKickUserBanned,
+    handleTtMessages,
+    handleYtMessages,
+    markYtMessageDeleted,
+  } = state;
+
+  const handleReply = useCallback(
+    (message: TwitchMessage) => setReplyingTo(message),
+    [setReplyingTo],
+  );
+  const getVodOffsetMs = useCallback(
+    () => readVodOffsetMs(vodPlayerRef),
+    [vodPlayerRef],
+  );
+  const markFirstMessagesActive = shouldMarkFirstMessages(
+    markFirstMessages,
+    markFirstMessageChannels,
+    selectedTwitchChannelName,
+  );
+  const display = deriveVodDisplay(state, viewerCount);
+  const displayYtMessages = getDisplayYoutubeMessages(
+    isVodPlayback,
+    ytMessages,
+    ytOptimisticMessages,
+    getYtMessageText,
+  );
+  const displayTtMessages = getDisplayTikTokMessages(
+    isVodPlayback,
+    ttMessages,
+    ttOptimisticMessages,
+  );
+  const displayKickMessages = getDisplayKickMessages(
+    isVodPlayback,
+    kickMessages,
+    kickOptimisticMessages,
+  );
+  const tiktokChatState = pickChatState(
+    isVodPlayback,
+    tiktokUsername,
+    ttConnectionState,
+  );
+  const kickChatState = pickChatState(
+    isVodPlayback,
+    linkedKickSlug,
+    kickConnectionState,
+  );
+  const youtubeChatDisplay = getYoutubeChatDisplay(
+    isVodPlayback,
+    linkedYoutubeUrl,
+    ytConnectionState,
+    ytLoading,
+    ytError,
+    isTwitchChatConnected,
+  );
+  const interactions = getLiveChatInteractions(
+    isVodPlayback,
+    handleReply,
+    onMentionUser,
+    streamUptime,
+  );
+  const youtubeInputAvailable = hasYoutubeInput(
+    linkedYoutubeUrl,
+    youtubeVideoId,
+  );
+  const unifiedChannelName = getUnifiedChannelName(selectedTwitchChannelName);
+  const viewerUsername = getViewerUsername(appProps.twitchSession);
+  const viewerDisplayName = getViewerDisplayName(appProps.twitchSession);
+  const kickChatMounted = shouldMountKickChat(
+    isVodPlayback,
+    linkedKickSlug,
+    appProps.unifyChatEnabled,
+    showKickSection,
+  );
+
+  return (
+    <>
+      <HiddenUnifiedPlatformChats
+        isVodPlayback={isVodPlayback}
+        linkedYoutubeUrl={linkedYoutubeUrl}
+        linkedKickSlug={linkedKickSlug}
+        youtubeVideoId={youtubeVideoId}
+        tiktokUsername={tiktokUsername}
+        showYoutubeSection={state.showYoutubeSection}
+        selectedTwitchChannelName={selectedTwitchChannelName}
+        youtubeSession={youtubeSession}
+        ytConnectionState={ytConnectionState}
+        onYtConnectionChange={onYtConnectionChange}
+        ttConnectionState={ttConnectionState}
+        onTtConnectionChange={onTtConnectionChange}
+        kickConnectionState={kickConnectionState}
+        onKickConnectionChange={onKickConnectionChange}
+        fontSize={fontSize}
+        chatFont={chatFont}
+        splitChatEnabled={splitChatEnabled}
+        renderThirdPartyEmotesOnYoutube={renderThirdPartyEmotesOnYoutube}
+        ytMessages={ytMessages}
+        handleYtMessages={handleYtMessages}
+        markYtMessageDeleted={markYtMessageDeleted}
+        ttMessages={ttMessages}
+        handleTtMessages={handleTtMessages}
+        kickChatMounted={kickChatMounted}
+        kickChannel={kickChannel}
+        kickChannelLoading={kickChannelLoading}
+        kickChannelError={kickChannelError}
+        retryKickChannel={retryKickChannel}
+        kickMessages={kickMessages}
+        kickOptimisticMessages={kickOptimisticMessages}
+        handleKickHistory={handleKickHistory}
+        handleKickMessage={handleKickMessage}
+        handleKickMessageDeleted={handleKickMessageDeleted}
+        handleKickUserBanned={handleKickUserBanned}
+      />
+      <UnifiedChatSurface
+        state={state}
+        appProps={appProps}
+        display={display}
+        displayYtMessages={displayYtMessages}
+        displayTtMessages={displayTtMessages}
+        displayKickMessages={displayKickMessages}
+        youtubeChatDisplay={youtubeChatDisplay}
+        interactions={interactions}
+        tiktokChatState={tiktokChatState}
+        kickChatState={kickChatState}
+        unifiedChannelName={unifiedChannelName}
+        viewerDisplayName={viewerDisplayName}
+        markFirstMessagesActive={markFirstMessagesActive}
+        getVodOffsetMs={getVodOffsetMs}
+        onNotification={onNotification}
+        onOpenModTools={onOpenModTools}
+        showModTools={showModTools}
+        selectedTwitchChannelName={selectedTwitchChannelName}
+        selectedTwitchChannelDisplayName={selectedTwitchChannelDisplayName}
+        fontSize={fontSize}
+        chatFont={chatFont}
+        splitChatEnabled={splitChatEnabled}
+        showDeletedMessages={showDeletedMessages}
+        maxDisplayedMessages={maxDisplayedMessages}
+        hideViewerCount={hideViewerCount}
+        sidebarVisible={sidebarVisible}
+        showStreamEmbed={showStreamEmbed}
+        renderThirdPartyEmotesOnYoutube={renderThirdPartyEmotesOnYoutube}
+        markFirstMessages={markFirstMessagesActive}
+        isOnOwnChannel={isOnOwnChannel}
+        streamStartedAt={streamStartedAt}
+        linkedKickSlug={linkedKickSlug}
+        tiktokUsername={tiktokUsername}
+      />
+      <UnifiedChatInputArea
+        state={state}
+        appProps={appProps}
+        unifiedInputRef={unifiedInputRef}
+        viewerUsername={viewerUsername}
+        youtubeInputAvailable={youtubeInputAvailable}
+        isVodPlayback={isVodPlayback}
+        onNotification={onNotification}
+        renderThirdPartyEmotesOnYoutube={renderThirdPartyEmotesOnYoutube}
+        showEmoteAutocompleteOnYoutube={showEmoteAutocompleteOnYoutube}
+      />
     </>
   );
 }
@@ -602,6 +949,8 @@ function SplitChatContent({
   onYtConnectionChange,
   ttConnectionState,
   onTtConnectionChange,
+  kickConnectionState,
+  onKickConnectionChange,
   messageInputRef,
   onMentionUser,
   onOpenModTools,
@@ -610,6 +959,9 @@ function SplitChatContent({
 }: ChatAppContentProps) {
   const {
     linkedYoutubeUrl,
+    linkedKickSlug,
+    kickSession,
+    onKickLogin,
     selectedTwitchChannelName,
     selectedTwitchChannelDisplayName,
     twitchConnected,
@@ -673,6 +1025,20 @@ function SplitChatContent({
     showTikTokSection,
     ttOptimisticMessages,
     setShowTikTokSection,
+    showKickSection,
+    kickMessages,
+    kickOptimisticMessages,
+    kickChannel,
+    kickChannelLoading,
+    kickChannelError,
+    retryKickChannel,
+    setShowKickSection,
+    handleKickHistory,
+    handleKickMessage,
+    handleKickMessageDeleted,
+    handleKickUserBanned,
+    handleKickOptimisticMessage,
+    handleKickOptimisticFailed,
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
@@ -800,6 +1166,26 @@ function SplitChatContent({
       showYoutubeSection={isVodPlayback ? false : state.showYoutubeSection}
       linkedTikTokUsername={tiktokUsername ?? undefined}
       showTikTokSection={isVodPlayback ? false : showTikTokSection}
+      linkedKickSlug={linkedKickSlug}
+      showKickSection={isVodPlayback ? false : showKickSection}
+      kickChannel={kickChannel}
+      kickChannelLoading={kickChannelLoading}
+      kickChannelError={kickChannelError}
+      onRetryKickChannel={retryKickChannel}
+      kickSession={kickSession}
+      onKickLogin={onKickLogin}
+      kickMessages={kickMessages}
+      kickOptimisticMessages={kickOptimisticMessages}
+      kickLoading={kickConnectionState.loading}
+      kickError={kickConnectionState.error}
+      onSetShowKickSection={setShowKickSection}
+      onKickHistory={handleKickHistory}
+      onKickMessage={handleKickMessage}
+      onKickMessageDeleted={handleKickMessageDeleted}
+      onKickUserBanned={handleKickUserBanned}
+      onKickOptimisticMessage={handleKickOptimisticMessage}
+      onKickOptimisticFailed={handleKickOptimisticFailed}
+      onKickConnectionChange={onKickConnectionChange}
       isOnOwnChannel={isOnOwnChannel}
       chatSplitRatio={chatSplitRatio}
       isDraggingChatSplit={isDraggingChatSplit}

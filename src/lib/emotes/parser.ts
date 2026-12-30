@@ -1,5 +1,6 @@
 import DOMPurify, { type Config as DOMPurifyConfig } from "dompurify";
 import {
+  emotesKick,
   emotes7tv,
   emotesBttv,
   emotesFfz,
@@ -9,6 +10,7 @@ import {
   parseCache,
   MAX_PARSE_CACHE,
 } from "./state";
+import { kickEmoteUrl } from "../kick";
 import {
   applyEmoteEffects,
   createEmoteImg,
@@ -175,6 +177,12 @@ function lookupEmote(
     return {
       url: emotesFfz[word],
       provider: "FFZ",
+      author: emoteAuthors[word],
+    };
+  if (emotesKick[word])
+    return {
+      url: emotesKick[word],
+      provider: "Kick",
       author: emoteAuthors[word],
     };
   if (emotesTwitch[word])
@@ -481,6 +489,42 @@ function parseThirdPartyEmotes(text: string): string {
 
   flushPending();
   return parsedParts.join("");
+}
+
+const KICK_SINGLE_TOKEN_RE = /^\[emote:(\d+):([^\]]+)\]$/;
+
+/**
+ * Parse Kick message content: native `[emote:id:name]` tokens become Kick
+ * CDN emote images, while surrounding text goes through the shared 7TV /
+ * BTTV / FFZ pipeline (plus Kick channel/global word emotes).
+ */
+export function parseKickMessageContent(
+  text: string,
+  opts?: { mentionColors?: Map<string, string> },
+): string {
+  const cacheKey = `kick|v${emoteMapVersion}|${text}`;
+  const cached = parseCache.get(cacheKey);
+  if (cached !== undefined) {
+    return applyMentionColors(cached, opts?.mentionColors);
+  }
+  const parts = text.split(/(\[emote:\d+:[^\]]+\])/g);
+  const raw = parts
+    .map((part) => {
+      if (!part) return "";
+      const token = KICK_SINGLE_TOKEN_RE.exec(part);
+      if (token) {
+        return createEmoteImg(kickEmoteUrl(token[1]), token[2], "Kick");
+      }
+      return parseThirdPartyEmotes(part);
+    })
+    .join("");
+  const result = DOMPurify.sanitize(raw, DOMPURIFY_CONFIG) as unknown as string;
+  if (parseCache.size >= MAX_PARSE_CACHE) {
+    const firstKey = parseCache.keys().next().value;
+    if (firstKey !== undefined) parseCache.delete(firstKey);
+  }
+  parseCache.set(cacheKey, result);
+  return applyMentionColors(result, opts?.mentionColors);
 }
 
 /**

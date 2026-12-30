@@ -245,6 +245,11 @@
     box-shadow: var(--shadow-glow-youtube);
 }
 
+.player-type-btn.active-kick {
+    background: var(--color-kick);
+    color: #0b0b0b;
+}
+
 .youtube-stream-select {
     max-width: 170px;
     min-width: 0;

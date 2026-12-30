@@ -448,6 +448,10 @@
     color: #ff0000;
 }
 
+.chat-stats-user-platform.kick {
+    color: var(--color-kick, #53fc18);
+}
+
 .chat-stats-user-name {
     overflow: hidden;
     text-overflow: ellipsis;

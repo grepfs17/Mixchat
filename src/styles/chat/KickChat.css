@@ -1,0 +1,206 @@
+@import "../vars.css";
+
+.kick-chat-outer {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-white);
+}
+
+.kick-chat-container {
+    font-size: var(--chat-font-size, 13px);
+    font-family: var(--chat-font-family, inherit);
+    color: var(--color-text-white);
+    background: var(--color-bg-primary);
+    height: 100%;
+    overflow-y: auto;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    .kick-chat-container {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-border-medium) var(--color-bg-primary);
+    }
+}
+
+.kick-chat-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+.kick-chat-container::-webkit-scrollbar-track {
+    background: var(--color-bg-primary);
+}
+
+.kick-chat-container::-webkit-scrollbar-thumb {
+    background: var(--color-border-medium);
+    border-radius: 0;
+}
+
+.kick-chat-container::-webkit-scrollbar-thumb:hover {
+    background: var(--color-border-lighter);
+}
+
+.kick-chat-status {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-muted);
+}
+
+.kick-chat-error {
+    flex-direction: column;
+    padding: 20px;
+    text-align: center;
+    gap: 10px;
+}
+
+.kick-chat-reload-btn {
+    padding: 6px 14px;
+    background-color: var(--color-kick);
+    color: #0b0b0b;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.kick-chat-reload-btn:hover {
+    opacity: 0.85;
+}
+
+.kick-chat-error-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background-color: rgba(255, 60, 60, 0.15);
+    border-bottom: 1px solid
+        color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+    color: var(--color-text-muted);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.kick-chat-error-banner .kick-chat-reload-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.kick-chat-placeholder {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    text-align: center;
+    padding: 8px 0;
+}
+
+.kick-event-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 2px;
+}
+
+.kick-panel-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--color-bg-secondary);
+    border-bottom: 1px solid var(--color-border-dark);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.kick-panel-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+    color: var(--color-kick);
+    margin-right: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kick-panel-toolbar-btn {
+    background: none;
+    border: 1px solid var(--color-border-medium);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    padding: 3px 8px;
+    font-size: 11px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.kick-panel-toolbar-btn:hover {
+    color: var(--color-kick);
+    border-color: var(--color-kick);
+}
+
+.kick-readonly-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+    background: var(--color-bg-secondary);
+    border-top: 1px solid var(--color-border-dark);
+    flex-shrink: 0;
+}
+
+.kick-signin-btn {
+    background: var(--color-kick);
+    color: #0b0b0b;
+    border: none;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.kick-signin-btn:hover {
+    opacity: 0.85;
+}
+
+.kick-input .input-group.kick {
+    border-color: var(--color-kick);
+}
+
+.kick-message-textarea {
+    flex: 1;
+    min-width: 0;
+}
+
+.kick-send-button {
+    background: var(--color-kick);
+    color: #0b0b0b;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.kick-send-button:hover:not(:disabled) {
+    opacity: 0.85;
+}
+
+.kick-send-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}

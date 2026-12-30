@@ -45,6 +45,10 @@
     color: var(--color-tiktok);
 }
 
+.platform-tag.kick {
+    color: var(--color-kick);
+}
+
 /* FaYoutube's viewBox is 576x512, so a forced square box letterboxes it to
    ~12px tall and mushes the play cutout. Keep the wider aspect at full height. */
 .platform-tag.youtube svg {

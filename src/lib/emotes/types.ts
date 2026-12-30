@@ -36,6 +36,7 @@ export interface TwitchChannelEmotes {
 export interface EmotesBySource {
   twitchGlobal: Array<{ name: string; url: string }>;
   twitchChannels: TwitchChannelEmotes[];
+  kick?: Array<{ name: string; url: string }>;
   "7tv": Array<{ name: string; url: string }>;
   bttv: Array<{ name: string; url: string }>;
   ffz: Array<{ name: string; url: string }>;

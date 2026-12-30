@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { refreshTwitchAccessToken } from "../../lib/twitch";
 import { refreshYoutubeToken } from "../../lib/youtube";
+import { getKickEnv, refreshKickToken } from "../../lib/kickServer";
 import { checkRateLimit } from "../../lib/rateLimit";
 import { clientAddress } from "../../lib/clientAddress";
 import { isSecureRequest } from "../../lib/secureRequest";
@@ -145,6 +146,54 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           secure: isSecure,
           sameSite: "strict",
           maxAge: 365 * 24 * 60 * 60,
+          path: "/",
+        });
+      }
+    } else if (platform === "kick") {
+      if (IS_TWITCH_ONLY) return twitchOnlyResponse("Kick");
+
+      const refreshToken = cookies.get("kick_refresh_token")?.value;
+      if (!refreshToken) {
+        return new Response(
+          JSON.stringify({ error: "No refresh token available" }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      const { clientId, clientSecret, redirectUri } = getKickEnv();
+      if (!clientId) {
+        console.error("Missing Kick credentials in environment");
+        return new Response(
+          JSON.stringify({ error: "Server configuration error" }),
+          { status: 500, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      const tokenData = await refreshKickToken(
+        refreshToken,
+        clientId,
+        clientSecret,
+        redirectUri,
+      );
+      accessToken = tokenData.accessToken;
+      refreshTokenOut = tokenData.refreshToken;
+      expiresIn = tokenData.expiresIn;
+
+      if (accessToken) {
+        cookies.set("kick_token", accessToken, {
+          httpOnly: true,
+          secure: isSecure,
+          sameSite: "lax",
+          maxAge: expiresIn || 7200,
+          path: "/",
+        });
+      }
+      if (refreshTokenOut) {
+        cookies.set("kick_refresh_token", refreshTokenOut, {
+          httpOnly: true,
+          secure: isSecure,
+          sameSite: "strict",
+          maxAge: tokenData.refreshExpiresIn || 30 * 24 * 60 * 60,
           path: "/",
         });
       }

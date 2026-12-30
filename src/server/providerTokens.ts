@@ -11,8 +11,9 @@ import type { AstroCookies } from "astro";
 import { IS_DESKTOP, IS_TWITCH_ONLY } from "../lib/constants";
 import { refreshTwitchAccessToken } from "../lib/twitch";
 import { refreshYoutubeToken } from "../lib/youtube";
+import { getKickEnv, refreshKickToken } from "../lib/kickServer";
 
-export type RefreshablePlatform = "twitch" | "youtube";
+export type RefreshablePlatform = "twitch" | "youtube" | "kick";
 
 const REFRESH_COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
 
@@ -99,6 +100,40 @@ export async function refreshProviderAccessToken(
       });
     }
     return tokenData.access_token ?? null;
+  }
+
+  if (platform === "kick") {
+    if (IS_TWITCH_ONLY) return null;
+    const refreshToken = cookies.get("kick_refresh_token")?.value;
+    if (!refreshToken) return null;
+    const { clientId, clientSecret, redirectUri } = getKickEnv();
+    if (!clientId) return null;
+
+    const tokenData = await refreshKickToken(
+      refreshToken,
+      clientId,
+      clientSecret,
+      redirectUri,
+    );
+    if (tokenData.accessToken) {
+      cookies.set("kick_token", tokenData.accessToken, {
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: "lax",
+        maxAge: tokenData.expiresIn || 7200,
+        path: "/",
+      });
+    }
+    if (tokenData.refreshToken) {
+      cookies.set("kick_refresh_token", tokenData.refreshToken, {
+        httpOnly: true,
+        secure: isSecure,
+        sameSite: "strict",
+        maxAge: tokenData.refreshExpiresIn || 30 * 24 * 60 * 60,
+        path: "/",
+      });
+    }
+    return tokenData.accessToken ?? null;
   }
 
   return null;

@@ -10,6 +10,7 @@ const PLATFORM_COOKIES: Record<string, string[]> = {
   youtube: ["youtube_token", "youtube_refresh_token"],
   drive: ["drive_token", "drive_refresh_token"],
   twitch: ["twitch_token", "twitch_refresh_token"],
+  kick: ["kick_token", "kick_refresh_token"],
 };
 
 type LogoutPlatform = keyof typeof PLATFORM_COOKIES;

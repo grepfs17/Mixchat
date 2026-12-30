@@ -54,6 +54,8 @@ describe("POST /api/auth/logout", () => {
       "drive_refresh_token",
       "twitch_token",
       "twitch_refresh_token",
+      "kick_token",
+      "kick_refresh_token",
     ]);
   });
 

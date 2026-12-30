@@ -4,6 +4,7 @@ import { getAllEmotesOrganized, type EmotesBySource } from "../../lib/emotes";
 const EMPTY: EmotesBySource = {
   twitchGlobal: [],
   twitchChannels: [],
+  kick: [],
   "7tv": [],
   bttv: [],
   ffz: [],

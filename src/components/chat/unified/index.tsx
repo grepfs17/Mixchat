@@ -18,10 +18,13 @@ import { useModerationContext } from "../../../contexts/ModerationContext";
 import { UnifiedTwitchMessageItem } from "./UnifiedTwitchMessageItem";
 import { YouTubeMessageItem } from "./YouTubeMessageItem";
 import { TikTokMessageItem } from "./TikTokMessageItem";
+import { KickMessageItem } from "./KickMessageItem";
 import MessageMenu from "../shared/MessageMenu";
 import TwitchTimeoutDialog from "../shared/TwitchTimeoutDialog";
 import YouTubeTimeoutMenu from "../shared/YouTubeTimeoutMenu";
 import YouTubeTimeoutDialog from "../shared/YouTubeTimeoutDialog";
+import KickTimeoutDialog from "../shared/KickTimeoutDialog";
+import { getKickMessageText } from "../../../lib/kick";
 import EmoteTooltip from "../shared/EmoteTooltip";
 import ChatterHistoryOverlay from "../shared/ChatterHistoryOverlay";
 import ScrollToBottomButton from "../shared/ScrollToBottomButton";
@@ -31,6 +34,7 @@ import type {
   MessagePart,
   TikTokMessage,
   YTMessage,
+  KickMessage,
 } from "./types";
 import { getKey, getTime } from "./types";
 
@@ -39,6 +43,16 @@ interface UnifiedChatProps {
   ytMessages: YTMessage[];
   ttMessages?: TikTokMessage[];
   tiktokUsername?: string | null;
+  kickMessages?: KickMessage[];
+  kickSlug?: string | null;
+  kickConnectionState?: {
+    connected: boolean;
+    loading: boolean;
+    error: string | null;
+    reconnecting: boolean;
+  };
+  kickLoading?: boolean;
+  kickError?: string | null;
   channelName: string;
   ytConnectionState?: {
     connected: boolean;
@@ -78,6 +92,8 @@ export interface UnifiedChatHandle {
 }
 
 const EMPTY_STRING_ARRAY: string[] = [];
+const EMPTY_TIKTOK_MESSAGES: TikTokMessage[] = [];
+const EMPTY_KICK_MESSAGES: KickMessage[] = [];
 
 interface ChatEmptyStateInfo {
   title: string;
@@ -92,6 +108,8 @@ function getChatEmptyStateInfo({
   ytLoading,
   ttState,
   ttLoading,
+  kickState,
+  kickLoading,
 }: {
   channelName: string;
   twitchConnected?: boolean;
@@ -99,6 +117,8 @@ function getChatEmptyStateInfo({
   ytLoading?: boolean;
   ttState: UnifiedChatProps["ttConnectionState"];
   ttLoading?: boolean;
+  kickState?: UnifiedChatProps["kickConnectionState"];
+  kickLoading?: boolean;
 }): ChatEmptyStateInfo {
   const isTwitchConnecting = Boolean(channelName) && twitchConnected === false;
   const isYtConnecting =
@@ -113,12 +133,22 @@ function getChatEmptyStateInfo({
     !ttState.error &&
     (ttState.loading || ttState.reconnecting);
   const isTtSearching = !!ttLoading && !ttState?.connected;
+  const isKickConnecting =
+    !!kickState &&
+    !kickState.connected &&
+    !kickState.error &&
+    (kickState.loading || kickState.reconnecting);
+  const isKickSearching = !!kickLoading && !kickState?.connected;
   const isChatConnected =
-    twitchConnected === true || !!ytState?.connected || !!ttState?.connected;
+    twitchConnected === true ||
+    !!ytState?.connected ||
+    !!ttState?.connected ||
+    !!kickState?.connected;
   const hasConnectionInfo =
     twitchConnected !== undefined ||
     ytState !== undefined ||
-    ttState !== undefined;
+    ttState !== undefined ||
+    kickState !== undefined;
   const busy = hasConnectionInfo && !isChatConnected;
 
   if (isTwitchConnecting) {
@@ -138,6 +168,13 @@ function getChatEmptyStateInfo({
   if (isTtConnecting || isTtSearching) {
     return {
       title: "Connecting to TikTok chat\u2026",
+      detail: "Hang tight, messages will appear here in a moment.",
+      busy: true,
+    };
+  }
+  if (isKickConnecting || isKickSearching) {
+    return {
+      title: "Connecting to Kick chat\u2026",
       detail: "Hang tight, messages will appear here in a moment.",
       busy: true,
     };
@@ -217,11 +254,526 @@ function PlatformStatus({
   );
 }
 
+function buildUnifiedEntries(
+  twitchMessages: TwitchMessage[],
+  ytMessages: YTMessage[],
+  ttMessages: TikTokMessage[],
+  kickMessages: KickMessage[],
+  ignoredSet: Set<string>,
+  maxDisplayedMessages: number,
+): UnifiedEntry[] {
+  const keep = (author: string) => !ignoredSet.has(author.toLowerCase());
+  const tw: UnifiedEntry[] = twitchMessages.flatMap((m) =>
+    keep(m.author) ? [{ source: "twitch" as const, msg: m }] : [],
+  );
+  const yt: UnifiedEntry[] = ytMessages.flatMap((m) =>
+    keep(m.author) ? [{ source: "youtube" as const, msg: m }] : [],
+  );
+  const tt: UnifiedEntry[] = ttMessages.flatMap((m) =>
+    keep(m.author) ? [{ source: "tiktok" as const, msg: m }] : [],
+  );
+  const kick: UnifiedEntry[] = kickMessages.flatMap((m) =>
+    keep(m.author) ? [{ source: "kick" as const, msg: m }] : [],
+  );
+  const merged = [...tw, ...yt, ...tt, ...kick].sort(
+    (a, b) => getTime(a) - getTime(b),
+  );
+  return merged.length > maxDisplayedMessages
+    ? merged.slice(-maxDisplayedMessages)
+    : merged;
+}
+
+function mergeUnifiedEntries(
+  olderEntries: UnifiedEntry[],
+  entries: UnifiedEntry[],
+  ignoredSet: Set<string>,
+): UnifiedEntry[] {
+  if (olderEntries.length === 0) return entries;
+  const liveKeys = new Set(entries.map(getKey));
+  const older = olderEntries.filter(
+    (entry) =>
+      !liveKeys.has(getKey(entry)) &&
+      !ignoredSet.has(entry.msg.author.toLowerCase()),
+  );
+  if (older.length === 0) return entries;
+  return [...older, ...entries].sort((a, b) => getTime(a) - getTime(b));
+}
+
+function buildUnifiedFirstScanItems(entries: UnifiedEntry[]) {
+  return entries.map((entry) => ({
+    key: getKey(entry),
+    authorKey: `${entry.source}:${entry.msg.author.toLowerCase()}`,
+    timeMs: getTime(entry),
+    isPreloaded: entry.source === "twitch" ? entry.msg.isPreloaded : undefined,
+  }));
+}
+
+function getUnifiedEntryContent(entry: UnifiedEntry): string {
+  if (entry.source === "twitch") return (entry.msg as TwitchMessage).content;
+  if (entry.source === "tiktok") {
+    return (entry.msg as TikTokMessage).parts.map((p) => p.text ?? "").join("");
+  }
+  if (entry.source === "kick") {
+    return getKickMessageText(entry.msg as KickMessage);
+  }
+  return (entry.msg as YTMessage).parts
+    .map((p: MessagePart) =>
+      p.type === "text" ? (p.text ?? "") : (p.emojiText ?? p.alt ?? ""),
+    )
+    .join("");
+}
+
+function mapStoredUnifiedEntry(message: TwitchMessage): UnifiedEntry {
+  if (message.platform === "youtube") {
+    const stored = message as unknown as Record<string, unknown>;
+    const parts = stored.parts as YTMessage["parts"] | undefined;
+    return {
+      source: "youtube",
+      msg: {
+        ...stored,
+        timestamp:
+          message.timestamp instanceof Date
+            ? message.timestamp
+            : new Date(message.timestamp),
+        parts:
+          Array.isArray(parts) && parts.length > 0
+            ? parts
+            : [{ type: "text", text: String(stored.content ?? "") }],
+      } as YTMessage,
+    };
+  }
+  if (message.platform === "tiktok") {
+    const stored = message as unknown as Record<string, unknown>;
+    const parts = stored.parts as
+      Array<{ type?: string; text?: string }> | undefined;
+    return {
+      source: "tiktok",
+      msg: {
+        ...stored,
+        timestamp:
+          message.timestamp instanceof Date
+            ? message.timestamp
+            : new Date(message.timestamp),
+        parts:
+          Array.isArray(parts) && parts.length > 0
+            ? parts.map((p) => ({
+                type: "text" as const,
+                text: String(p?.text ?? ""),
+              }))
+            : [{ type: "text", text: String(stored.content ?? "") }],
+      } as TikTokMessage,
+    };
+  }
+  if (message.platform === "kick") {
+    const stored = message as unknown as Record<string, unknown>;
+    return {
+      source: "kick",
+      msg: {
+        ...(stored as unknown as KickMessage),
+        timestamp:
+          message.timestamp instanceof Date
+            ? message.timestamp
+            : new Date(message.timestamp),
+        platform: "kick",
+        content: String(stored.content ?? ""),
+        userId: stored.userId ?? stored.authorId,
+        authorId: stored.authorId ?? stored.userId,
+        messageType:
+          (stored.messageType as KickMessage["messageType"]) ?? "chat",
+      } as KickMessage,
+    };
+  }
+  return { source: "twitch", msg: message };
+}
+
+function UnifiedPlatformStatusBar({
+  twitchConnected,
+  ytState,
+  ytLoading,
+  ytError,
+  ttState,
+  ttLoading,
+  ttError,
+  kickState,
+  kickLoading,
+  kickError,
+}: {
+  twitchConnected?: boolean;
+  ytState: UnifiedChatProps["ytConnectionState"];
+  ytLoading?: boolean;
+  ytError?: string | null;
+  ttState?: UnifiedChatProps["ttConnectionState"];
+  ttLoading?: boolean;
+  ttError?: string | null;
+  kickState?: UnifiedChatProps["kickConnectionState"];
+  kickLoading?: boolean;
+  kickError?: string | null;
+}) {
+  return (
+    <div className="chat-status-bar">
+      <span
+        className={`platform-status${twitchConnected ? " platform-status--connected" : " platform-status--disconnected"}`}
+      >
+        <span className="platform-status-dot" />
+        <span className="platform-status-text">Twitch</span>
+      </span>
+      <PlatformStatus
+        label="YouTube"
+        connectedLabel="YouTube Live"
+        state={ytState}
+        loading={ytLoading}
+        error={ytError}
+      />
+      {ttState && (
+        <PlatformStatus
+          label="TikTok"
+          connectedLabel="TikTok Live"
+          state={ttState}
+          loading={ttLoading}
+          error={ttError}
+        />
+      )}
+      {kickState && (
+        <PlatformStatus
+          label="Kick"
+          connectedLabel="Kick Live"
+          state={kickState}
+          loading={kickLoading}
+          error={kickError}
+        />
+      )}
+    </div>
+  );
+}
+
+interface UnifiedRowContext {
+  renderedEntries: UnifiedEntry[];
+  currentUserDisplayName?: string;
+  mentionColors: ReturnType<typeof useMentionColorMap>;
+  markFirstMessages: boolean;
+  firstMessageIds: ReadonlySet<string>;
+  onReply?: (message: TwitchMessage) => void;
+  onCopyMessage?: () => void;
+  handleUsernameClick: (e: React.MouseEvent, author: string) => void;
+  handleTouchStart: (entry: UnifiedEntry) => void;
+  handleTouchEnd: (entry: UnifiedEntry) => void;
+  handleTouchMove: (e: React.TouchEvent) => void;
+  scrollToMessage: (id: string) => void;
+  setTwitchTimeoutDialog: (target: {
+    userId: string;
+    username: string;
+  }) => void;
+  setMessageMenu: (menu: { x: number; y: number; entry: UnifiedEntry }) => void;
+  setKickTimeoutDialog: (target: { userId: string; username: string }) => void;
+  setYtTimeoutDialog: (target: { channelId: string; username: string }) => void;
+  showDeletedMessages: boolean;
+  renderThirdPartyEmotesOnYoutube: boolean;
+}
+
+function UnifiedChatMessageRow({
+  entry,
+  index,
+  rowContext: ctx,
+}: {
+  entry: UnifiedEntry;
+  index: number;
+  rowContext: UnifiedRowContext;
+}) {
+  const showFirstMessage =
+    ctx.markFirstMessages && ctx.firstMessageIds.has(getKey(entry));
+  const onMessageMenu = (x: number, y: number, e: UnifiedEntry) =>
+    ctx.setMessageMenu({ x, y, entry: e });
+  const onUsernameClick = (e: React.MouseEvent, author: string) =>
+    ctx.handleUsernameClick(e, author);
+
+  if (entry.source === "twitch") {
+    return (
+      <UnifiedTwitchMessageItem
+        key={getKey(entry)}
+        entry={entry}
+        index={index}
+        entries={ctx.renderedEntries}
+        currentUserDisplayName={ctx.currentUserDisplayName}
+        mentionColors={ctx.mentionColors}
+        showFirstMessage={showFirstMessage}
+        onReply={ctx.onReply}
+        onCopyMessage={ctx.onCopyMessage}
+        onTimeoutMenu={(x, y, userId, username) =>
+          ctx.setTwitchTimeoutDialog({ userId, username })
+        }
+        onMessageMenu={onMessageMenu}
+        onUsernameClick={onUsernameClick}
+        onTouchStart={ctx.handleTouchStart}
+        onTouchEnd={ctx.handleTouchEnd}
+        onTouchMove={ctx.handleTouchMove}
+        onScrollToMessage={ctx.scrollToMessage}
+      />
+    );
+  }
+  if (entry.source === "tiktok") {
+    return (
+      <TikTokMessageItem
+        key={getKey(entry)}
+        entry={entry}
+        index={index}
+        showFirstMessage={showFirstMessage}
+        onTouchStart={ctx.handleTouchStart}
+        onTouchEnd={ctx.handleTouchEnd}
+        onTouchMove={ctx.handleTouchMove}
+        onContextMenu={onMessageMenu}
+        onUsernameClick={onUsernameClick}
+      />
+    );
+  }
+  if (entry.source === "kick") {
+    return (
+      <KickMessageItem
+        key={getKey(entry)}
+        entry={entry}
+        index={index}
+        showFirstMessage={showFirstMessage}
+        onTouchStart={ctx.handleTouchStart}
+        onTouchEnd={ctx.handleTouchEnd}
+        onTouchMove={ctx.handleTouchMove}
+        onContextMenu={onMessageMenu}
+        onUsernameClick={onUsernameClick}
+        onOpenTimeout={(userId, username) =>
+          ctx.setKickTimeoutDialog({ userId, username })
+        }
+        onScrollToMessage={ctx.scrollToMessage}
+      />
+    );
+  }
+  return (
+    <YouTubeMessageItem
+      key={getKey(entry)}
+      entry={entry}
+      index={index}
+      showFirstMessage={showFirstMessage}
+      onTouchStart={ctx.handleTouchStart}
+      onTouchEnd={ctx.handleTouchEnd}
+      onTouchMove={ctx.handleTouchMove}
+      onContextMenu={onMessageMenu}
+      onTimeoutMenu={(x, y, channelId, username) =>
+        ctx.setYtTimeoutDialog({ channelId, username })
+      }
+      onUsernameClick={onUsernameClick}
+      showDeletedMessages={ctx.showDeletedMessages}
+      renderThirdPartyEmotes={ctx.renderThirdPartyEmotesOnYoutube}
+    />
+  );
+}
+
+function hasUnifiedStatusBar(
+  twitchConnected: boolean | undefined,
+  ytState: UnifiedChatProps["ytConnectionState"],
+  ttState: UnifiedChatProps["ttConnectionState"],
+  kickState: UnifiedChatProps["kickConnectionState"],
+): boolean {
+  return (
+    ytState !== undefined ||
+    ttState !== undefined ||
+    kickState !== undefined ||
+    twitchConnected !== undefined
+  );
+}
+
+function orUndefined<T>(key: unknown, value: T | undefined): T | undefined {
+  return key ? value : undefined;
+}
+
+function isTwitchEntry(entry: UnifiedEntry): boolean {
+  return entry.source === "twitch";
+}
+
+function createTouchReplyHandler(
+  onReply?: (message: TwitchMessage) => void,
+): ((entry: UnifiedEntry) => void) | undefined {
+  if (!onReply) return undefined;
+  return (entry) => {
+    if (entry.source === "twitch") onReply(entry.msg as TwitchMessage);
+  };
+}
+
+function UnifiedChatOverlays({
+  emoteTooltip,
+  messageMenu,
+  chatterHistory,
+  twitchTimeoutDialog,
+  ytTimeoutMenu,
+  ytTimeoutDialog,
+  kickTimeoutDialog,
+  channelName,
+  onReply,
+  handleCopy,
+  handleViewHistory,
+  setTwitchTimeoutDialog,
+  setYtTimeoutMenu,
+  setYtTimeoutDialog,
+  setKickTimeoutDialog,
+  setMessageMenu,
+  setChatterHistory,
+}: {
+  emoteTooltip: {
+    url: string;
+    name: string;
+    source: string;
+    author?: string;
+    x: number;
+    y: number;
+  } | null;
+  messageMenu: { x: number; y: number; entry: UnifiedEntry } | null;
+  chatterHistory: {
+    author: string;
+    platform: Platform;
+    authorAvatar?: string;
+  } | null;
+  twitchTimeoutDialog: { userId: string; username: string } | null;
+  ytTimeoutMenu: {
+    x: number;
+    y: number;
+    channelId: string;
+    username: string;
+  } | null;
+  ytTimeoutDialog: { channelId: string; username: string } | null;
+  kickTimeoutDialog: { userId: string; username: string } | null;
+  channelName: string;
+  onReply?: (message: TwitchMessage) => void;
+  handleCopy: (entry: UnifiedEntry) => void;
+  handleViewHistory: (
+    author: string,
+    platform?: Platform,
+    authorAvatar?: string,
+  ) => void;
+  setTwitchTimeoutDialog: React.Dispatch<
+    React.SetStateAction<{ userId: string; username: string } | null>
+  >;
+  setYtTimeoutMenu: React.Dispatch<
+    React.SetStateAction<{
+      x: number;
+      y: number;
+      channelId: string;
+      username: string;
+    } | null>
+  >;
+  setYtTimeoutDialog: React.Dispatch<
+    React.SetStateAction<{ channelId: string; username: string } | null>
+  >;
+  setKickTimeoutDialog: React.Dispatch<
+    React.SetStateAction<{ userId: string; username: string } | null>
+  >;
+  setMessageMenu: React.Dispatch<
+    React.SetStateAction<{ x: number; y: number; entry: UnifiedEntry } | null>
+  >;
+  setChatterHistory: React.Dispatch<
+    React.SetStateAction<{
+      author: string;
+      platform: Platform;
+      authorAvatar?: string;
+    } | null>
+  >;
+}) {
+  const { onTimeoutUser, onTimeoutYouTubeUser, onTimeoutKickUser } =
+    useModerationContext();
+  return (
+    <>
+      {emoteTooltip && <EmoteTooltip {...emoteTooltip} />}
+
+      {messageMenu && (
+        <MessageMenu
+          x={messageMenu.x}
+          y={messageMenu.y}
+          entry={messageMenu.entry}
+          onReply={onReply}
+          onCopy={handleCopy}
+          onViewHistory={(author, avatar) =>
+            handleViewHistory(author, messageMenu.entry.source, avatar)
+          }
+          onOpenYouTubeTimeoutMenu={(x, y, channelId, username) =>
+            setYtTimeoutDialog({ channelId, username })
+          }
+          onOpenKickTimeoutMenu={(userId, username) =>
+            setKickTimeoutDialog({ userId, username })
+          }
+          onOpenTwitchTimeoutMenu={(userId, username) =>
+            setTwitchTimeoutDialog({ userId, username })
+          }
+          onClose={() => setMessageMenu(null)}
+        />
+      )}
+
+      {chatterHistory && (
+        <ChatterHistoryOverlay
+          author={chatterHistory.author}
+          platform={chatterHistory.platform}
+          authorAvatar={chatterHistory.authorAvatar}
+          channel={channelName}
+          onClose={() => setChatterHistory(null)}
+        />
+      )}
+
+      {twitchTimeoutDialog && (
+        <TwitchTimeoutDialog
+          userId={twitchTimeoutDialog.userId}
+          username={twitchTimeoutDialog.username}
+          onConfirm={(userId, seconds, username) => {
+            onTimeoutUser?.(userId, seconds, username);
+            setTwitchTimeoutDialog(null);
+          }}
+          onClose={() => setTwitchTimeoutDialog(null)}
+        />
+      )}
+
+      {ytTimeoutMenu && (
+        <YouTubeTimeoutMenu
+          channelId={ytTimeoutMenu.channelId}
+          username={ytTimeoutMenu.username}
+          x={ytTimeoutMenu.x}
+          y={ytTimeoutMenu.y}
+          onTimeout={(channelId, seconds, username) =>
+            onTimeoutYouTubeUser?.(channelId, seconds, username)
+          }
+          onClose={() => setYtTimeoutMenu(null)}
+        />
+      )}
+
+      {ytTimeoutDialog && (
+        <YouTubeTimeoutDialog
+          channelId={ytTimeoutDialog.channelId}
+          username={ytTimeoutDialog.username}
+          onConfirm={(channelId, seconds, username) => {
+            onTimeoutYouTubeUser?.(channelId, seconds, username);
+            setYtTimeoutDialog(null);
+          }}
+          onClose={() => setYtTimeoutDialog(null)}
+        />
+      )}
+
+      {kickTimeoutDialog && (
+        <KickTimeoutDialog
+          userId={kickTimeoutDialog.userId}
+          username={kickTimeoutDialog.username}
+          onConfirm={(userId, seconds, username) => {
+            onTimeoutKickUser?.(userId, seconds, username);
+            setKickTimeoutDialog(null);
+          }}
+          onClose={() => setKickTimeoutDialog(null)}
+        />
+      )}
+    </>
+  );
+}
+
 const UnifiedChat = ({
   twitchMessages,
   ytMessages,
-  ttMessages = [],
+  ttMessages = EMPTY_TIKTOK_MESSAGES,
   tiktokUsername,
+  kickMessages = EMPTY_KICK_MESSAGES,
+  kickSlug,
+  kickConnectionState,
+  kickLoading,
+  kickError,
   channelName,
   ytConnectionState,
   ytLoading,
@@ -245,21 +797,6 @@ const UnifiedChat = ({
   streamStartedAt = null,
   ref,
 }: UnifiedChatProps) => {
-  const {
-    isModerator,
-    modModeActive,
-    compactActions,
-    isYouTubeModerator,
-    youtubeModModeActive,
-    onDeleteMessage,
-    onBanUser,
-    onTimeoutUser,
-    onUntimeoutUser,
-    onWarnUser,
-    onDeleteYouTubeMessage,
-    onBanYouTubeUser,
-    onTimeoutYouTubeUser,
-  } = useModerationContext();
   const containerRef = useRef<HTMLDivElement>(null);
   const [emoteTooltip, setEmoteTooltip] = useState<{
     url: string;
@@ -280,6 +817,10 @@ const UnifiedChat = ({
   } | null>(null);
   const [ytTimeoutDialog, setYtTimeoutDialog] = useState<{
     channelId: string;
+    username: string;
+  } | null>(null);
+  const [kickTimeoutDialog, setKickTimeoutDialog] = useState<{
+    userId: string;
     username: string;
   } | null>(null);
   const [messageMenu, setMessageMenu] = useState<{
@@ -318,9 +859,15 @@ const UnifiedChat = ({
       }
       setTwitchTimeoutDialog(null);
       setYtTimeoutMenu(null);
+      setKickTimeoutDialog(null);
       setMessageMenu(null);
     };
-    if (messageMenu || ytTimeoutMenu || twitchTimeoutDialog) {
+    if (
+      messageMenu ||
+      ytTimeoutMenu ||
+      twitchTimeoutDialog ||
+      kickTimeoutDialog
+    ) {
       window.addEventListener("click", handleClick);
       window.addEventListener("contextmenu", handleClick);
     }
@@ -328,42 +875,32 @@ const UnifiedChat = ({
       window.removeEventListener("click", handleClick);
       window.removeEventListener("contextmenu", handleClick);
     };
-  }, [messageMenu, ytTimeoutMenu, twitchTimeoutDialog]);
+  }, [messageMenu, ytTimeoutMenu, twitchTimeoutDialog, kickTimeoutDialog]);
 
   const ignoredSet = useMemo(
     () => new Set(ignoredUsers.map((u) => u.toLowerCase())),
     [ignoredUsers],
   );
 
-  const entries: UnifiedEntry[] = useMemo(() => {
-    const tw: UnifiedEntry[] = twitchMessages.flatMap((m) =>
-      !ignoredSet.has(m.author.toLowerCase())
-        ? [{ source: "twitch" as const, msg: m }]
-        : [],
-    );
-    const yt: UnifiedEntry[] = ytMessages.flatMap((m) =>
-      !ignoredSet.has(m.author.toLowerCase())
-        ? [{ source: "youtube" as const, msg: m }]
-        : [],
-    );
-    const tt: UnifiedEntry[] = ttMessages.flatMap((m) =>
-      !ignoredSet.has(m.author.toLowerCase())
-        ? [{ source: "tiktok" as const, msg: m }]
-        : [],
-    );
-    const merged = [...tw, ...yt, ...tt].sort(
-      (a, b) => getTime(a) - getTime(b),
-    );
-    return merged.length > maxDisplayedMessages
-      ? merged.slice(-maxDisplayedMessages)
-      : merged;
-  }, [
-    twitchMessages,
-    ytMessages,
-    ttMessages,
-    ignoredSet,
-    maxDisplayedMessages,
-  ]);
+  const entries: UnifiedEntry[] = useMemo(
+    () =>
+      buildUnifiedEntries(
+        twitchMessages,
+        ytMessages,
+        ttMessages,
+        kickMessages,
+        ignoredSet,
+        maxDisplayedMessages,
+      ),
+    [
+      twitchMessages,
+      ytMessages,
+      ttMessages,
+      kickMessages,
+      ignoredSet,
+      maxDisplayedMessages,
+    ],
+  );
 
   // Older messages loaded from IndexedDB (both platforms), kept contiguous
   // with the live window so the timeline never shows a gap.
@@ -376,76 +913,20 @@ const UnifiedChat = ({
     timestampOf: getTime,
     isOptimistic: (entry) => entry.msg.optimistic === true,
     isEphemeral: (entry) => entry.msg.messageType === "automod",
-    mapStored: (message) => {
-      if (message.platform === "youtube") {
-        const stored = message as unknown as Record<string, unknown>;
-        const parts = stored.parts as YTMessage["parts"] | undefined;
-        return {
-          source: "youtube",
-          msg: {
-            ...stored,
-            timestamp:
-              message.timestamp instanceof Date
-                ? message.timestamp
-                : new Date(message.timestamp),
-            parts:
-              Array.isArray(parts) && parts.length > 0
-                ? parts
-                : [{ type: "text", text: String(stored.content ?? "") }],
-          } as YTMessage,
-        };
-      }
-      if (message.platform === "tiktok") {
-        const stored = message as unknown as Record<string, unknown>;
-        const parts = stored.parts as
-          Array<{ type?: string; text?: string }> | undefined;
-        return {
-          source: "tiktok",
-          msg: {
-            ...stored,
-            timestamp:
-              message.timestamp instanceof Date
-                ? message.timestamp
-                : new Date(message.timestamp),
-            parts:
-              Array.isArray(parts) && parts.length > 0
-                ? parts.map((p) => ({
-                    type: "text" as const,
-                    text: String(p?.text ?? ""),
-                  }))
-                : [{ type: "text", text: String(stored.content ?? "") }],
-          } as TikTokMessage,
-        };
-      }
-      return { source: "twitch", msg: message as TwitchMessage };
-    },
+    mapStored: mapStoredUnifiedEntry,
     maxHistory: maxDisplayedMessages,
     liveCap: maxDisplayedMessages,
   });
 
-  const renderedEntries = useMemo(() => {
-    if (olderEntries.length === 0) return entries;
-    const liveKeys = new Set(entries.map(getKey));
-    const older = olderEntries.filter(
-      (entry) =>
-        !liveKeys.has(getKey(entry)) &&
-        !ignoredSet.has(entry.msg.author.toLowerCase()),
-    );
-    if (older.length === 0) return entries;
-    return [...older, ...entries].sort((a, b) => getTime(a) - getTime(b));
-  }, [olderEntries, entries, ignoredSet]);
+  const renderedEntries = useMemo(
+    () => mergeUnifiedEntries(olderEntries, entries, ignoredSet),
+    [olderEntries, entries, ignoredSet],
+  );
 
   const streamStartMs = getStreamStartMs(streamStartedAt);
   const firstScanScope = firstScanScopeKey(channelName, streamStartMs);
   const firstScanItems = useMemo(
-    () =>
-      renderedEntries.map((entry) => ({
-        key: getKey(entry),
-        authorKey: `${entry.source}:${entry.msg.author.toLowerCase()}`,
-        timeMs: getTime(entry),
-        isPreloaded:
-          entry.source === "twitch" ? entry.msg.isPreloaded : undefined,
-      })),
+    () => buildUnifiedFirstScanItems(renderedEntries),
     [renderedEntries],
   );
   const firstMessageIds = useFirstMessageIds(
@@ -522,11 +1003,7 @@ const UnifiedChat = ({
 
   const { handleTouchStart, handleTouchEnd, handleTouchMove, handleCopy } =
     useChatTouchGestures<UnifiedEntry>({
-      onReply: onReply
-        ? (entry) => {
-            if (entry.source === "twitch") onReply(entry.msg as TwitchMessage);
-          }
-        : undefined,
+      onReply: createTouchReplyHandler(onReply),
       onLongPress: (entry) =>
         setMessageMenu({
           x: window.innerWidth / 2,
@@ -534,29 +1011,19 @@ const UnifiedChat = ({
           entry,
         }),
       onCopyMessage,
-      getContent: (entry) => {
-        if (entry.source === "twitch")
-          return (entry.msg as TwitchMessage).content;
-        if (entry.source === "tiktok") {
-          return (entry.msg as TikTokMessage).parts
-            .map((p) => p.text ?? "")
-            .join("");
-        }
-        return (entry.msg as YTMessage).parts
-          .map((p: MessagePart) =>
-            p.type === "text" ? (p.text ?? "") : (p.emojiText ?? p.alt ?? ""),
-          )
-          .join("");
-      },
-      canReply: (entry) => entry.source === "twitch",
+      getContent: getUnifiedEntryContent,
+      canReply: isTwitchEntry,
     });
 
   const ytState = ytConnectionState;
-  const ttState = tiktokUsername ? ttConnectionState : undefined;
-  const showStatusBar =
-    ytState !== undefined ||
-    ttState !== undefined ||
-    twitchConnected !== undefined;
+  const ttState = orUndefined(tiktokUsername, ttConnectionState);
+  const kickState = orUndefined(kickSlug, kickConnectionState);
+  const showStatusBar = hasUnifiedStatusBar(
+    twitchConnected,
+    ytState,
+    ttState,
+    kickState,
+  );
   const emptyState = getChatEmptyStateInfo({
     channelName,
     twitchConnected,
@@ -564,35 +1031,46 @@ const UnifiedChat = ({
     ytLoading,
     ttState,
     ttLoading,
+    kickState,
+    kickLoading,
   });
+
+  const rowContext: UnifiedRowContext = {
+    renderedEntries,
+    currentUserDisplayName,
+    mentionColors,
+    markFirstMessages,
+    firstMessageIds,
+    onReply,
+    onCopyMessage,
+    handleUsernameClick,
+    handleTouchStart,
+    handleTouchEnd,
+    handleTouchMove,
+    scrollToMessage,
+    setTwitchTimeoutDialog,
+    setMessageMenu,
+    setKickTimeoutDialog,
+    setYtTimeoutDialog,
+    showDeletedMessages,
+    renderThirdPartyEmotesOnYoutube,
+  };
 
   return (
     <div className="unified-chat-wrapper">
       {showStatusBar && (
-        <div className="chat-status-bar">
-          <span
-            className={`platform-status${twitchConnected ? " platform-status--connected" : " platform-status--disconnected"}`}
-          >
-            <span className="platform-status-dot" />
-            <span className="platform-status-text">Twitch</span>
-          </span>
-          <PlatformStatus
-            label="YouTube"
-            connectedLabel="YouTube Live"
-            state={ytState}
-            loading={ytLoading}
-            error={ytError}
-          />
-          {ttState && (
-            <PlatformStatus
-              label="TikTok"
-              connectedLabel="TikTok Live"
-              state={ttState}
-              loading={ttLoading}
-              error={ttError}
-            />
-          )}
-        </div>
+        <UnifiedPlatformStatusBar
+          twitchConnected={twitchConnected}
+          ytState={ytState}
+          ytLoading={ytLoading}
+          ytError={ytError}
+          ttState={ttState}
+          ttLoading={ttLoading}
+          ttError={ttError}
+          kickState={kickState}
+          kickLoading={kickLoading}
+          kickError={kickError}
+        />
       )}
       <div
         ref={containerRef}
@@ -605,71 +1083,14 @@ const UnifiedChat = ({
         }
       >
         {renderedEntries.length === 0 && <ChatEmptyState {...emptyState} />}
-        {renderedEntries.map((entry, index) => {
-          if (entry.source === "twitch") {
-            return (
-              <UnifiedTwitchMessageItem
-                key={getKey(entry)}
-                entry={entry}
-                index={index}
-                entries={renderedEntries}
-                currentUserDisplayName={currentUserDisplayName}
-                mentionColors={mentionColors}
-                showFirstMessage={
-                  markFirstMessages && firstMessageIds.has(getKey(entry))
-                }
-                onReply={onReply}
-                onCopyMessage={onCopyMessage}
-                onTimeoutMenu={(x, y, userId, username) =>
-                  setTwitchTimeoutDialog({ userId, username })
-                }
-                onMessageMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
-                onUsernameClick={(e, author) => handleUsernameClick(e, author)}
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
-                onTouchMove={handleTouchMove}
-                onScrollToMessage={scrollToMessage}
-              />
-            );
-          }
-          if (entry.source === "tiktok") {
-            return (
-              <TikTokMessageItem
-                key={getKey(entry)}
-                entry={entry}
-                index={index}
-                showFirstMessage={
-                  markFirstMessages && firstMessageIds.has(getKey(entry))
-                }
-                onTouchStart={handleTouchStart}
-                onTouchEnd={handleTouchEnd}
-                onTouchMove={handleTouchMove}
-                onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
-                onUsernameClick={(e, author) => handleUsernameClick(e, author)}
-              />
-            );
-          }
-          return (
-            <YouTubeMessageItem
-              key={getKey(entry)}
-              entry={entry}
-              index={index}
-              showFirstMessage={
-                markFirstMessages && firstMessageIds.has(getKey(entry))
-              }
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              onTouchMove={handleTouchMove}
-              onContextMenu={(x, y, e) => setMessageMenu({ x, y, entry: e })}
-              onTimeoutMenu={(x, y, channelId, username) =>
-                setYtTimeoutDialog({ channelId, username })
-              }
-              onUsernameClick={(e, author) => handleUsernameClick(e, author)}
-              showDeletedMessages={showDeletedMessages}
-              renderThirdPartyEmotes={renderThirdPartyEmotesOnYoutube}
-            />
-          );
-        })}
+        {renderedEntries.map((entry, index) => (
+          <UnifiedChatMessageRow
+            key={getKey(entry)}
+            entry={entry}
+            index={index}
+            rowContext={rowContext}
+          />
+        ))}
       </div>
 
       {!isAtBottom && (
@@ -679,74 +1100,25 @@ const UnifiedChat = ({
         />
       )}
 
-      {emoteTooltip && <EmoteTooltip {...emoteTooltip} />}
-
-      {messageMenu && (
-        <MessageMenu
-          x={messageMenu.x}
-          y={messageMenu.y}
-          entry={messageMenu.entry}
-          onReply={onReply}
-          onCopy={handleCopy}
-          onViewHistory={(author, avatar) =>
-            handleViewHistory(author, messageMenu.entry.source, avatar)
-          }
-          onOpenYouTubeTimeoutMenu={(x, y, channelId, username) =>
-            setYtTimeoutDialog({ channelId, username })
-          }
-          onOpenTwitchTimeoutMenu={(userId, username) =>
-            setTwitchTimeoutDialog({ userId, username })
-          }
-          onClose={() => setMessageMenu(null)}
-        />
-      )}
-
-      {chatterHistory && (
-        <ChatterHistoryOverlay
-          author={chatterHistory.author}
-          platform={chatterHistory.platform}
-          authorAvatar={chatterHistory.authorAvatar}
-          channel={channelName}
-          onClose={() => setChatterHistory(null)}
-        />
-      )}
-
-      {twitchTimeoutDialog && (
-        <TwitchTimeoutDialog
-          userId={twitchTimeoutDialog.userId}
-          username={twitchTimeoutDialog.username}
-          onConfirm={(userId, seconds, username) => {
-            onTimeoutUser?.(userId, seconds, username);
-            setTwitchTimeoutDialog(null);
-          }}
-          onClose={() => setTwitchTimeoutDialog(null)}
-        />
-      )}
-
-      {ytTimeoutMenu && (
-        <YouTubeTimeoutMenu
-          channelId={ytTimeoutMenu.channelId}
-          username={ytTimeoutMenu.username}
-          x={ytTimeoutMenu.x}
-          y={ytTimeoutMenu.y}
-          onTimeout={(channelId, seconds, username) =>
-            onTimeoutYouTubeUser?.(channelId, seconds, username)
-          }
-          onClose={() => setYtTimeoutMenu(null)}
-        />
-      )}
-
-      {ytTimeoutDialog && (
-        <YouTubeTimeoutDialog
-          channelId={ytTimeoutDialog.channelId}
-          username={ytTimeoutDialog.username}
-          onConfirm={(channelId, seconds, username) => {
-            onTimeoutYouTubeUser?.(channelId, seconds, username);
-            setYtTimeoutDialog(null);
-          }}
-          onClose={() => setYtTimeoutDialog(null)}
-        />
-      )}
+      <UnifiedChatOverlays
+        emoteTooltip={emoteTooltip}
+        messageMenu={messageMenu}
+        chatterHistory={chatterHistory}
+        twitchTimeoutDialog={twitchTimeoutDialog}
+        ytTimeoutMenu={ytTimeoutMenu}
+        ytTimeoutDialog={ytTimeoutDialog}
+        kickTimeoutDialog={kickTimeoutDialog}
+        channelName={channelName}
+        onReply={onReply}
+        handleCopy={handleCopy}
+        handleViewHistory={handleViewHistory}
+        setTwitchTimeoutDialog={setTwitchTimeoutDialog}
+        setYtTimeoutMenu={setYtTimeoutMenu}
+        setYtTimeoutDialog={setYtTimeoutDialog}
+        setKickTimeoutDialog={setKickTimeoutDialog}
+        setMessageMenu={setMessageMenu}
+        setChatterHistory={setChatterHistory}
+      />
     </div>
   );
 };

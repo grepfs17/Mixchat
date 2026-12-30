@@ -311,3 +311,7 @@
 .history-platform-icon--youtube {
     color: #ff0000;
 }
+
+.history-platform-icon--kick {
+    color: var(--color-kick, #53fc18);
+}

@@ -1,4 +1,4 @@
-export type AuthPlatform = "twitch" | "youtube";
+export type AuthPlatform = "twitch" | "youtube" | "kick";
 
 export function listenForOAuthSession(
   platform: AuthPlatform,

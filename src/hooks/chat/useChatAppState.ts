@@ -38,12 +38,15 @@ import {
   useStreamInfo,
   useYouTubeSync,
   useTikTokSync,
+  useKickSync,
+  useKickModeration,
   useModeration,
   useChatMessages,
   useAutomodState,
   useLiveEvents,
   useYouTubeModeration,
 } from "./chatAppStateHelpers";
+import { useKickChannel } from "./useKickChannel";
 import { setAutomodIds } from "./automodIds";
 
 export interface ChatAppStateProps {
@@ -54,6 +57,9 @@ export interface ChatAppStateProps {
   twitchSession?: PlatformSession;
   linkedYoutubeUrl?: string;
   linkedTikTokUsername?: string;
+  linkedKickSlug?: string;
+  kickSession?: PlatformSession;
+  onKickLogin?: () => void;
   youtubeSession?: PlatformSession;
   unifyChatEnabled?: boolean;
   compactActions?: boolean;
@@ -126,6 +132,8 @@ export function useChatAppState({
   selectedTwitchChannelDisplayName = "",
   twitchSession,
   linkedTikTokUsername = undefined,
+  linkedKickSlug = undefined,
+  kickSession,
   youtubeSession,
   unifyChatEnabled = false,
   mentionSoundEnabled = true,
@@ -240,6 +248,57 @@ export function useChatAppState({
     selectedTwitchChannelName,
     unifyChatEnabled,
     unifiedChatRef,
+  });
+
+  const {
+    kickChannel,
+    kickChannelLoading,
+    kickChannelError,
+    retryKickChannel,
+  } = useKickChannel(linkedKickSlug ?? null);
+
+  const {
+    kickSlug,
+    showKickSection,
+    kickMessages,
+    kickOptimisticMessages,
+    setShowKickSection,
+    handleKickHistory,
+    handleKickMessage,
+    handleKickMessageDeleted,
+    handleKickUserBanned,
+    handleKickOptimisticMessage,
+    handleKickOptimisticFailed,
+    recordKickModeration,
+    markKickMessageDeleted,
+    markKickUserMessagesDeleted,
+  } = useKickSync({
+    linkedKickSlug: linkedKickSlug ?? null,
+    selectedTwitchChannelName,
+    kickSession,
+    unifyChatEnabled,
+    unifiedChatRef,
+    showDeletedMessages,
+  });
+
+  const {
+    isKickModerator,
+    isKickBroadcaster,
+    kickModModeActive,
+    handleKickDelete,
+    handleKickBan,
+    handleKickTimeout,
+    handleKickUntimeout,
+  } = useKickModeration({
+    kickSession,
+    kickChannel,
+    kickMessages,
+    modModeTarget,
+    setNotification,
+    notificationIdRef,
+    onLocalDelete: markKickMessageDeleted,
+    onLocalUserMessagesDeleted: markKickUserMessagesDeleted,
+    onRecordModeration: recordKickModeration,
   });
 
   const {
@@ -427,6 +486,7 @@ export function useChatAppState({
             selectedTwitchChannel,
             selectedTwitchChannelName,
             twitchSession?.userId,
+            linkedKickSlug ?? undefined,
           ),
           initializeBadges(
             selectedTwitchChannel,
@@ -458,6 +518,7 @@ export function useChatAppState({
     selectedTwitchChannel,
     twitchSession?.userId,
     twitchSession?.accessToken,
+    linkedKickSlug,
   ]);
 
   // Auto-refresh emotes every 3 hours in the background.
@@ -477,6 +538,7 @@ export function useChatAppState({
           selectedTwitchChannel,
           selectedTwitchChannelName,
           twitchSession.userId,
+          linkedKickSlug ?? undefined,
         );
       } catch (err) {
         console.error("[emotes] Auto-refresh failed:", err);
@@ -502,7 +564,12 @@ export function useChatAppState({
       clearTimeout(timer);
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [selectedTwitchChannelName, selectedTwitchChannel, twitchSession?.userId]);
+  }, [
+    selectedTwitchChannelName,
+    selectedTwitchChannel,
+    twitchSession?.userId,
+    linkedKickSlug,
+  ]);
 
   const {
     isConnected: isTwitchChatConnected,
@@ -649,7 +716,8 @@ export function useChatAppState({
       twitchSession,
       replyingTo,
       unifyChatEnabled,
-      selectedTwitchChannelName,
+      handleModCommand,
+      setMessages,
     ],
   );
 
@@ -662,13 +730,19 @@ export function useChatAppState({
         selectedTwitchChannel,
         selectedTwitchChannelName,
         twitchSession?.userId,
+        linkedKickSlug ?? undefined,
       );
     } catch (err) {
       console.error("Failed to reinitialize emotes:", err);
     } finally {
       setIsRefreshingEmotes(false);
     }
-  }, [selectedTwitchChannel, selectedTwitchChannelName, twitchSession?.userId]);
+  }, [
+    selectedTwitchChannel,
+    selectedTwitchChannelName,
+    twitchSession?.userId,
+    linkedKickSlug,
+  ]);
 
   // DEV ONLY: expose helper to inject test messages and trigger banners
   useEffect(() => {
@@ -844,6 +918,14 @@ export function useChatAppState({
     showTikTokSection,
     ttMessages,
     ttOptimisticMessages,
+    kickSlug,
+    showKickSection,
+    kickMessages,
+    kickOptimisticMessages,
+    kickChannel,
+    kickChannelLoading,
+    kickChannelError,
+    retryKickChannel,
     badgesReady,
     isModerator,
     isLeadModerator,
@@ -852,6 +934,9 @@ export function useChatAppState({
     modModeActive,
     isYouTubeModerator,
     youtubeModModeActive,
+    isKickModerator,
+    isKickBroadcaster,
+    kickModModeActive,
     youtubeOwnChannelId: youtubeSession?.userId ?? null,
     isFollowingChannelState,
     hypeTrain,
@@ -863,6 +948,7 @@ export function useChatAppState({
     setReplyingTo,
     setShowYoutubeSection,
     setShowTikTokSection,
+    setShowKickSection,
     setIsDraggingChatSplit,
     setManualVideoId,
     selectYoutubeVideo,
@@ -893,6 +979,16 @@ export function useChatAppState({
     handleTtMessages,
     handleTtOptimisticMessage,
     handleTtOptimisticFailed,
+    handleKickHistory,
+    handleKickMessage,
+    handleKickMessageDeleted,
+    handleKickUserBanned,
+    handleKickOptimisticMessage,
+    handleKickOptimisticFailed,
+    handleKickDelete,
+    handleKickBan,
+    handleKickTimeout,
+    handleKickUntimeout,
     handleYtDelete,
     handleYtBan,
     handleYtTimeout,

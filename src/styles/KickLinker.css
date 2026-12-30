@@ -1,0 +1,75 @@
+.ytlinker-manager.kick-linker .ytlinker-add-button {
+    background: var(--color-kick);
+    color: #0b0b0b;
+}
+
+.ytlinker-manager.kick-linker .ytlinker-add-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-kick) 82%, white);
+}
+
+.ytlinker-manager.kick-linker .ytlinker-item-url:hover {
+    color: var(--color-kick);
+}
+
+.icon-button.kick-icon-btn {
+    color: var(--color-kick);
+}
+
+.icon-button.kick-icon-btn:hover {
+    color: color-mix(in srgb, var(--color-kick) 80%, white);
+    border-color: var(--color-kick);
+}
+
+.channel-item-kick-badge {
+    position: absolute;
+    bottom: -3px;
+    right: -3px;
+    color: var(--color-kick);
+    background: var(--color-bg-primary);
+    border-radius: var(--radius-full);
+    line-height: 1;
+}
+
+.platform-card.kick {
+    flex-shrink: 0;
+}
+
+.platform-card.kick .platform-card-header {
+    background: color-mix(in srgb, var(--color-kick) 7%, transparent);
+}
+
+.platform-brand-icon.kick {
+    color: var(--color-kick);
+}
+
+.account-avatar--kick {
+    color: var(--color-kick);
+    background: color-mix(in srgb, var(--color-kick) 14%, var(--color-bg-tertiary));
+}
+
+.login-btn.kick-btn {
+    background: var(--color-kick);
+    color: #0b0b0b;
+    border: none;
+}
+
+.login-btn.kick-btn:hover {
+    transform: translateY(-2px);
+    opacity: 1;
+}
+
+.kick-user-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+.kick-user-name {
+    font-size: 0.85rem;
+    color: var(--color-text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

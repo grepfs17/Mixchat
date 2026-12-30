@@ -61,6 +61,8 @@ function buildCSP(nonce?: string): string {
       " https://cdn.7tv.app" + // 7TV emotes
       " https://cdn.betterttv.net" + // BTTV emotes
       " https://cdn.frankerfacez.com" + // FFZ emotes
+      " https://files.kick.com" + // Kick emotes, avatars, and assets
+      " https://ext.cdn.kick.com" + // Kick chat badges
       " https://*.ggpht.com" + // YouTube avatars (yt1-yt4 subdomains)
       " https://*.googleusercontent.com" + // YouTube avatars & Google profile images (yt3/yt4, lh3-lh6, …)
       " https://*.ytimg.com" + // YouTube thumbnails (i, img, … subdomains)
@@ -87,9 +89,10 @@ function buildCSP(nonce?: string): string {
       " wss://events.7tv.io" + // 7TV EventAPI (WebSocket alternate)
       " wss://eventsub.wss.twitch.tv" + // Twitch EventSub WebSocket
       " wss://pubsub-edge.twitch.tv" + // Twitch PubSub (channel points redemptions)
-      " wss://irc-ws.chat.twitch.tv", // Twitch chat IRC WebSocket
-    // Twitch and YouTube embedded players
-    "frame-src https://player.twitch.tv https://embed.twitch.tv https://clips.twitch.tv https://www.twitch.tv https://www.youtube.com https://www.youtube-nocookie.com",
+      " wss://irc-ws.chat.twitch.tv" + // Twitch chat IRC WebSocket
+      " wss://*.pusher.com", // Kick chat (Pusher WebSocket)
+    // Twitch, YouTube, and Kick embedded players
+    "frame-src https://player.twitch.tv https://embed.twitch.tv https://clips.twitch.tv https://www.twitch.tv https://www.youtube.com https://www.youtube-nocookie.com https://player.kick.com",
     // Web workers (HLS.js may use one)
     "worker-src 'self' blob:",
     // Media (video/audio blobs from HLS.js)
