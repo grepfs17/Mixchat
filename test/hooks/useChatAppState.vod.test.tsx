@@ -61,6 +61,7 @@ vi.mock("../../src/lib/twitch", () => ({
   getAllFollowedChannels: vi.fn().mockResolvedValue([]),
   getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
   getActiveTwitchPrediction: vi.fn().mockResolvedValue(null),
+  getActiveTwitchHypeTrain: vi.fn().mockResolvedValue(null),
 }));
 
 const twitchSession: PlatformSession = {

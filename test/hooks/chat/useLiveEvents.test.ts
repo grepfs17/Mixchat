@@ -21,6 +21,12 @@ const pubSubRedemptionCalls: Array<{
   onRedemption: (message: TwitchMessage) => void;
 }> = [];
 
+// Track all useHypeTrainEventSub calls
+const hypeTrainCalls: Array<{
+  channelId: string;
+  enabled: boolean;
+}> = [];
+
 // Value the mocked useChannelPointRedemptionsPubSub returns, so tests can
 // assert that useLiveEvents forwards the connection status.
 let pubSubStatusReturn: string = "disconnected";
@@ -42,7 +48,9 @@ vi.mock(
 );
 
 vi.mock("../../../src/hooks/chat/eventSubHelpers/useHypeTrainEventSub", () => ({
-  useHypeTrainEventSub: vi.fn(),
+  useHypeTrainEventSub: vi.fn((opts: (typeof hypeTrainCalls)[0]) => {
+    hypeTrainCalls.push(opts);
+  }),
 }));
 
 vi.mock("../../../src/hooks/chat/eventSubHelpers/useAutomodQueue", () => ({
@@ -75,6 +83,7 @@ vi.mock("../../../src/lib/twitch", async () => {
     ...actual,
     getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
     getActiveTwitchPrediction: vi.fn().mockResolvedValue(null),
+    getActiveTwitchHypeTrain: vi.fn().mockResolvedValue(null),
   };
 });
 
@@ -125,6 +134,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   raidDetectionCalls.length = 0;
   pubSubRedemptionCalls.length = 0;
+  hypeTrainCalls.length = 0;
   pubSubStatusReturn = "disconnected";
 });
 
@@ -465,5 +475,28 @@ describe("useLiveEvents: raid subscriptions", () => {
     // Incoming raid handler is intentionally a no-op
     expect(setPendingRaid).not.toHaveBeenCalled();
     expect(setIsRaidInitiator).not.toHaveBeenCalled();
+  });
+});
+
+describe("useLiveEvents: hype train subscription", () => {
+  it("subscribes on own channel without requiring affiliate or partner status", () => {
+    const options = makeOptions({
+      channelId: "user-200",
+      userId: "user-200",
+      isOnOwnChannel: true,
+    });
+    options.twitchSession = { ...options.twitchSession, broadcasterType: "" };
+
+    renderHook(() => useLiveEvents(options));
+
+    expect(hypeTrainCalls).toHaveLength(1);
+    expect(hypeTrainCalls[0].enabled).toBe(true);
+  });
+
+  it("stays disabled when viewing another channel", () => {
+    renderHook(() => useLiveEvents(makeOptions({ isOnOwnChannel: false })));
+
+    expect(hypeTrainCalls).toHaveLength(1);
+    expect(hypeTrainCalls[0].enabled).toBe(false);
   });
 });

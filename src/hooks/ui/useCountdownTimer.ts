@@ -58,6 +58,15 @@ export function useCountdownTimer(
     return Math.max(0, Math.floor(diff / 1000));
   });
 
+  const endsAtMs = endsAt ? endsAt.getTime() : null;
+  useEffect(() => {
+    if (endsAtMs === null) {
+      setTimeLeft(0);
+      return;
+    }
+    setTimeLeft(Math.max(0, Math.floor((endsAtMs - Date.now()) / 1000)));
+  }, [endsAtMs]);
+
   useEffect(() => {
     if (timeLeft > 0) {
       // Reset the one-shot guard whenever the timer is bumped back

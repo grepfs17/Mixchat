@@ -88,10 +88,7 @@ export function useLiveEvents({
 }: UseLiveEventsOptions) {
   const accessToken = twitchSession?.accessToken;
   const userId = twitchSession?.userId;
-  const broadcasterType = twitchSession?.broadcasterType;
   const enabled = allTruthy(accessToken, channelId);
-  const isPartnerOrAffiliate =
-    broadcasterType === "partner" || broadcasterType === "affiliate";
 
   // --- Automod ---
   useAutomodQueue({
@@ -349,13 +346,7 @@ export function useLiveEvents({
   useHypeTrainEventSub({
     subscribe,
     channelId,
-    enabled: allTruthy(
-      accessToken,
-      channelId,
-      badgesReady,
-      isOnOwnChannel,
-      isPartnerOrAffiliate,
-    ),
+    enabled: allTruthy(accessToken, channelId, badgesReady, isOnOwnChannel),
     onHypeTrainBegin: handleHypeTrainBegin,
     onHypeTrainProgress: handleHypeTrainProgress,
     onHypeTrainEnd: handleHypeTrainEnd,
@@ -578,14 +569,16 @@ export function useLiveEvents({
     onScopeError: onPredictionScopeError,
   });
 
-  // --- Poll / prediction hydration ---
-  // EventSub stops at the join boundary, so a poll or prediction that began
-  // before the broadcaster opened Mixchat would otherwise stay invisible.
+  // --- Live event hydration ---
+  // EventSub stops at the join boundary, so an active poll, prediction, or
+  // Hype Train that began before the broadcaster opened Mixchat would
+  // otherwise stay invisible until the next event.
   useLiveEventHydration({
     enabled: allTruthy(accessToken, channelId, isOnOwnChannel),
     channelId,
     setPoll,
     setPrediction,
+    setHypeTrain,
   });
 
   // --- Celebration (Bits Power-Up) ---
