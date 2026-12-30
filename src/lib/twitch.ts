@@ -12,6 +12,7 @@ import {
   type TwitchPredictionResponse,
 } from "./streamerTools/prediction.js";
 import type {
+  HypeTrainState,
   PollState,
   PredictionState,
 } from "../components/chat/shared/bannerTypes.js";
@@ -1869,6 +1870,75 @@ export const getActiveTwitchPrediction = async (
     return mapTwitchPrediction(prediction);
   } catch (error) {
     console.error("getActiveTwitchPrediction failed:", error);
+    return null;
+  }
+};
+
+interface TwitchHypeTrainStatusResponse {
+  current?: {
+    level?: number;
+    total?: number;
+    progress?: number;
+    goal?: number;
+    top_contributions?: Array<{
+      user_name?: string;
+      user_login?: string;
+      total?: number;
+    }>;
+    expires_at?: string;
+  } | null;
+}
+
+/**
+ * Fetch the broadcaster's current Hype Train so the banner survives a reload
+ * or a join that happened after the train began. Returns null when no train is
+ * active or the response is unusable. Requires channel:read:hype_train and a
+ * broadcaster token, so this is streamer-only.
+ */
+export const getActiveTwitchHypeTrain = async (
+  broadcasterId: string,
+): Promise<HypeTrainState | null> => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/hypetrain/status&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}`,
+      { credentials: "same-origin" },
+    );
+
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        console.info(
+          "[getActiveTwitchHypeTrain] Twitch rejected the request: reconnect Twitch to grant the channel:read:hype_train scope.",
+        );
+        return null;
+      }
+      console.warn(`getActiveTwitchHypeTrain failed: ${res.status}`);
+      return null;
+    }
+
+    const data = await res.json();
+    const current = (
+      data?.data?.[0] as TwitchHypeTrainStatusResponse | undefined
+    )?.current;
+    if (!current) return null;
+    const endsAt = new Date(current.expires_at ?? "");
+    if (Number.isNaN(endsAt.getTime())) return null;
+
+    return {
+      level: current.level ?? 0,
+      progress: current.progress ?? 0,
+      goal: current.goal ?? 0,
+      totalPoints: current.total ?? 0,
+      topContributors: (current.top_contributions ?? []).map((c) => ({
+        displayName: c.user_name || c.user_login || "Unknown",
+        points: c.total ?? 0,
+      })),
+      endsAt,
+    };
+  } catch (error) {
+    console.error("getActiveTwitchHypeTrain failed:", error);
     return null;
   }
 };

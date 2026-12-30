@@ -11,6 +11,7 @@ import {
   createTwitchPrediction,
   updateTwitchPrediction,
   getActiveTwitchPrediction,
+  getActiveTwitchHypeTrain,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
   type TwitchAdSchedule,
@@ -620,6 +621,85 @@ describe("twitch prediction API", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/twitch-proxy?path=/helix/channels/ads/schedule/snooze&broadcaster_id=123",
       { method: "POST", credentials: "same-origin" },
+    );
+  });
+});
+
+describe("twitch hype train status API", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("getActiveTwitchHypeTrain maps the active train", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            current: {
+              id: "ht-1",
+              broadcaster_user_id: "123",
+              level: 2,
+              total: 700,
+              progress: 200,
+              goal: 1000,
+              top_contributions: [
+                {
+                  user_id: "u-1",
+                  user_login: "pogchamp",
+                  user_name: "PogChamp",
+                  type: "bits",
+                  total: 50,
+                },
+              ],
+              started_at: "2026-01-01T00:00:00Z",
+              expires_at: "2026-01-01T00:05:00Z",
+            },
+            all_time_high: null,
+            shared_all_time_high: null,
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const hypeTrain = await getActiveTwitchHypeTrain("123");
+
+    expect(hypeTrain).toEqual({
+      level: 2,
+      progress: 200,
+      goal: 1000,
+      totalPoints: 700,
+      topContributors: [{ displayName: "PogChamp", points: 50 }],
+      endsAt: new Date("2026-01-01T00:05:00Z"),
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/hypetrain/status&broadcaster_id=123",
+    );
+  });
+
+  it("getActiveTwitchHypeTrain returns null when no train is active", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [{ current: null }] }),
+      }),
+    );
+
+    expect(await getActiveTwitchHypeTrain("123")).toBeNull();
+  });
+
+  it("getActiveTwitchHypeTrain fails soft when unauthorized", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 401 }),
+    );
+
+    expect(await getActiveTwitchHypeTrain("123")).toBeNull();
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining("channel:read:hype_train"),
     );
   });
 });
