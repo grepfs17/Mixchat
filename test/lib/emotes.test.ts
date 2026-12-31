@@ -18,7 +18,9 @@ import {
 import { renderUnicodeEmojis } from "../../src/lib/emotes/utils";
 import { setEmotesTwitchByChannel } from "../../src/lib/emotes/state";
 import { fetchFFZGlobalEmotes } from "../../src/lib/emotes/ffz";
+import { fetchBTTVGlobalEmotes } from "../../src/lib/emotes/bttv";
 import { fetch7TVGlobalEmotes } from "../../src/lib/emotes/7tv";
+import { fetchUserEmotesByChannel } from "../../src/lib/emotes/twitch";
 
 describe("emotes lib", () => {
   beforeEach(() => {
@@ -104,6 +106,127 @@ describe("emotes lib", () => {
     const emotes = await fetch7TVGlobalEmotes();
 
     expect(emotes.CachedEmote).toBe("https://cdn.7tv.app/emote/cached/2x.webp");
+  });
+
+  it("keeps stale BTTV global emotes when the refresh fails", async () => {
+    const staleTimestamp = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    localStorage.setItem(
+      "emotes_bttv_global",
+      JSON.stringify({
+        emotes: {
+          CachedBttv: "https://cdn.betterttv.net/emote/cached/2x.webp",
+        },
+        timestamp: staleTimestamp,
+      }),
+    );
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("Failed to fetch"));
+
+    const emotes = await fetchBTTVGlobalEmotes(true);
+
+    expect(emotes.CachedBttv).toBe(
+      "https://cdn.betterttv.net/emote/cached/2x.webp",
+    );
+  });
+
+  it("keeps stale FFZ global emotes when the refresh fails", async () => {
+    const staleTimestamp = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    localStorage.setItem(
+      "emotes_ffz_global_v2",
+      JSON.stringify({
+        emotes: { CachedFfz: "https://cdn.frankerfacez.com/emote/cached/2" },
+        timestamp: staleTimestamp,
+      }),
+    );
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("Failed to fetch"));
+
+    const emotes = await fetchFFZGlobalEmotes(true);
+
+    expect(emotes.CachedFfz).toBe(
+      "https://cdn.frankerfacez.com/emote/cached/2",
+    );
+  });
+
+  it("ignores an empty cached emote map and fetches again", async () => {
+    localStorage.setItem(
+      "emotes_ffz_global_v2",
+      JSON.stringify({ emotes: {}, timestamp: Date.now() }),
+    );
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        sets: { "1": { emoticons: [{ id: 1, name: "Recovered" }] } },
+      }),
+    } as Response);
+
+    const emotes = await fetchFFZGlobalEmotes();
+
+    expect(emotes.Recovered).toBeTruthy();
+  });
+
+  it("caches an empty user channel emote list to avoid repeated Helix calls", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] }),
+    } as Response);
+
+    const first = await fetchUserEmotesByChannel("empty-user-id");
+    const second = await fetchUserEmotesByChannel("empty-user-id");
+
+    expect(first).toEqual([]);
+    expect(second).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("prunes expired emote cache records during initialization", async () => {
+    const oldTimestamp = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    localStorage.setItem(
+      "emotes_7tv_v2_stale",
+      JSON.stringify({
+        emotes: { StaleEmote: "https://cdn.7tv.app/emote/stale/2x.webp" },
+        timestamp: oldTimestamp,
+      }),
+    );
+    localStorage.setItem(
+      "emotes_7tv_v2_fresh",
+      JSON.stringify({
+        emotes: { FreshEmote: "https://cdn.7tv.app/emote/fresh/2x.webp" },
+        timestamp: Date.now(),
+      }),
+    );
+
+    await initializeEmotes("channelId", "channelName");
+
+    expect(localStorage.getItem("emotes_7tv_v2_stale")).toBeNull();
+    expect(localStorage.getItem("emotes_7tv_v2_fresh")).not.toBeNull();
+  });
+
+  it("does not wipe loaded emote maps when a refresh fails", async () => {
+    setEmotes7tv({ Existing: "https://cdn.7tv.app/emote/existing/2x.webp" });
+    vi.mocked(fetch).mockRejectedValue(new Error("Failed to fetch"));
+
+    await initializeEmotes("channelId", "channelName", undefined, {
+      forceRefresh: true,
+    });
+
+    expect(searchEmotes("Existing").some((r) => r.name === "Existing")).toBe(
+      true,
+    );
+  });
+
+  it("does not wipe loaded emote maps when a refresh returns empty data", async () => {
+    setEmotesBttv({ KeepMe: "https://cdn.betterttv.net/emote/keep/2x.webp" });
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    } as Response);
+
+    await initializeEmotes("channelId", "channelName", undefined, {
+      forceRefresh: true,
+    });
+
+    expect(searchEmotes("KeepMe").some((r) => r.name === "KeepMe")).toBe(true);
   });
 
   it("handles zero-width emotes from 7TV", async () => {

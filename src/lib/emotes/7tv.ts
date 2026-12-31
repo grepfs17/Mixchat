@@ -2,6 +2,7 @@ import type { EmoteMap } from "./types";
 import {
   getCachedEmotes,
   getCachedAuthors,
+  getStaleEmotesWithAuthors,
   setCachedEmotes,
   setActiveEmoteSetId,
   setEventSource7tv,
@@ -22,9 +23,11 @@ const RECONNECT_7TV_MIN = 5000;
 const RECONNECT_7TV_MAX = 300_000;
 const GLOBAL_EMOTES_TIMEOUT_MS = 45_000;
 
-export async function fetch7TVGlobalEmotes(): Promise<EmoteMap> {
+export async function fetch7TVGlobalEmotes(
+  forceRefresh = false,
+): Promise<EmoteMap> {
   const cacheKey = "emotes_7tv_global_v2";
-  const cached = await getCachedEmotes(cacheKey);
+  const cached = forceRefresh ? null : await getCachedEmotes(cacheKey);
   if (cached) {
     const cachedAuthors = await getCachedAuthors(cacheKey);
     if (cachedAuthors) Object.assign(authors7tv, cachedAuthors);
@@ -41,10 +44,13 @@ export async function fetch7TVGlobalEmotes(): Promise<EmoteMap> {
       "https://7tv.io/v3/emote-sets/global",
       GLOBAL_EMOTES_TIMEOUT_MS,
     );
+    if (!response.ok) {
+      throw new Error(`7TV global emotes request failed: ${response.status}`);
+    }
     const data = await response.json();
 
     const emotes: EmoteMap = {};
-    if (data.emotes) {
+    if (Array.isArray(data.emotes)) {
       data.emotes.forEach((emote: any) => {
         const url = `https://cdn.7tv.app/emote/${emote.id}/${EMOTE_SIZE}x.webp`;
         const flags: number = emote.data?.flags ?? 0;
@@ -52,6 +58,9 @@ export async function fetch7TVGlobalEmotes(): Promise<EmoteMap> {
         const ownerName = emote.data?.owner?.display_name;
         if (ownerName) authors7tv[emote.name] = ownerName;
       });
+    }
+    if (Object.keys(emotes).length === 0) {
+      throw new Error("7TV global emotes response was empty");
     }
     await setCachedEmotes(cacheKey, emotes, undefined, { ...authors7tv });
     console.log(
@@ -61,22 +70,23 @@ export async function fetch7TVGlobalEmotes(): Promise<EmoteMap> {
     return emotes;
   } catch (error) {
     console.warn("7TV global emotes not loaded", error);
-    const stale = await getCachedEmotes(cacheKey, true);
-    if (stale) {
-      const staleAuthors = await getCachedAuthors(cacheKey, true);
-      if (staleAuthors) Object.assign(authors7tv, staleAuthors);
+    const stale = await getStaleEmotesWithAuthors(cacheKey, authors7tv);
+    if (Object.keys(stale).length > 0) {
       console.log(
         "Using stale cached 7TV global emotes after fetch failure, count:",
         Object.keys(stale).length,
       );
     }
-    return stale ?? {};
+    return stale;
   }
 }
 
-export async function fetch7TVEmotes(channelId: string): Promise<EmoteMap> {
+export async function fetch7TVEmotes(
+  channelId: string,
+  forceRefresh = false,
+): Promise<EmoteMap> {
   const cacheKey = `emotes_7tv_v2_${channelId}`;
-  const cached = await getCachedEmotes(cacheKey);
+  const cached = forceRefresh ? null : await getCachedEmotes(cacheKey);
   if (cached) {
     const cachedAuthors = await getCachedAuthors(cacheKey);
     if (cachedAuthors) Object.assign(authors7tv, cachedAuthors);
@@ -89,10 +99,9 @@ export async function fetch7TVEmotes(channelId: string): Promise<EmoteMap> {
       `https://7tv.io/v3/users/twitch/${channelId}?t=${Date.now()}`,
     );
     if (!response.ok) {
-      console.warn(
+      throw new Error(
         `[7TV] Failed to fetch channel data for ${channelId}: ${response.status}`,
       );
-      return {};
     }
     const data = await response.json();
     console.log(
@@ -118,20 +127,15 @@ export async function fetch7TVEmotes(channelId: string): Promise<EmoteMap> {
       console.log(
         `[7TV] Emote set not embedded for ${channelId}, fetching set ${emoteSetIdToFetch} separately`,
       );
-      try {
-        const setResponse = await fetchWithTimeout(
-          `https://7tv.io/v3/emote-sets/${emoteSetIdToFetch}?t=${Date.now()}`,
+      const setResponse = await fetchWithTimeout(
+        `https://7tv.io/v3/emote-sets/${emoteSetIdToFetch}?t=${Date.now()}`,
+      );
+      if (!setResponse.ok) {
+        throw new Error(
+          `[7TV] Failed to fetch separate emote set ${emoteSetIdToFetch}: ${setResponse.status}`,
         );
-        if (setResponse.ok) {
-          emoteSet = await setResponse.json();
-        } else {
-          console.warn(
-            `[7TV] Failed to fetch separate emote set ${emoteSetIdToFetch}: ${setResponse.status}`,
-          );
-        }
-      } catch (e) {
-        console.warn(`[7TV] Error fetching separate emote set:`, e);
       }
+      emoteSet = await setResponse.json();
     }
 
     if (emoteSet) {
@@ -139,7 +143,7 @@ export async function fetch7TVEmotes(channelId: string): Promise<EmoteMap> {
       console.log(
         `[7TV] Set activeEmoteSetId to ${activeEmoteSetId} for ${channelId}`,
       );
-      if (emoteSet.emotes) {
+      if (Array.isArray(emoteSet.emotes)) {
         console.log(
           `[7TV] Emote set ${activeEmoteSetId} has ${emoteSet.emotes.length} emotes`,
         );
@@ -157,18 +161,15 @@ export async function fetch7TVEmotes(channelId: string): Promise<EmoteMap> {
         Object.keys(data),
       );
     }
-    await setCachedEmotes(cacheKey, emotes, activeEmoteSetId || undefined, {
-      ...authors7tv,
-    });
+    if (Object.keys(emotes).length > 0) {
+      await setCachedEmotes(cacheKey, emotes, activeEmoteSetId || undefined, {
+        ...authors7tv,
+      });
+    }
     return emotes;
   } catch (error) {
     console.warn("7TV emotes not loaded", error);
-    const stale = await getCachedEmotes(cacheKey, true);
-    if (stale) {
-      const staleAuthors = await getCachedAuthors(cacheKey, true);
-      if (staleAuthors) Object.assign(authors7tv, staleAuthors);
-    }
-    return stale ?? {};
+    return getStaleEmotesWithAuthors(cacheKey, authors7tv);
   }
 }
 

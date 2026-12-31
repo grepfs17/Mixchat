@@ -110,6 +110,61 @@ export async function deleteEmoteCache(cacheKey: string): Promise<void> {
   }
 }
 
+export async function pruneExpiredEmoteCaches(maxAgeMs: number): Promise<void> {
+  const cutoff = Date.now() - maxAgeMs;
+
+  if (!isIDBAvailable()) {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith("emotes_")) continue;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as { timestamp?: unknown };
+        if (
+          typeof parsed?.timestamp === "number" &&
+          parsed.timestamp < cutoff
+        ) {
+          keysToRemove.push(key);
+        }
+      } catch {
+        // ignore malformed entries
+      }
+    }
+    keysToRemove.forEach((key) => localStorage.removeItem(key));
+    return;
+  }
+
+  try {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.openCursor();
+
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const record = cursor.value as CacheRecord;
+      const timestamp =
+        typeof record.data?.timestamp === "number"
+          ? record.data.timestamp
+          : record.updatedAt;
+      if (timestamp < cutoff) {
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.warn("Failed to prune expired emote caches from IndexedDB:", err);
+  }
+}
+
 export async function clearAllEmoteCaches(): Promise<void> {
   if (!isIDBAvailable()) {
     const keysToRemove: string[] = [];
@@ -165,7 +220,9 @@ export async function migrateEmoteCachesFromLocalStorage(): Promise<void> {
         const raw = localStorage.getItem(key);
         if (!raw) continue;
         const data = JSON.parse(raw);
-        store.put({ cacheKey: key, data, updatedAt: Date.now() });
+        const updatedAt =
+          typeof data?.timestamp === "number" ? data.timestamp : Date.now();
+        store.put({ cacheKey: key, data, updatedAt });
         localStorage.removeItem(key);
       } catch {
         // skip malformed entries
