@@ -1,18 +1,14 @@
 import type { EmoteMap } from "./types";
-import { getCachedEmotes, getCachedAuthors, setCachedEmotes } from "./state";
+import {
+  getCachedEmotes,
+  getCachedAuthors,
+  getStaleEmotesWithAuthors,
+  setCachedEmotes,
+} from "./state";
 import { EMOTE_SIZE, fetchWithTimeout } from "./utils";
 
 /** Accumulated author data for BTTV emotes, populated during fetch. */
 export const authorsBttv: Record<string, string> = {};
-
-async function getStaleBttvEmotes(cacheKey: string): Promise<EmoteMap> {
-  const stale = await getCachedEmotes(cacheKey, true);
-  if (stale) {
-    const staleAuthors = await getCachedAuthors(cacheKey, true);
-    if (staleAuthors) Object.assign(authorsBttv, staleAuthors);
-  }
-  return stale ?? {};
-}
 
 export async function fetchBTTVGlobalEmotes(
   forceRefresh = false,
@@ -43,14 +39,14 @@ export async function fetchBTTVGlobalEmotes(
         `https://cdn.betterttv.net/emote/${emote.id}/${EMOTE_SIZE}x.webp`;
     });
     if (Object.keys(emotes).length === 0) {
-      return getStaleBttvEmotes(cacheKey);
+      return getStaleEmotesWithAuthors(cacheKey, authorsBttv);
     }
 
     await setCachedEmotes(cacheKey, emotes, undefined, { ...authorsBttv });
     return emotes;
   } catch (error) {
     console.warn("BTTV global emotes not loaded", error);
-    return getStaleBttvEmotes(cacheKey);
+    return getStaleEmotesWithAuthors(cacheKey, authorsBttv);
   }
 }
 
@@ -98,6 +94,6 @@ export async function fetchBTTVEmotes(
     return emotes;
   } catch (error) {
     console.warn("BTTV emotes not loaded", error);
-    return getStaleBttvEmotes(cacheKey);
+    return getStaleEmotesWithAuthors(cacheKey, authorsBttv);
   }
 }

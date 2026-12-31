@@ -1,18 +1,14 @@
 import type { EmoteMap } from "./types";
-import { getCachedEmotes, getCachedAuthors, setCachedEmotes } from "./state";
+import {
+  getCachedEmotes,
+  getCachedAuthors,
+  getStaleEmotesWithAuthors,
+  setCachedEmotes,
+} from "./state";
 import { EMOTE_SIZE, fetchWithTimeout } from "./utils";
 
 /** Accumulated author data for FFZ emotes, populated during fetch. */
 export const authorsFfz: Record<string, string> = {};
-
-async function getStaleFfzEmotes(cacheKey: string): Promise<EmoteMap> {
-  const stale = await getCachedEmotes(cacheKey, true);
-  if (stale) {
-    const staleAuthors = await getCachedAuthors(cacheKey, true);
-    if (staleAuthors) Object.assign(authorsFfz, staleAuthors);
-  }
-  return stale ?? {};
-}
 
 export async function fetchFFZGlobalEmotes(
   forceRefresh = false,
@@ -51,13 +47,13 @@ export async function fetchFFZGlobalEmotes(
       });
     }
     if (Object.keys(emotes).length === 0) {
-      return getStaleFfzEmotes(cacheKey);
+      return getStaleEmotesWithAuthors(cacheKey, authorsFfz);
     }
     await setCachedEmotes(cacheKey, emotes, undefined, { ...authorsFfz });
     return emotes;
   } catch (error) {
     console.warn("FFZ global emotes not loaded", error);
-    return getStaleFfzEmotes(cacheKey);
+    return getStaleEmotesWithAuthors(cacheKey, authorsFfz);
   }
 }
 
@@ -99,6 +95,6 @@ export async function fetchFFZEmotes(
     return emotes;
   } catch (error) {
     console.warn("FFZ emotes not loaded", error);
-    return getStaleFfzEmotes(cacheKey);
+    return getStaleEmotesWithAuthors(cacheKey, authorsFfz);
   }
 }

@@ -117,7 +117,7 @@ export async function getCachedEmotes(
 
     const isExpired = Date.now() - cacheData.timestamp > CACHE_DURATION;
     if (isExpired && !allowExpired) {
-      // expired, will be cleaned up on next write. No need to await delete
+      // Expired records are pruned during emote initialization.
       return null;
     }
 
@@ -181,6 +181,21 @@ export async function getCachedAuthors(
   } catch {
     return null;
   }
+}
+
+/**
+ * Return expired cached emotes as a fallback and restore their author names.
+ */
+export async function getStaleEmotesWithAuthors(
+  cacheKey: string,
+  authors: Record<string, string>,
+): Promise<EmoteMap> {
+  const stale = await getCachedEmotes(cacheKey, true);
+  if (stale) {
+    const staleAuthors = await getCachedAuthors(cacheKey, true);
+    if (staleAuthors) Object.assign(authors, staleAuthors);
+  }
+  return stale ?? {};
 }
 
 /**

@@ -2,6 +2,7 @@ import type { EmoteMap } from "./types";
 import {
   getCachedEmotes,
   getCachedAuthors,
+  getStaleEmotesWithAuthors,
   setCachedEmotes,
   setActiveEmoteSetId,
   setEventSource7tv,
@@ -69,16 +70,14 @@ export async function fetch7TVGlobalEmotes(
     return emotes;
   } catch (error) {
     console.warn("7TV global emotes not loaded", error);
-    const stale = await getCachedEmotes(cacheKey, true);
-    if (stale) {
-      const staleAuthors = await getCachedAuthors(cacheKey, true);
-      if (staleAuthors) Object.assign(authors7tv, staleAuthors);
+    const stale = await getStaleEmotesWithAuthors(cacheKey, authors7tv);
+    if (Object.keys(stale).length > 0) {
       console.log(
         "Using stale cached 7TV global emotes after fetch failure, count:",
         Object.keys(stale).length,
       );
     }
-    return stale ?? {};
+    return stale;
   }
 }
 
@@ -170,12 +169,7 @@ export async function fetch7TVEmotes(
     return emotes;
   } catch (error) {
     console.warn("7TV emotes not loaded", error);
-    const stale = await getCachedEmotes(cacheKey, true);
-    if (stale) {
-      const staleAuthors = await getCachedAuthors(cacheKey, true);
-      if (staleAuthors) Object.assign(authors7tv, staleAuthors);
-    }
-    return stale ?? {};
+    return getStaleEmotesWithAuthors(cacheKey, authors7tv);
   }
 }
 

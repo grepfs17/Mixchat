@@ -102,6 +102,8 @@ export interface ChatAppStateProps {
 const EMPTY_YOUTUBE_VIDEOS: YoutubeStreamsState["videos"] = [];
 const noopSelectYoutubeVideo = () => {};
 const noopSetManualVideoId = () => {};
+const EMOTES_REFRESH_STORAGE_KEY = "emotes_last_auto_refresh";
+const EMOTES_REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000;
 
 function resolveYoutubeStreamValues(youtubeStreams?: YoutubeStreamsState) {
   return {
@@ -417,12 +419,18 @@ export function useChatAppState({
       if (!twitchSession?.accessToken) {
         return;
       }
+      const lastRefresh = Number(
+        localStorage.getItem(EMOTES_REFRESH_STORAGE_KEY) || 0,
+      );
+      const forceRefresh =
+        Date.now() - lastRefresh >= EMOTES_REFRESH_INTERVAL_MS;
       try {
         await Promise.all([
           initializeEmotes(
             selectedTwitchChannel,
             selectedTwitchChannelName,
             twitchSession?.userId,
+            { forceRefresh },
           ),
           initializeBadges(
             selectedTwitchChannel,
@@ -431,6 +439,9 @@ export function useChatAppState({
           ),
         ]);
         if (cancelled) return;
+        if (forceRefresh) {
+          localStorage.setItem(EMOTES_REFRESH_STORAGE_KEY, String(Date.now()));
+        }
         setBadgesReady(true);
 
         subscribe7tv = subscribeTo7TVUpdates(
@@ -458,12 +469,11 @@ export function useChatAppState({
 
   // Auto-refresh emotes every 3 hours in the background.
   // Uses a localStorage timestamp so the interval persists across navigations.
+  // A due refresh at mount is handled by initializeAssets to avoid running two
+  // concurrent initializations for the same channel.
   useEffect(() => {
     if (!selectedTwitchChannelName || !selectedTwitchChannel) return;
     if (!twitchSession?.userId) return;
-
-    const STORAGE_KEY = "emotes_last_auto_refresh";
-    const THREE_HOURS = 3 * 60 * 60 * 1000;
 
     const doRefresh = async () => {
       console.log("[emotes] Auto-refresh (3h interval)");
@@ -477,16 +487,21 @@ export function useChatAppState({
       } catch (err) {
         console.error("[emotes] Auto-refresh failed:", err);
       }
-      localStorage.setItem(STORAGE_KEY, String(Date.now()));
+      localStorage.setItem(EMOTES_REFRESH_STORAGE_KEY, String(Date.now()));
     };
 
-    const lastRefresh = Number(localStorage.getItem(STORAGE_KEY) || 0);
+    const lastRefresh = Number(
+      localStorage.getItem(EMOTES_REFRESH_STORAGE_KEY) || 0,
+    );
     const elapsed = Date.now() - lastRefresh;
-    const delay = elapsed >= THREE_HOURS ? 0 : THREE_HOURS - elapsed;
+    const delay =
+      elapsed >= EMOTES_REFRESH_INTERVAL_MS
+        ? EMOTES_REFRESH_INTERVAL_MS
+        : EMOTES_REFRESH_INTERVAL_MS - elapsed;
 
     const timer = setTimeout(async () => {
       await doRefresh();
-      const id = setInterval(doRefresh, THREE_HOURS);
+      const id = setInterval(doRefresh, EMOTES_REFRESH_INTERVAL_MS);
       intervalRef.current = id;
     }, delay);
 

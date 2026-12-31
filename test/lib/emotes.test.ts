@@ -20,6 +20,7 @@ import { setEmotesTwitchByChannel } from "../../src/lib/emotes/state";
 import { fetchFFZGlobalEmotes } from "../../src/lib/emotes/ffz";
 import { fetchBTTVGlobalEmotes } from "../../src/lib/emotes/bttv";
 import { fetch7TVGlobalEmotes } from "../../src/lib/emotes/7tv";
+import { fetchUserEmotesByChannel } from "../../src/lib/emotes/twitch";
 
 describe("emotes lib", () => {
   beforeEach(() => {
@@ -160,6 +161,45 @@ describe("emotes lib", () => {
     const emotes = await fetchFFZGlobalEmotes();
 
     expect(emotes.Recovered).toBeTruthy();
+  });
+
+  it("caches an empty user channel emote list to avoid repeated Helix calls", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [] }),
+    } as Response);
+
+    const first = await fetchUserEmotesByChannel("empty-user-id");
+    const second = await fetchUserEmotesByChannel("empty-user-id");
+
+    expect(first).toEqual([]);
+    expect(second).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("prunes expired emote cache records during initialization", async () => {
+    const oldTimestamp = Date.now() - 8 * 24 * 60 * 60 * 1000;
+    localStorage.setItem(
+      "emotes_7tv_v2_stale",
+      JSON.stringify({
+        emotes: { StaleEmote: "https://cdn.7tv.app/emote/stale/2x.webp" },
+        timestamp: oldTimestamp,
+      }),
+    );
+    localStorage.setItem(
+      "emotes_7tv_v2_fresh",
+      JSON.stringify({
+        emotes: { FreshEmote: "https://cdn.7tv.app/emote/fresh/2x.webp" },
+        timestamp: Date.now(),
+      }),
+    );
+
+    await initializeEmotes("channelId", "channelName");
+
+    expect(localStorage.getItem("emotes_7tv_v2_stale")).toBeNull();
+    expect(localStorage.getItem("emotes_7tv_v2_fresh")).not.toBeNull();
   });
 
   it("does not wipe loaded emote maps when a refresh fails", async () => {

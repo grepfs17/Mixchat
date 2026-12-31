@@ -155,7 +155,7 @@ export async function fetchUserEmotesByChannel(
 
   try {
     const cacheData = await getEmoteCache<ChannelGroupCache>(cacheKey);
-    if (cacheData && cacheData.groups.length > 0) {
+    if (cacheData) {
       if (!forceRefresh && Date.now() - cacheData.timestamp <= CACHE_DURATION) {
         console.log(
           "Using cached user channel emotes, groups:",
@@ -226,13 +226,11 @@ export async function fetchUserEmotesByChannel(
     }
     groups.sort((a, b) => a.channelName.localeCompare(b.channelName));
 
-    if (groups.length > 0) {
-      try {
-        const cacheData: ChannelGroupCache = { groups, timestamp: Date.now() };
-        await setEmoteCache(cacheKey, cacheData);
-      } catch {
-        // ignore storage errors
-      }
+    try {
+      const cacheData: ChannelGroupCache = { groups, timestamp: Date.now() };
+      await setEmoteCache(cacheKey, cacheData);
+    } catch {
+      // ignore storage errors
     }
 
     console.log(

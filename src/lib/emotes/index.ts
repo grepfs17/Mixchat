@@ -15,6 +15,8 @@ import {
   emotesFfz,
   emotesTwitch,
   emotesTwitchGlobal,
+  emotesTwitchByChannel,
+  CACHE_DURATION,
 } from "./state";
 import type { EmoteMap } from "./types";
 import { fetch7TVGlobalEmotes, fetch7TVEmotes, authors7tv } from "./7tv";
@@ -26,7 +28,10 @@ import {
   fetchUserEmotesByChannel,
 } from "./twitch";
 import { subscribeTo7TVChannelUpdates } from "./7tv";
-import { migrateEmoteCachesFromLocalStorage } from "./emoteStorage";
+import {
+  migrateEmoteCachesFromLocalStorage,
+  pruneExpiredEmoteCaches,
+} from "./emoteStorage";
 
 export type { EmotesBySource } from "./types";
 
@@ -148,8 +153,13 @@ export async function initializeEmotes(
     fetchTwitchChannelEmotes(channelId, forceRefresh),
   ]).then(async ([g, c]) => {
     if (!isCurrent()) return;
+    const baseEmpty =
+      Object.keys(g).length === 0 && Object.keys(c).length === 0;
+    let applied = false;
+
     if (shouldApplyEmoteMap(g, emotesTwitchGlobal)) {
       setEmotesTwitchGlobal(g);
+      applied = true;
     }
 
     const twitchMap = { ...g, ...c };
@@ -163,18 +173,27 @@ export async function initializeEmotes(
       if (!isCurrent()) return;
       if (channelGroups !== null) {
         setEmotesTwitchByChannel(channelGroups);
+        applied = true;
         for (const group of channelGroups) {
+          Object.assign(twitchMap, group.emotes);
+        }
+      } else if (!baseEmpty) {
+        // Keep the previously loaded user emote groups if only their fetch failed.
+        for (const group of emotesTwitchByChannel) {
           Object.assign(twitchMap, group.emotes);
         }
       }
     } else {
       setEmotesTwitchByChannel([]);
+      applied = true;
     }
 
     if (shouldApplyEmoteMap(twitchMap, emotesTwitch)) {
       setEmotesTwitch(twitchMap);
+      applied = true;
     }
 
+    if (!applied) return;
     bumpEmoteMapVersion();
     notifyEmotesReloaded();
   });
@@ -188,6 +207,8 @@ export async function initializeEmotes(
       ...authorsFfz,
     });
   }
+  // Prune after fetching so expired records can still serve as failure fallbacks.
+  await pruneExpiredEmoteCaches(CACHE_DURATION);
 }
 
 // Re-export 7TV real-time subscription with a fixed two-argument signature.
