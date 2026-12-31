@@ -127,6 +127,9 @@ export async function getCachedEmotes(
     for (const [k, v] of Object.entries(raw)) {
       if (typeof v === "string") clean[k] = v;
     }
+    // Empty maps are treated as cache misses so a failed or malformed fetch
+    // can never leave a provider blank for the full cache duration.
+    if (Object.keys(clean).length === 0) return null;
 
     // Restore 7TV specific data if present
     if (cacheData.emoteSetId) {

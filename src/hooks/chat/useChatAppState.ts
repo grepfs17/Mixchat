@@ -8,11 +8,7 @@ import { useVodInfo } from "./useVodInfo";
 import { useVodDownloads } from "./useVodDownloads";
 import { useEventSub } from "./useEventSub";
 import type { RaidOutEvent } from "./eventSubHelpers/useRaidDetection";
-import {
-  initializeEmotes,
-  clearEmoteCacheStorage,
-  subscribeTo7TVUpdates,
-} from "../../lib/emotes";
+import { initializeEmotes, subscribeTo7TVUpdates } from "../../lib/emotes";
 import { initializeBadges, clearBadgeCache } from "../../lib/badges";
 import { sendHelixMessage } from "../../lib/twitch";
 import type {
@@ -472,11 +468,11 @@ export function useChatAppState({
     const doRefresh = async () => {
       console.log("[emotes] Auto-refresh (3h interval)");
       try {
-        await clearEmoteCacheStorage();
         await initializeEmotes(
           selectedTwitchChannel,
           selectedTwitchChannelName,
           twitchSession.userId,
+          { forceRefresh: true },
         );
       } catch (err) {
         console.error("[emotes] Auto-refresh failed:", err);
@@ -657,11 +653,11 @@ export function useChatAppState({
     console.log("User initiated emote reload (background)");
     setIsRefreshingEmotes(true);
     try {
-      await clearEmoteCacheStorage();
       await initializeEmotes(
         selectedTwitchChannel,
         selectedTwitchChannelName,
         twitchSession?.userId,
+        { forceRefresh: true },
       );
     } catch (err) {
       console.error("Failed to reinitialize emotes:", err);

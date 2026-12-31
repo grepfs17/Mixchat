@@ -7,9 +7,11 @@ import type {
 import { getCachedEmotes, setCachedEmotes, CACHE_DURATION } from "./state";
 import { getEmoteCache, setEmoteCache } from "./emoteStorage";
 
-export async function fetchTwitchGlobalEmotes(): Promise<EmoteMap> {
+export async function fetchTwitchGlobalEmotes(
+  forceRefresh = false,
+): Promise<EmoteMap> {
   const cacheKey = "emotes_twitch_global";
-  const cached = await getCachedEmotes(cacheKey);
+  const cached = forceRefresh ? null : await getCachedEmotes(cacheKey);
   if (cached) return cached;
 
   try {
@@ -17,29 +19,38 @@ export async function fetchTwitchGlobalEmotes(): Promise<EmoteMap> {
     const response = await fetch(
       "/api/twitch-proxy?path=/helix/chat/emotes/global",
     );
-    if (!response.ok) return {};
+    if (!response.ok) {
+      throw new Error(
+        `Twitch global emotes request failed: ${response.status}`,
+      );
+    }
     const data = await response.json();
+    if (!Array.isArray(data.data)) {
+      throw new Error("Twitch global emotes response was invalid");
+    }
 
     const emotes: EmoteMap = {};
-    if (data.data) {
-      data.data.forEach((emote: any) => {
-        const url = emote.images.url_1x.replace("/1.0", "/2.0");
-        emotes[emote.name] = url;
-      });
+    data.data.forEach((emote: any) => {
+      const url = emote.images.url_1x.replace("/1.0", "/2.0");
+      emotes[emote.name] = url;
+    });
+    if (Object.keys(emotes).length === 0) {
+      return (await getCachedEmotes(cacheKey, true)) ?? {};
     }
     await setCachedEmotes(cacheKey, emotes);
     return emotes;
   } catch (error) {
     console.warn("Twitch global emotes not loaded", error);
-    return {};
+    return (await getCachedEmotes(cacheKey, true)) ?? {};
   }
 }
 
 export async function fetchTwitchChannelEmotes(
   channelId: string,
+  forceRefresh = false,
 ): Promise<EmoteMap> {
   const cacheKey = `emotes_twitch_channel_${channelId}`;
-  const cached = await getCachedEmotes(cacheKey);
+  const cached = forceRefresh ? null : await getCachedEmotes(cacheKey);
   if (cached) return cached;
 
   try {
@@ -47,21 +58,28 @@ export async function fetchTwitchChannelEmotes(
     const response = await fetch(
       `/api/twitch-proxy?path=/helix/chat/emotes&broadcaster_id=${encodeURIComponent(channelId)}`,
     );
-    if (!response.ok) return {};
+    if (!response.ok) {
+      throw new Error(
+        `Twitch channel emotes request failed: ${response.status}`,
+      );
+    }
     const data = await response.json();
+    if (!Array.isArray(data.data)) {
+      throw new Error("Twitch channel emotes response was invalid");
+    }
 
     const emotes: EmoteMap = {};
-    if (data.data) {
-      data.data.forEach((emote: any) => {
-        const url = emote.images.url_1x.replace("/1.0", "/2.0");
-        emotes[emote.name] = url;
-      });
+    data.data.forEach((emote: any) => {
+      const url = emote.images.url_1x.replace("/1.0", "/2.0");
+      emotes[emote.name] = url;
+    });
+    if (Object.keys(emotes).length > 0) {
+      await setCachedEmotes(cacheKey, emotes);
     }
-    await setCachedEmotes(cacheKey, emotes);
     return emotes;
   } catch (error) {
     console.warn("Twitch channel emotes not loaded", error);
-    return {};
+    return (await getCachedEmotes(cacheKey, true)) ?? {};
   }
 }
 
@@ -130,19 +148,22 @@ async function fetchBroadcasterInfo(
  */
 export async function fetchUserEmotesByChannel(
   userId: string,
-): Promise<ChannelEmoteGroup[]> {
+  forceRefresh = false,
+): Promise<ChannelEmoteGroup[] | null> {
   const cacheKey = `emotes_twitch_user_channels_v6_${userId}`;
+  let staleGroups: ChannelEmoteGroup[] | null = null;
 
   try {
     const cacheData = await getEmoteCache<ChannelGroupCache>(cacheKey);
-    if (cacheData) {
-      if (Date.now() - cacheData.timestamp <= CACHE_DURATION) {
+    if (cacheData && cacheData.groups.length > 0) {
+      if (!forceRefresh && Date.now() - cacheData.timestamp <= CACHE_DURATION) {
         console.log(
           "Using cached user channel emotes, groups:",
           cacheData.groups.length,
         );
         return cacheData.groups;
       }
+      staleGroups = cacheData.groups;
     }
   } catch {
     // ignore cache errors
@@ -159,25 +180,23 @@ export async function fetchUserEmotesByChannel(
 
       const apiResponse: Response = await fetch(proxyPath);
       if (!apiResponse.ok) {
-        console.error(
-          "Failed to fetch user emotes:",
-          apiResponse.status,
-          apiResponse.statusText,
+        throw new Error(
+          `Failed to fetch user emotes: ${apiResponse.status} ${apiResponse.statusText}`,
         );
-        break;
       }
 
       const pageData: any = await apiResponse.json();
-      if (pageData.data) {
-        pageData.data.forEach((emote: any) => {
-          if (!emote.owner_id) return;
-          const format = emote.format?.includes("animated")
-            ? "animated"
-            : "static";
-          const url = `https://static-cdn.jtvnw.net/emoticons/v2/${emote.id}/${format}/dark/2.0`;
-          rawEmotes.push({ name: emote.name, url, ownerId: emote.owner_id });
-        });
+      if (!Array.isArray(pageData.data)) {
+        throw new Error("Twitch user emotes response was invalid");
       }
+      pageData.data.forEach((emote: any) => {
+        if (!emote.owner_id) return;
+        const format = emote.format?.includes("animated")
+          ? "animated"
+          : "static";
+        const url = `https://static-cdn.jtvnw.net/emoticons/v2/${emote.id}/${format}/dark/2.0`;
+        rawEmotes.push({ name: emote.name, url, ownerId: emote.owner_id });
+      });
 
       cursor = pageData.pagination?.cursor || null;
     } while (cursor);
@@ -207,11 +226,13 @@ export async function fetchUserEmotesByChannel(
     }
     groups.sort((a, b) => a.channelName.localeCompare(b.channelName));
 
-    try {
-      const cacheData: ChannelGroupCache = { groups, timestamp: Date.now() };
-      await setEmoteCache(cacheKey, cacheData);
-    } catch {
-      // ignore storage errors
+    if (groups.length > 0) {
+      try {
+        const cacheData: ChannelGroupCache = { groups, timestamp: Date.now() };
+        await setEmoteCache(cacheKey, cacheData);
+      } catch {
+        // ignore storage errors
+      }
     }
 
     console.log(
@@ -224,6 +245,6 @@ export async function fetchUserEmotesByChannel(
     return groups;
   } catch (error) {
     console.error("Failed to fetch user emotes by channel:", error);
-    return [];
+    return staleGroups;
   }
 }
