@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useRaidDetection } from "../eventSubHelpers/useRaidDetection";
 import type { RaidOutEvent } from "../eventSubHelpers/useRaidDetection";
 import { useChannelPointRedemptionsPubSub } from "../eventSubHelpers/useChannelPointRedemptionsPubSub";
@@ -25,6 +25,7 @@ import { saveMessage } from "../../../lib/chatHistoryStorage";
 import { getMaxDisplayedMessages } from "../../../lib/types";
 import type { TwitchMessage } from "../../../lib/types";
 import type { SubscribeFn } from "../useEventSub";
+import { desktopDebugLog } from "../../../lib/desktopDebugLog";
 
 interface UseLiveEventsOptions {
   subscribe: SubscribeFn;
@@ -285,6 +286,22 @@ export function useLiveEvents({
   });
 
   // --- Hype Train ---
+  const hypeTrainEnabled = allTruthy(
+    accessToken,
+    channelId,
+    badgesReady,
+    isOnOwnChannel,
+  );
+  useEffect(() => {
+    desktopDebugLog("hype-train", "gate", {
+      hasAccessToken: Boolean(accessToken),
+      channelId,
+      badgesReady,
+      isOnOwnChannel,
+      enabled: hypeTrainEnabled,
+    });
+  }, [accessToken, channelId, badgesReady, isOnOwnChannel, hypeTrainEnabled]);
+
   const onHypeTrainScopeError = useCallback(() => {
     console.info(
       "[useLiveEvents] EventSub hype train subscription rejected: this is expected when viewing another broadcaster's channel.",
@@ -346,7 +363,7 @@ export function useLiveEvents({
   useHypeTrainEventSub({
     subscribe,
     channelId,
-    enabled: allTruthy(accessToken, channelId, badgesReady, isOnOwnChannel),
+    enabled: hypeTrainEnabled,
     onHypeTrainBegin: handleHypeTrainBegin,
     onHypeTrainProgress: handleHypeTrainProgress,
     onHypeTrainEnd: handleHypeTrainEnd,

@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { subscribeEventSub, resolveBroadcasterId } from "../../lib/twitch";
+import { desktopDebugLog } from "../../lib/desktopDebugLog";
 
 const WS_URL = "wss://eventsub.wss.twitch.tv/ws";
 const KEEPALIVE_GRACE_S = 5;
@@ -304,6 +305,22 @@ export function useEventSub({
               rateLimitedUntilRef.current < Date.now()
             ) {
               rateLimitedUntilRef.current = Date.now() + POST_429_COOLDOWN_MS;
+            }
+            if (sub.type.startsWith("channel.hype_train")) {
+              const errorBody = res.body as
+                { error?: unknown; message?: unknown } | undefined;
+              desktopDebugLog("hype-train", "subscribe result", {
+                type: sub.type,
+                status: res.status,
+                error:
+                  typeof errorBody?.error === "string"
+                    ? errorBody.error
+                    : undefined,
+                message:
+                  typeof errorBody?.message === "string"
+                    ? errorBody.message
+                    : undefined,
+              });
             }
             if (res.ok || res.status === 409) {
               subscribedKeys.set(key, sid);

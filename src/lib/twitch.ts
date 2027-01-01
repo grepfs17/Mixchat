@@ -1,6 +1,7 @@
 import type { TwitchMessage } from "./types.js";
 import { getBadgeDetail } from "./badges.js";
 import { parseGifsTag, type TwitchGif } from "./twitchGifs.js";
+import { desktopDebugLog } from "./desktopDebugLog.js";
 import {
   mapTwitchPoll,
   type PollConfig,
@@ -1906,6 +1907,10 @@ export const getActiveTwitchHypeTrain = async (
       )}`,
       { credentials: "same-origin" },
     );
+    desktopDebugLog("hype-train", "status request", {
+      broadcasterId: resolvedBroadcasterId,
+      httpStatus: res.status,
+    });
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
@@ -1922,9 +1927,27 @@ export const getActiveTwitchHypeTrain = async (
     const current = (
       data?.data?.[0] as TwitchHypeTrainStatusResponse | undefined
     )?.current;
-    if (!current) return null;
+    if (!current) {
+      desktopDebugLog("hype-train", "status: no active train", {
+        broadcasterId: resolvedBroadcasterId,
+      });
+      return null;
+    }
     const endsAt = new Date(current.expires_at ?? "");
-    if (Number.isNaN(endsAt.getTime())) return null;
+    if (Number.isNaN(endsAt.getTime())) {
+      desktopDebugLog("hype-train", "status: unusable expires_at", {
+        expiresAt: String(current.expires_at ?? ""),
+      });
+      return null;
+    }
+
+    desktopDebugLog("hype-train", "status: active train", {
+      level: current.level ?? 0,
+      progress: current.progress ?? 0,
+      goal: current.goal ?? 0,
+      total: current.total ?? 0,
+      expiresAt: endsAt.toISOString(),
+    });
 
     return {
       level: current.level ?? 0,
@@ -1939,6 +1962,9 @@ export const getActiveTwitchHypeTrain = async (
     };
   } catch (error) {
     console.error("getActiveTwitchHypeTrain failed:", error);
+    desktopDebugLog("hype-train", "status lookup threw", {
+      error: String(error),
+    });
     return null;
   }
 };

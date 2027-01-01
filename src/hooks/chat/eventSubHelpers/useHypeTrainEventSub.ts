@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { resolveBroadcasterId } from "../useEventSub";
 import type { SubscribeFn } from "../useEventSub";
+import { desktopDebugLog } from "../../../lib/desktopDebugLog";
 
 interface HypeTrainEvent {
   id: string;
@@ -68,6 +69,17 @@ function parseHypeTrainEvent(ev: any): HypeTrainEvent {
   };
 }
 
+function logHypeTrainEvent(kind: string, event: HypeTrainEvent): void {
+  desktopDebugLog("hype-train", `${kind} event received`, {
+    id: event.id,
+    level: event.level,
+    progress: event.progress,
+    goal: event.goal,
+    total: event.total,
+    expiresAt: event.expiresAt,
+  });
+}
+
 export function useHypeTrainEventSub({
   subscribe,
   channelId,
@@ -107,15 +119,28 @@ export function useHypeTrainEventSub({
       if (!/^\d+$/.test(channelId)) {
         try {
           const resolved = await resolveBroadcasterId(channelId);
-          if (!resolved || !/^\d+$/.test(resolved)) return;
+          if (!resolved || !/^\d+$/.test(resolved)) {
+            desktopDebugLog("hype-train", "broadcaster id unresolved", {
+              channelId,
+              resolved: String(resolved),
+            });
+            return;
+          }
           numericId = resolved;
-        } catch {
+        } catch (err) {
+          desktopDebugLog("hype-train", "broadcaster id lookup failed", {
+            channelId,
+            error: String(err),
+          });
           return;
         }
       }
 
       if (cancelled) return;
 
+      desktopDebugLog("hype-train", "subscribing", {
+        broadcasterId: numericId,
+      });
       const condition = { broadcaster_user_id: numericId };
 
       const unsubs = [
@@ -124,7 +149,9 @@ export function useHypeTrainEventSub({
           "2",
           condition,
           (ev: any) => {
-            onBeginRef.current(parseHypeTrainEvent(ev));
+            const event = parseHypeTrainEvent(ev);
+            logHypeTrainEvent("begin", event);
+            onBeginRef.current(event);
           },
           onScopeError,
         ),
@@ -133,7 +160,9 @@ export function useHypeTrainEventSub({
           "2",
           condition,
           (ev: any) => {
-            onProgressRef.current(parseHypeTrainEvent(ev));
+            const event = parseHypeTrainEvent(ev);
+            logHypeTrainEvent("progress", event);
+            onProgressRef.current(event);
           },
         ),
         subscribeRef.current(
@@ -141,7 +170,9 @@ export function useHypeTrainEventSub({
           "2",
           condition,
           (ev: any) => {
-            onEndRef.current(parseHypeTrainEvent(ev));
+            const event = parseHypeTrainEvent(ev);
+            logHypeTrainEvent("end", event);
+            onEndRef.current(event);
           },
         ),
       ];

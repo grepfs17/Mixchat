@@ -125,6 +125,7 @@ mixchat/
 │   │   └── api/             # API endpoints (song-queue, wheel, stream-tools, youtube-proxy, youtube-video-start, tiktok-stream-chat, tiktok-send, moderation, twitch-vod-chat/info/download, twitch-vod-download, etc.)
 │   │       ├── auth/google/desktop/  # Tauri Google OAuth handoff start + poll
 │   │       └── desktop/open.ts       # Desktop-only system-browser opener
+│   │       └── desktop/debug-log.ts  # Desktop-only client diagnostics sink (writes to the sidecar log)
 │   ├── styles/              # CSS stylesheets (theme system, component styles)
 │   ├── contexts/            # React contexts (ModerationContext)
 │   └── client/              # Client-side entry points (songQueuePublic)
@@ -334,6 +335,7 @@ mixchat/
 
 **Desktop (public-client OAuth, built with `PUBLIC_APP_PLATFORM=desktop`):**
 - `src/lib/constants.ts` exposes `IS_DESKTOP` (from `PUBLIC_APP_PLATFORM`) and the shared `TWITCH_SCOPES`.
+- `src/lib/desktopDebugLog.ts` logs diagnostics to the browser console and, in the desktop build, posts them to `POST /api/desktop/debug-log`. Release builds have no webview console, so the server writes the line to the sidecar log (`logs/mixchat-server.log`). The endpoint accepts only the `hype-train` scope, caps the body at 2 KB and the values at 200 characters, and rate-limits per client. Hype Train instrumentation uses it: the gate inputs in `useLiveEvents`, subscription calls and results in `useHypeTrainEventSub` and `useEventSub`, received events, and status lookups in `getActiveTwitchHypeTrain`.
 - Twitch uses the OAuth **Device Code Grant** via `/api/auth/twitch/device/start` (returns the user code) and `/api/auth/twitch/device/poll` (sets the auth cookies on approval). A Public Twitch app is used, so no client secret. UI: `src/components/TwitchDeviceLoginModal.tsx`.
 - Google/YouTube uses **PKCE** with a Google "Desktop app" OAuth client. The desktop build has two delivery modes:
   - **Tauri (`?mixchat-shell=tauri` or `window.__MIXCHAT_SHELL__ === "tauri"`)**: `POST /api/auth/google/desktop/start` creates a pending handoff (`src/server/googleHandoff.ts`) and returns the Google URL. The app opens it with `POST /api/desktop/open`, which spawns the system browser from the local server. The callback recognizes the handoff state, exchanges the code with the stored PKCE verifier, and stores the result in the handoff. The app polls `POST /api/auth/google/desktop/poll`, which sets the httpOnly auth cookies in the app's own cookie jar and returns the session. This avoids the embedded-webview block, the missing `window.opener`, and the page reload caused by navigating the WebView2 window. When `bun run dev` runs the web bundle against the Tauri shell, these routes and `/api/desktop/open` are enabled only if the dev server is started with `MIXCHAT_DESKTOP_DEV=1`. A normal dev server returns 404. Twitch remains on the web flow in that mode. The legacy Google popup path is disabled in desktop builds so a baked client ID is never paired with a runtime client secret.
