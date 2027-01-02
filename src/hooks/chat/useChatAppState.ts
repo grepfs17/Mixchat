@@ -664,6 +664,8 @@ export function useChatAppState({
       replyingTo,
       unifyChatEnabled,
       selectedTwitchChannelName,
+      handleModCommand,
+      setMessages,
     ],
   );
 

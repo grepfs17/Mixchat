@@ -276,7 +276,21 @@ export const sendHelixMessage = async (
     }
 
     const data = await res.json();
-    return data?.data?.[0]?.message_id as string | undefined;
+    const result = data?.data?.[0] as
+      | {
+          message_id?: string;
+          is_sent?: boolean;
+          drop_reason?: { code?: string; message?: string } | null;
+        }
+      | undefined;
+    if (result?.is_sent === false) {
+      const reason =
+        result.drop_reason?.message ||
+        result.drop_reason?.code ||
+        "Twitch dropped the message";
+      throw new Error(`Message not sent: ${reason}`);
+    }
+    return result?.message_id;
   } catch (error) {
     console.error("sendHelixMessage failed:", error);
     throw error;

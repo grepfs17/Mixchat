@@ -167,31 +167,46 @@ describe("ChatHeader: event connections modal", () => {
 
   it("copies all diagnostics from the modal", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-
-    render(
-      <ChatHeader
-        subscriptionStatuses={new Map()}
-        getConnectionDiagnostics={() => diagnostics}
-        redemptionPubSubStatus="error"
-        channelName="streamer"
-        isStreamLive
-      />,
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
     );
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
 
-    openStatusModal();
-    fireEvent.click(screen.getByTitle("Copy all connection diagnostics"));
+    try {
+      render(
+        <ChatHeader
+          subscriptionStatuses={new Map()}
+          getConnectionDiagnostics={() => diagnostics}
+          redemptionPubSubStatus="error"
+          channelName="streamer"
+          isStreamLive
+        />,
+      );
 
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    const report = writeText.mock.calls[0][0] as string;
-    expect(report).toContain("Mixchat Event Connection Diagnostics");
-    expect(report).toContain("Channel: streamer");
-    expect(report).toContain("Session ID: sess-123");
-    expect(report).toContain("lastErrorStatus=400");
-    expect(report).toContain("lastError=bad condition");
-    expect(report).toContain("Last error: Subscription failed");
-    expect(report).toContain("[Channel Points PubSub]");
-    expect(report).toContain("Status: error");
+      openStatusModal();
+      fireEvent.click(screen.getByTitle("Copy all connection diagnostics"));
+
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const report = writeText.mock.calls[0][0] as string;
+      expect(report).toContain("Mixchat Event Connection Diagnostics");
+      expect(report).toContain("Channel: streamer");
+      expect(report).toContain("Session ID: sess-123");
+      expect(report).toContain("lastErrorStatus=400");
+      expect(report).toContain("lastError=bad condition");
+      expect(report).toContain("Last error: Subscription failed");
+      expect(report).toContain("[Channel Points PubSub]");
+      expect(report).toContain("Status: error");
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
   });
 });
 

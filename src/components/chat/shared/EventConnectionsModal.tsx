@@ -350,6 +350,7 @@ export default function EventConnectionsModal({
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const backdropPressedRef = useRef(false);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onCloseRef = useRef(onClose);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [diagnostics, setDiagnostics] = useState<EventSubConnectionDiagnostics>(
@@ -374,6 +375,10 @@ export default function EventConnectionsModal({
   }, [getConnectionDiagnostics, subscriptionStatuses]);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
@@ -381,7 +386,7 @@ export default function EventConnectionsModal({
     dialogRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -395,7 +400,7 @@ export default function EventConnectionsModal({
       previouslyFocusedRef.current?.focus();
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
-  }, [onClose]);
+  }, []);
 
   const report = useMemo(
     () =>

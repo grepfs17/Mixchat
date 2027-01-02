@@ -218,6 +218,8 @@ async function executeModCommand(
   if (action === "/announce") {
     const announceParts = parts.slice(1);
     let color: string | undefined;
+    // Match Twitch's order: only consume the first word as a color when a
+    // message follows, so /announce blue sends "blue" as the message.
     if (
       announceParts.length > 1 &&
       ANNOUNCE_COLORS.has(announceParts[0].toLowerCase())
@@ -332,9 +334,9 @@ async function executeModCommand(
       if (categories.length === 0)
         return { handled: true, error: `Category not found: ${query}` };
       const normalized = query.toLowerCase();
-      const match =
-        categories.find((c) => c.name.toLowerCase() === normalized) ??
-        categories[0];
+      const match = categories.find((c) => c.name.toLowerCase() === normalized);
+      if (!match)
+        return { handled: true, error: `Category not found: ${query}` };
       const ok = await updateChannelInfo(
         session.accessToken,
         import.meta.env.PUBLIC_TWITCH_CLIENT_ID,

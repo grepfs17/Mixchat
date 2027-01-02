@@ -693,12 +693,14 @@ export function useEventSub({
               subscribedKeys.set(key, sid);
             }
             for (const detail of subDiagnosticsRef.current.values()) {
-              detail.status = "connected";
+              if (detail.status !== "scope_error") {
+                detail.status = "connected";
+              }
             }
             setSubscriptionStatuses((prev) => {
               const next = new Map(prev);
-              for (const [key] of next) {
-                next.set(key, "connected");
+              for (const [key, status] of next) {
+                if (status !== "scope_error") next.set(key, "connected");
               }
               return next;
             });
@@ -761,12 +763,16 @@ export function useEventSub({
           conn.nextReconnectAt = Date.now() + delay;
           conn.reconnectAttempts += 1;
           for (const detail of subDiagnosticsRef.current.values()) {
-            detail.status = "error";
+            if (detail.status === "connected" || detail.status === "pending") {
+              detail.status = "error";
+            }
           }
           setSubscriptionStatuses((prev) => {
             const next = new Map(prev);
-            for (const [key] of next) {
-              next.set(key, "error");
+            for (const [key, status] of next) {
+              if (status === "connected" || status === "pending") {
+                next.set(key, "error");
+              }
             }
             return next;
           });

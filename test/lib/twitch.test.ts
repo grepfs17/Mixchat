@@ -14,6 +14,7 @@ import {
   getActiveTwitchHypeTrain,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
+  sendHelixMessage,
   updateChatSettings,
   addChannelModerator,
   removeChannelModerator,
@@ -771,5 +772,53 @@ describe("twitch chat settings and role API", () => {
       "/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=123&user_id=789",
     );
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+});
+
+describe("twitch chat message sending", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns the message id when Twitch sends the message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [{ message_id: "msg-1", is_sent: true, drop_reason: null }],
+        }),
+      }),
+    );
+
+    await expect(sendHelixMessage("123", "456", "hello")).resolves.toBe(
+      "msg-1",
+    );
+  });
+
+  it("throws Twitch's drop reason when the message is not sent", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              message_id: "msg-1",
+              is_sent: false,
+              drop_reason: { code: "msg_rejected", message: "Blocked term" },
+            },
+          ],
+        }),
+      }),
+    );
+
+    await expect(sendHelixMessage("123", "456", "hello")).rejects.toThrow(
+      "Message not sent: Blocked term",
+    );
   });
 });

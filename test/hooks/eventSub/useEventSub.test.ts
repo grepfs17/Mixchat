@@ -802,4 +802,73 @@ describe("useEventSub", () => {
     expect(diagnostics.reconnectAttempts).toBe(1);
     expect(diagnostics.nextReconnectAt).not.toBeNull();
   });
+
+  it("preserves scope_error subscriptions when the socket closes", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({ error: "Forbidden" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id: "sub-1" }] }),
+      });
+
+    const onScopeError = vi.fn();
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "automod.message.hold",
+        "1",
+        { broadcaster_user_id: "1", moderator_user_id: "2" },
+        vi.fn(),
+        onScopeError,
+      );
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "1" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+
+    const scopeKey =
+      'automod.message.hold:{"broadcaster_user_id":"1","moderator_user_id":"2"}';
+    const connectedKey = 'channel.raid:{"to_broadcaster_user_id":"1"}';
+    expect(result.current.subscriptionStatuses.get(scopeKey)).toBe(
+      "scope_error",
+    );
+    expect(result.current.subscriptionStatuses.get(connectedKey)).toBe(
+      "connected",
+    );
+
+    act(() => ws.close(4001, "network lost"));
+
+    expect(result.current.subscriptionStatuses.get(scopeKey)).toBe(
+      "scope_error",
+    );
+    expect(result.current.subscriptionStatuses.get(connectedKey)).toBe("error");
+    const diagnostics = result.current.getConnectionDiagnostics();
+    const scopeSub = diagnostics.subscriptions.find(
+      (sub) => sub.type === "automod.message.hold",
+    );
+    const connectedSub = diagnostics.subscriptions.find(
+      (sub) => sub.type === "channel.raid",
+    );
+    expect(scopeSub?.status).toBe("scope_error");
+    expect(connectedSub?.status).toBe("error");
+  });
 });

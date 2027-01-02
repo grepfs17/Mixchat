@@ -310,6 +310,37 @@ describe("useModeration - chat slash commands", () => {
     expect(opts.setStreamGameName).toHaveBeenCalledWith("Hades");
   });
 
+  it("rejects /game when no category name matches exactly", async () => {
+    vi.mocked(searchCategories).mockResolvedValue([
+      { id: "game-1", name: "Hades" },
+    ]);
+    const opts = options();
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/game Hades II");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Category not found: Hades II",
+    });
+    expect(updateChannelInfo).not.toHaveBeenCalled();
+    expect(opts.setStreamGameName).not.toHaveBeenCalled();
+  });
+
+  it("surfaces /me send failures as handled errors", async () => {
+    vi.mocked(sendHelixMessage).mockRejectedValueOnce(
+      new Error("Message not sent: Blocked term"),
+    );
+    const { result } = renderHook(() => useModeration(options()));
+
+    const res = await result.current.handleModCommand("/me bad word");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Message not sent: Blocked term",
+    });
+  });
+
   it("adds and removes moderators with /mod and /unmod", async () => {
     const { result } = renderHook(() => useModeration(options()));
 
