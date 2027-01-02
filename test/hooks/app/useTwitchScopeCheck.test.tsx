@@ -101,6 +101,81 @@ describe("useTwitchScopeCheck", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("does not retry a 401 session expiry", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
+
+      const { result } = renderHook(() =>
+        useTwitchScopeCheck({ accessToken: "expired-token", userId: "user-1" }),
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.status).toBe("error");
+
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(180_000);
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("honors Retry-After when the scope endpoint is rate limited", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 429,
+            headers: { "Retry-After": "120" },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              requiredScopes: ["chat:read"],
+              grantedScopes: ["chat:read"],
+              missingScopes: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+
+      const { result } = renderHook(() =>
+        useTwitchScopeCheck({ accessToken: "limited-token", userId: "user-1" }),
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.status).toBe("error");
+
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(90_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe("ok");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retries a failed check when the window regains focus", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
 

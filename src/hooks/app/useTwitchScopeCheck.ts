@@ -19,6 +19,15 @@ const SCOPE_RETRY_MAX_MS = 120_000;
 
 const scopeResultCache = new Map<string, TwitchScopeCheckState>();
 
+function parseRetryAfterMs(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return null;
+  return Math.max(0, date - Date.now());
+}
+
 export function __resetTwitchScopeCheckCacheForTests(): void {
   scopeResultCache.clear();
 }
@@ -57,6 +66,7 @@ export function useTwitchScopeCheck(
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryDelay = SCOPE_RETRY_BASE_MS;
+    let retryNotBefore = 0;
     let failed = false;
     let inFlight = false;
 
@@ -65,16 +75,25 @@ export function useTwitchScopeCheck(
         clearTimeout(retryTimer);
         retryTimer = null;
       }
+      retryNotBefore = 0;
     };
 
-    function scheduleRetry() {
+    function scheduleRetry(delayMs: number, blockUserEvents = false) {
       if (cancelled) return;
       clearRetry();
+      const delay = Math.max(0, delayMs);
+      if (blockUserEvents) retryNotBefore = Date.now() + delay;
       retryTimer = setTimeout(() => {
         retryTimer = null;
+        retryNotBefore = 0;
         void runCheck();
-      }, retryDelay);
+      }, delay);
+    }
+
+    function scheduleBackoffRetry() {
+      const delay = retryDelay;
       retryDelay = Math.min(retryDelay * 2, SCOPE_RETRY_MAX_MS);
+      scheduleRetry(delay);
     }
 
     async function runCheck() {
@@ -87,9 +106,27 @@ export function useTwitchScopeCheck(
         });
         if (!res.ok) {
           if (!cancelled) {
+            if (res.status === 401) {
+              failed = false;
+              setState((prev) => ({ ...prev, status: "error" }));
+              return;
+            }
             failed = true;
             setState((prev) => ({ ...prev, status: "error" }));
-            scheduleRetry();
+            if (res.status === 429) {
+              const retryAfter = parseRetryAfterMs(
+                res.headers.get("Retry-After"),
+              );
+              scheduleRetry(
+                retryAfter !== null
+                  ? Math.max(retryAfter, SCOPE_RETRY_BASE_MS)
+                  : retryDelay,
+                true,
+              );
+              retryDelay = Math.min(retryDelay * 2, SCOPE_RETRY_MAX_MS);
+            } else {
+              scheduleBackoffRetry();
+            }
           }
           return;
         }
@@ -115,18 +152,23 @@ export function useTwitchScopeCheck(
         if (!cancelled) {
           failed = true;
           setState((prev) => ({ ...prev, status: "error" }));
-          scheduleRetry();
+          scheduleBackoffRetry();
         }
       } finally {
         inFlight = false;
       }
     }
 
+    function canRetryFromUserEvent() {
+      return failed && Date.now() >= retryNotBefore;
+    }
     function handleVisibilityChange() {
-      if (failed && document.visibilityState === "visible") void runCheck();
+      if (canRetryFromUserEvent() && document.visibilityState === "visible") {
+        void runCheck();
+      }
     }
     function handleFocus() {
-      if (failed) void runCheck();
+      if (canRetryFromUserEvent()) void runCheck();
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("focus", handleFocus);

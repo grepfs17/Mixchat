@@ -109,6 +109,7 @@ describe("ChatterHistoryOverlay follow info", () => {
     expect(await screen.findByText(/Following for/)).toBeInTheDocument();
     expect(screen.getByText(/3 days/)).toBeInTheDocument();
     expect(screen.getByText("Since")).toBeInTheDocument();
+    expect(screen.getByText("First seen (recent history)")).toBeInTheDocument();
     expect(getChannelFollowInfo).toHaveBeenCalledWith("channel", "user-1");
   });
 

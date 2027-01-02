@@ -496,8 +496,13 @@ export default function ChatterHistoryOverlay({
             </span>
           )}
           {firstSeen && (
-            <span className="history-info-chip">
-              <span className="history-info-label">First seen</span>{" "}
+            <span
+              className="history-info-chip"
+              title={`Earliest message in locally retained chat history (up to ${CHAT_HISTORY_MAX_AGE_HOURS} hours)`}
+            >
+              <span className="history-info-label">
+                First seen (recent history)
+              </span>{" "}
               {firstSeen.toLocaleString([], {
                 month: "short",
                 day: "numeric",

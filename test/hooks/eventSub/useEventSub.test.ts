@@ -861,6 +861,138 @@ describe("useEventSub", () => {
     expect(diagnostics.nextReconnectAt).not.toBeNull();
   });
 
+  it("keeps permanently rejected subscriptions in error after a fresh reconnect", async () => {
+    let resolveRetry!: (value: unknown) => void;
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        }),
+      );
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const key = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    act(() => ws.close(4001, "network lost"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    await act(async () => {
+      resolveRetry({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  });
+
+  it("keeps permanently rejected subscriptions in error after a Twitch-managed reconnect", async () => {
+    let resolveRetry!: (value: unknown) => void;
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        }),
+      );
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const key = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+
+    act(() =>
+      ws.simulateMessage(
+        sessionReconnect("wss://eventsub.wss.twitch.tv/ws?reconnect=test"),
+      ),
+    );
+
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    await act(async () => {
+      resolveRetry({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  });
+
   it("preserves scope_error subscriptions when the socket closes", async () => {
     mockFetch
       .mockResolvedValueOnce({

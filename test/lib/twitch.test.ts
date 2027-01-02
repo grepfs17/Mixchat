@@ -14,6 +14,7 @@ import {
   getActiveTwitchHypeTrain,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
+  startTwitchCommercial,
   sendHelixMessage,
   getChannelFollowInfo,
   updateChatSettings,
@@ -707,6 +708,38 @@ describe("twitch hype train status API", () => {
     expect(await getActiveTwitchHypeTrain("123")).toBeNull();
     expect(info).toHaveBeenCalledWith(
       expect.stringContaining("channel:read:hype_train"),
+    );
+  });
+});
+
+describe("twitch commercial API", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("throws Twitch's message when no commercial is started", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              length: 0,
+              message: "Commercial could not be started",
+              retry_after: 120,
+            },
+          ],
+        }),
+      }),
+    );
+
+    await expect(startTwitchCommercial("123", 60)).rejects.toThrow(
+      "Commercial could not be started",
     );
   });
 });

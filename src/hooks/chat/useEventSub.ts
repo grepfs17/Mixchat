@@ -90,6 +90,7 @@ interface SubscriptionDiagnosticInternal {
   lastError: string | null;
   lastErrorStatus: number | null;
   nextRetryAt: number | null;
+  permanentFailure: boolean;
 }
 
 function createConnectionState(): ConnectionStateInternal {
@@ -232,6 +233,7 @@ export function useEventSub({
           | "lastError"
           | "lastErrorStatus"
           | "nextRetryAt"
+          | "permanentFailure"
         >
       > = {},
     ) => {
@@ -279,6 +281,7 @@ export function useEventSub({
         lastError: existing?.lastError ?? null,
         lastErrorStatus: existing?.lastErrorStatus ?? null,
         nextRetryAt: existing?.nextRetryAt ?? null,
+        permanentFailure: existing?.permanentFailure ?? false,
       });
 
       if (keysCleanedUp.current.has(key)) {
@@ -394,7 +397,10 @@ export function useEventSub({
       const retryAt = Date.now() + nextDelay;
       retryQueue.set(key, retryAt);
       const detail = subDiagnosticsRef.current.get(key);
-      if (detail) detail.nextRetryAt = retryAt;
+      if (detail) {
+        detail.nextRetryAt = retryAt;
+        detail.permanentFailure = false;
+      }
     };
 
     const scheduleRetries = () => {
@@ -518,6 +524,7 @@ export function useEventSub({
                 lastError: null,
                 lastErrorStatus: null,
                 nextRetryAt: null,
+                permanentFailure: false,
               });
             } else if (res.status === 401 || res.status === 403) {
               // Permanent scope/auth failure, don't waste retries.
@@ -527,6 +534,7 @@ export function useEventSub({
                 lastError: subscriptionErrorText(res.body, res.status),
                 lastErrorStatus: res.status,
                 nextRetryAt: null,
+                permanentFailure: true,
               });
               sub.onScopeError?.();
             } else if (res.status === 400) {
@@ -564,6 +572,7 @@ export function useEventSub({
                 lastError: subscriptionErrorText(res.body, res.status),
                 lastErrorStatus: res.status,
                 nextRetryAt: null,
+                permanentFailure: true,
               });
             } else {
               // Retriable (5xx, 429 after internal cooldown, etc.)
@@ -694,24 +703,36 @@ export function useEventSub({
               subscribedKeys.set(key, sid);
             }
             for (const detail of subDiagnosticsRef.current.values()) {
-              if (detail.status !== "scope_error") {
+              if (!detail.permanentFailure) {
                 detail.status = "connected";
               }
             }
             setSubscriptionStatuses((prev) => {
               const next = new Map(prev);
               for (const [key, status] of next) {
-                if (status !== "scope_error") next.set(key, "connected");
+                const detail = subDiagnosticsRef.current.get(key);
+                if (!detail?.permanentFailure && status !== "scope_error") {
+                  next.set(key, "connected");
+                }
               }
               return next;
             });
           } else {
             subscribedKeys.clear();
             for (const detail of subDiagnosticsRef.current.values()) {
+              if (detail.permanentFailure) continue;
               detail.status = "pending";
               detail.nextRetryAt = null;
             }
-            setSubscriptionStatuses(new Map());
+            setSubscriptionStatuses((prev) => {
+              const next = new Map<string, SubscriptionStatus>();
+              for (const [key, status] of prev) {
+                if (subDiagnosticsRef.current.get(key)?.permanentFailure) {
+                  next.set(key, status);
+                }
+              }
+              return next;
+            });
           }
 
           resetKeepalive(keepaliveTimeout, socketId);

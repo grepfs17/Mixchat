@@ -82,6 +82,7 @@ export interface UseModerationReturn {
   ) => void;
   handleModCommand: (
     message: string,
+    replyToMessageId?: string,
   ) => Promise<{ handled: boolean; error?: string }>;
 }
 
@@ -163,6 +164,7 @@ async function executeModCommand(
   channelName: string,
   isOwner: boolean,
   isModerator: boolean,
+  replyToMessageId: string | undefined,
   deps: ModCommandDeps,
 ): Promise<{ handled: boolean; error?: string }> {
   const catchErr = (err: any, cmd: string) => ({
@@ -288,7 +290,12 @@ async function executeModCommand(
     const text = parts.slice(1).join(" ");
     if (!text) return { handled: true, error: "Usage: /me <message>" };
     try {
-      await sendHelixMessage(channelId, session.userId, `/me ${text}`);
+      await sendHelixMessage(
+        channelId,
+        session.userId,
+        `/me ${text}`,
+        replyToMessageId,
+      );
       return { handled: true };
     } catch (err) {
       return catchErr(err, action);
@@ -463,6 +470,12 @@ async function executeModCommand(
         channelId,
         seconds as CommercialLength,
       );
+      if (commercial.length <= 0) {
+        return {
+          handled: true,
+          error: commercial.message || "Commercial could not be started",
+        };
+      }
       notify(deps, `Commercial started (${commercial.length}s)`, "success");
       return { handled: true };
     } catch (err) {
@@ -986,7 +999,10 @@ export function useModeration({
   ]);
 
   const handleModCommand = useCallback(
-    async (message: string): Promise<{ handled: boolean; error?: string }> => {
+    async (
+      message: string,
+      replyToMessageId?: string,
+    ): Promise<{ handled: boolean; error?: string }> => {
       if (
         !message.startsWith("/") ||
         !twitchSession ||
@@ -1013,6 +1029,7 @@ export function useModeration({
         selectedTwitchChannelName,
         isOwner,
         isModerator,
+        replyToMessageId,
         {
           notificationIdRef,
           setNotification,

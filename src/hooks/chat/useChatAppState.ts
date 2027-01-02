@@ -554,7 +554,7 @@ export function useChatAppState({
         ) {
           try {
             if (message.startsWith("/")) {
-              const result = await handleModCommand(message);
+              const result = await handleModCommand(message, replyingTo?.id);
               if (result.handled) {
                 if (result.error) {
                   notificationIdRef.current += 1;

@@ -204,6 +204,45 @@ describe("useChatAppState - send failures", () => {
       "Message not sent: Blocked term",
     );
   });
+
+  it("passes reply context through when sending /me", async () => {
+    const { result } = renderHook(() =>
+      useChatAppState({
+        twitchConnected: true,
+        selectedTwitchChannel: "broadcaster-123",
+        selectedTwitchChannelName: "streamer",
+        selectedTwitchChannelDisplayName: "Streamer",
+        twitchSession: createTwitchSession(),
+      }),
+    );
+
+    act(() => {
+      result.current.setReplyingTo({
+        id: "parent-1",
+        platform: "twitch",
+        author: "someone",
+        content: "earlier message",
+        timestamp: new Date(),
+        userId: "other-user",
+        mentionsUser: false,
+        emotes: {},
+        isBot: false,
+        badges: {},
+        badgeDetails: {},
+      });
+    });
+
+    await act(async () => {
+      await result.current.handleSendMessage("/me waves", ["twitch"]);
+    });
+
+    expect(sendHelixMessage).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "/me waves",
+      "parent-1",
+    );
+  });
 });
 
 describe("useModeration - own badge moderation status", () => {
@@ -299,6 +338,21 @@ describe("useModeration - chat slash commands", () => {
       "broadcaster-123",
       "user-123",
       "/me dances",
+      undefined,
+    );
+  });
+
+  it("forwards reply context when sending /me", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    const res = await result.current.handleModCommand("/me dances", "parent-1");
+
+    expect(res).toEqual({ handled: true });
+    expect(sendHelixMessage).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "/me dances",
+      "parent-1",
     );
   });
 
@@ -440,6 +494,24 @@ describe("useModeration - chat slash commands", () => {
     expect(startTwitchCommercial).toHaveBeenCalledWith("broadcaster-123", 90);
   });
 
+  it("surfaces Twitch's refusal when a commercial does not start", async () => {
+    vi.mocked(startTwitchCommercial).mockResolvedValueOnce({
+      length: 0,
+      message: "Commercial could not be started due to cooldown",
+      retry_after: 180,
+    });
+    const opts = options();
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/commercial 90");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Commercial could not be started due to cooldown",
+    });
+    expect(opts.setNotification).not.toHaveBeenCalled();
+  });
+
   it("parses an optional color for /announce", async () => {
     const { result } = renderHook(() => useModeration(options()));
 
@@ -531,6 +603,7 @@ describe("useModeration - chat slash commands", () => {
       "broadcaster-123",
       "user-123",
       "/me waves",
+      undefined,
     );
   });
 });

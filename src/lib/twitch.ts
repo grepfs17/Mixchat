@@ -2434,6 +2434,11 @@ export const startTwitchCommercial = async (
     const commercial = data?.data?.[0];
     if (!commercial)
       throw new Error("Failed to start commercial: no response returned");
+    if (commercial.length <= 0) {
+      throw new Error(
+        commercial.message || "Failed to start commercial: Twitch refused",
+      );
+    }
     return commercial;
   } catch (error) {
     console.error("startTwitchCommercial failed:", error);
