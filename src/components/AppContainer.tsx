@@ -38,9 +38,6 @@ import ChatView from "./app/ChatView";
 import AppModals from "./app/AppModals";
 import LoadingScreen, { type LoadingStep } from "./app/LoadingScreen";
 
-// Loaded on first open so the notes archive stays out of the landing bundle.
-const NotesArchiveModal = lazy(() => import("./notes/NotesArchiveModal"));
-
 export interface TwitchChannel {
   id: string;
   name: string;
@@ -51,6 +48,114 @@ export interface TwitchChannel {
   gameName?: string;
   thumbnailUrl?: string;
   isLive?: boolean;
+}
+
+const NotesArchiveModal = lazy(() => import("./notes/NotesArchiveModal"));
+
+function NotesArchiveOverlay({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <Suspense
+      fallback={<div className="notes-modal-overlay" aria-busy="true" />}
+    >
+      <NotesArchiveModal onClose={onClose} />
+    </Suspense>
+  );
+}
+
+function buildLoadingSteps({
+  hasTwitchSession,
+  tokenReady,
+  isRestoringSession,
+  channelsReady,
+}: {
+  hasTwitchSession: boolean;
+  tokenReady: boolean;
+  isRestoringSession: boolean;
+  channelsReady: boolean;
+}): LoadingStep[] {
+  const steps: LoadingStep[] = [
+    {
+      id: "session",
+      label: "Restoring your session",
+      detail: isRestoringSession
+        ? "Reading saved preferences"
+        : "Session restored",
+      status: isRestoringSession ? "active" : "complete",
+      weight: 20,
+    },
+  ];
+
+  if (hasTwitchSession) {
+    steps.push({
+      id: "account",
+      label: "Connecting to Twitch",
+      detail: tokenReady ? "Account connected" : "Refreshing access token",
+      status: tokenReady ? "complete" : "active",
+      weight: 30,
+    });
+  }
+
+  steps.push({
+    id: "channels",
+    label: "Loading followed channels",
+    detail: channelsReady
+      ? "Channels ready"
+      : tokenReady
+        ? "Fetching your channel list"
+        : "Waiting for Twitch",
+    status: channelsReady ? "complete" : tokenReady ? "active" : "pending",
+    weight: 45,
+  });
+
+  steps.push({
+    id: "ready",
+    label: "Preparing your workspace",
+    detail: channelsReady ? "All set" : "Waiting for channels",
+    status: channelsReady ? "complete" : "pending",
+    weight: 5,
+  });
+
+  return steps;
+}
+
+function workspaceGridColumns(leftColumnVisible: boolean | undefined): string {
+  return leftColumnVisible ? "280px 1fr" : "0px 1fr";
+}
+
+function contentGridColumns(
+  showStreamEmbed: boolean | undefined,
+  selectedTwitchChannel: string | undefined,
+  videoRatio: number,
+): string {
+  return showStreamEmbed && selectedTwitchChannel
+    ? `${videoRatio}fr 8px ${100 - videoRatio}fr`
+    : "1fr";
+}
+
+function appGridClassName(streamTransition: StreamTransitionInfo | null) {
+  return `app-grid${streamTransition ? " app-grid--transitioning" : ""}`;
+}
+
+function isPlainNotesArchiveClick(event: MouseEvent): boolean {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return false;
+  }
+  const target = event.target instanceof Element ? event.target : null;
+  return Boolean(target?.closest("[data-notes-archive-link]"));
 }
 
 export default function AppContainer() {
@@ -91,18 +196,7 @@ export default function AppContainer() {
   useEffect(() => {
     const openArchive = () => setShowNotesArchive(true);
     const handleLinkClick = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest("[data-notes-archive-link]")) return;
+      if (!isPlainNotesArchiveClick(event)) return;
       event.preventDefault();
       setShowNotesArchive(true);
     };
@@ -242,53 +336,16 @@ export default function AppContainer() {
     setIsLoading,
   );
 
-  const loadingSteps = useMemo<LoadingStep[]>(() => {
-    const hasTwitchSession = !!sessions.twitch;
-    const tokenReady = !!sessions.twitch?.accessToken;
-    const steps: LoadingStep[] = [
-      {
-        id: "session",
-        label: "Restoring your session",
-        detail: isRestoringSession
-          ? "Reading saved preferences"
-          : "Session restored",
-        status: isRestoringSession ? "active" : "complete",
-        weight: 20,
-      },
-    ];
-
-    if (hasTwitchSession) {
-      steps.push({
-        id: "account",
-        label: "Connecting to Twitch",
-        detail: tokenReady ? "Account connected" : "Refreshing access token",
-        status: tokenReady ? "complete" : "active",
-        weight: 30,
-      });
-    }
-
-    steps.push({
-      id: "channels",
-      label: "Loading followed channels",
-      detail: channelsReady
-        ? "Channels ready"
-        : tokenReady
-          ? "Fetching your channel list"
-          : "Waiting for Twitch",
-      status: channelsReady ? "complete" : tokenReady ? "active" : "pending",
-      weight: 45,
-    });
-
-    steps.push({
-      id: "ready",
-      label: "Preparing your workspace",
-      detail: channelsReady ? "All set" : "Waiting for channels",
-      status: channelsReady ? "complete" : "pending",
-      weight: 5,
-    });
-
-    return steps;
-  }, [isRestoringSession, sessions.twitch, channelsReady]);
+  const loadingSteps = useMemo<LoadingStep[]>(
+    () =>
+      buildLoadingSteps({
+        hasTwitchSession: !!sessions.twitch,
+        tokenReady: !!sessions.twitch?.accessToken,
+        isRestoringSession,
+        channelsReady,
+      }),
+    [isRestoringSession, sessions.twitch, channelsReady],
+  );
 
   // Channel selection plus the reload auto-fold guard.
   const { handleChannelSelect } = useChannelSelection({
@@ -313,14 +370,6 @@ export default function AppContainer() {
     return <LoadingScreen steps={loadingSteps} />;
   }
 
-  const notesArchiveModal = showNotesArchive ? (
-    <Suspense
-      fallback={<div className="notes-modal-overlay" aria-busy="true" />}
-    >
-      <NotesArchiveModal onClose={closeNotesArchive} />
-    </Suspense>
-  ) : null;
-
   // Not logged in and not loading, show the landing page
   if (!isLoggingIn && !sessions.twitch) {
     return (
@@ -329,7 +378,10 @@ export default function AppContainer() {
           onTwitchLogin={handleTwitchLogin}
           twitchOnly={IS_TWITCH_ONLY}
         />
-        {notesArchiveModal}
+        <NotesArchiveOverlay
+          open={showNotesArchive}
+          onClose={closeNotesArchive}
+        />
       </>
     );
   }
@@ -340,7 +392,7 @@ export default function AppContainer() {
         className="main-layout"
         style={{
           display: "grid",
-          gridTemplateColumns: leftColumnVisible ? "280px 1fr" : "0px 1fr",
+          gridTemplateColumns: workspaceGridColumns(leftColumnVisible),
           gap: "0",
           height: "100%",
           transition: "grid-template-columns 250ms ease",
@@ -383,15 +435,16 @@ export default function AppContainer() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns:
-              showStreamEmbed && !!selectedTwitchChannel
-                ? `${videoRatio}fr 8px ${100 - videoRatio}fr`
-                : "1fr",
+            gridTemplateColumns: contentGridColumns(
+              showStreamEmbed,
+              selectedTwitchChannel,
+              videoRatio,
+            ),
             gap: "0",
             overflow: "hidden",
           }}
           data-app-grid
-          className={`app-grid${streamTransition ? " app-grid--transitioning" : ""}`}
+          className={appGridClassName(streamTransition)}
         >
           {sessions.twitch && !selectedTwitchChannel ? (
             <HomeChannelView
@@ -481,7 +534,10 @@ export default function AppContainer() {
           onReconnectTwitch={handleReconnectTwitchScopes}
           onDismissTwitchScopes={dismissTwitchScopes}
         />
-        {notesArchiveModal}
+        <NotesArchiveOverlay
+          open={showNotesArchive}
+          onClose={closeNotesArchive}
+        />
       </div>
     </SettingsProvider>
   );

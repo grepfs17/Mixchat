@@ -113,6 +113,52 @@ function ChannelStatusLabel({
   );
 }
 
+function ChannelItemAvatar({
+  channel,
+  isLive,
+  showStatus,
+  isYoutubeLinked,
+  isTikTokLinked,
+}: {
+  channel: TwitchChannel;
+  isLive: boolean;
+  showStatus: boolean;
+  isYoutubeLinked: boolean;
+  isTikTokLinked: boolean;
+}) {
+  if (!channel.profileImageUrl && !isYoutubeLinked && !isTikTokLinked) {
+    return null;
+  }
+  return (
+    <span className="channel-item-avatar-wrap">
+      {channel.profileImageUrl ? (
+        <img
+          src={channel.profileImageUrl}
+          alt={channel.displayName}
+          className="channel-item-image"
+        />
+      ) : (
+        <span className="channel-item-image channel-item-image--placeholder" />
+      )}
+      {showStatus && <ChannelStatusDot isLive={isLive} />}
+      {isYoutubeLinked && (
+        <FaYoutube
+          size={13}
+          className="channel-item-yt-badge"
+          title="YouTube linked"
+        />
+      )}
+      {isTikTokLinked && (
+        <FaTiktok
+          size={12}
+          className="channel-item-tiktok-badge"
+          title="TikTok linked"
+        />
+      )}
+    </span>
+  );
+}
+
 function ChannelListItem({
   channel,
   isSelected,
@@ -136,34 +182,13 @@ function ChannelListItem({
         }}
         title={`${channel.displayName}${channel.gameName ? ` • ${channel.gameName}` : ""}`}
       >
-        {channel.profileImageUrl || isYoutubeLinked || isTikTokLinked ? (
-          <span className="channel-item-avatar-wrap">
-            {channel.profileImageUrl ? (
-              <img
-                src={channel.profileImageUrl}
-                alt={channel.displayName}
-                className="channel-item-image"
-              />
-            ) : (
-              <span className="channel-item-image channel-item-image--placeholder" />
-            )}
-            {showStatus && <ChannelStatusDot isLive={isLive} />}
-            {isYoutubeLinked && (
-              <FaYoutube
-                size={13}
-                className="channel-item-yt-badge"
-                title="YouTube linked"
-              />
-            )}
-            {isTikTokLinked && (
-              <FaTiktok
-                size={12}
-                className="channel-item-tiktok-badge"
-                title="TikTok linked"
-              />
-            )}
-          </span>
-        ) : null}
+        <ChannelItemAvatar
+          channel={channel}
+          isLive={isLive}
+          showStatus={showStatus}
+          isYoutubeLinked={isYoutubeLinked}
+          isTikTokLinked={isTikTokLinked}
+        />
         <div className="channel-item-details">
           <span className="channel-item-name">{channel.displayName}</span>
           {channel.gameName && (
@@ -415,6 +440,247 @@ function YoutubeLoginSection({
   );
 }
 
+function TwitchPlatformActions({
+  twitchConnected,
+  twitchUser,
+  onManageWatchlist,
+  onManageYoutubeLinks,
+  onManageTikTokLinks,
+  onRequestClose,
+  onTwitchLogout,
+}: {
+  twitchConnected: boolean;
+  twitchUser?: string;
+  onManageWatchlist?: () => void;
+  onManageYoutubeLinks?: () => void;
+  onManageTikTokLinks?: () => void;
+  onRequestClose?: () => void;
+  onTwitchLogout: () => void;
+}) {
+  if (!twitchConnected || !twitchUser) return null;
+  return (
+    <div className="platform-actions">
+      {onManageWatchlist && (
+        <button
+          type="button"
+          onClick={() => {
+            onManageWatchlist();
+            onRequestClose?.();
+          }}
+          className="icon-button"
+          title="Manage Notification Streams"
+          aria-label="Manage Notification Streams"
+        >
+          <FaEye size={14} />
+        </button>
+      )}
+      {!IS_TWITCH_ONLY && onManageYoutubeLinks && (
+        <button
+          type="button"
+          onClick={() => {
+            onManageYoutubeLinks();
+            onRequestClose?.();
+          }}
+          className="icon-button youtube-icon-btn"
+          title="Link YouTube channels"
+          aria-label="Link YouTube channels"
+        >
+          <FaYoutube size={14} />
+        </button>
+      )}
+      {!IS_TWITCH_ONLY && onManageTikTokLinks && (
+        <button
+          type="button"
+          onClick={() => {
+            onManageTikTokLinks();
+            onRequestClose?.();
+          }}
+          className="icon-button tiktok-icon-btn"
+          title="Link TikTok accounts"
+          aria-label="Link TikTok accounts"
+        >
+          <FaTiktok size={14} />
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onTwitchLogout}
+        className="icon-button account-logout"
+        title="Log out of Twitch"
+        aria-label="Log out of Twitch"
+      >
+        <FaSignOutAlt size={13} />
+      </button>
+    </div>
+  );
+}
+
+function TwitchUserProfile({
+  twitchProfileImage,
+  twitchUser,
+  twitchUserId,
+  twitchUserName,
+  onChannelChange,
+  onRequestClose,
+}: {
+  twitchProfileImage?: string;
+  twitchUser: string;
+  twitchUserId?: string;
+  twitchUserName?: string;
+  onChannelChange?: (channelId: string) => void;
+  onRequestClose?: () => void;
+}) {
+  const switchToProfile = () => {
+    if (!twitchUserId && !twitchUserName) return;
+    onChannelChange?.(twitchUserId || twitchUserName!);
+    onRequestClose?.();
+  };
+
+  return (
+    <div className="account-row">
+      <div
+        role="button"
+        tabIndex={0}
+        className="user-profile-link"
+        onClick={switchToProfile}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            switchToProfile();
+          }
+        }}
+        title={`Switch to ${twitchUser}'s channel`}
+      >
+        {twitchProfileImage && (
+          <img
+            src={twitchProfileImage}
+            alt={twitchUser}
+            className="profile-image"
+            loading="eager"
+          />
+        )}
+        <div className="user-details">
+          <p className="user-name">{twitchUser}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface TwitchChannelsSectionProps {
+  twitchChannels: TwitchChannel[];
+  filteredChannels: TwitchChannel[];
+  visibleModeratedChannels: TwitchChannel[];
+  channelsLoading: boolean;
+  channelsError: string | null;
+  searchQuery: string;
+  onSearchQueryChange: (value: string) => void;
+  selectedTwitchChannel: string;
+  linkedYoutubeChannelIds: string[];
+  linkedTikTokChannelIds: string[];
+  favoriteChannels: string[];
+  onChannelChange?: (channelId: string) => void;
+  onToggleFavorite?: (channelId: string) => void;
+  onRequestClose?: () => void;
+  manualChannel: string;
+  onManualChannelChange: (value: string) => void;
+  onManualJoin: (e: React.FormEvent) => void;
+}
+
+function TwitchChannelsSection({
+  twitchChannels,
+  filteredChannels,
+  visibleModeratedChannels,
+  channelsLoading,
+  channelsError,
+  searchQuery,
+  onSearchQueryChange,
+  selectedTwitchChannel,
+  linkedYoutubeChannelIds,
+  linkedTikTokChannelIds,
+  favoriteChannels,
+  onChannelChange,
+  onToggleFavorite,
+  onRequestClose,
+  manualChannel,
+  onManualChannelChange,
+  onManualJoin,
+}: TwitchChannelsSectionProps) {
+  return (
+    <>
+      <div className="channels-section" aria-busy={channelsLoading}>
+        <label className="section-label" htmlFor="login-channel-search">
+          Channels
+          {!channelsLoading || filteredChannels.length > 0
+            ? ` (${filteredChannels.length})`
+            : ""}
+        </label>
+        <div className="channel-search-wrapper">
+          <input
+            id="login-channel-search"
+            type="text"
+            placeholder="Search channels..."
+            aria-label="Search channels"
+            value={searchQuery}
+            onChange={(e) => onSearchQueryChange(e.target.value)}
+            className="channel-search-input"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="channel-search-clear"
+              onClick={() => onSearchQueryChange("")}
+              title="Clear search"
+              aria-label="Clear search"
+            >
+              <FaTimes size={12} />
+            </button>
+          )}
+        </div>
+        <ChannelListContent
+          loading={channelsLoading}
+          error={channelsError}
+          hasChannels={twitchChannels.length > 0}
+          searchQuery={searchQuery}
+          channels={filteredChannels}
+          selectedTwitchChannel={selectedTwitchChannel}
+          linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+          linkedTikTokChannelIds={linkedTikTokChannelIds}
+          favoriteChannels={favoriteChannels}
+          onChannelChange={onChannelChange}
+          onToggleFavorite={onToggleFavorite}
+          onRequestClose={onRequestClose}
+        />
+
+        <ManualJoinSection
+          manualChannel={manualChannel}
+          onManualChannelChange={onManualChannelChange}
+          onSubmit={onManualJoin}
+        />
+      </div>
+
+      {visibleModeratedChannels.length > 0 && (
+        <div className="moderated-section">
+          <span className="section-label">
+            Moderated Channels ({visibleModeratedChannels.length})
+          </span>
+          <ChannelList
+            channels={visibleModeratedChannels}
+            selectedTwitchChannel={selectedTwitchChannel}
+            linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+            linkedTikTokChannelIds={linkedTikTokChannelIds}
+            favoriteChannels={favoriteChannels}
+            showStatus
+            onChannelChange={onChannelChange}
+            onToggleFavorite={onToggleFavorite}
+            onRequestClose={onRequestClose}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function LoginPanel({
   twitchConnected,
   twitchUser,
@@ -515,174 +781,47 @@ function LoginPanel({
               />
               <span className="platform-name">Twitch</span>
             </span>
-            {twitchConnected && twitchUser && (
-              <div className="platform-actions">
-                {onManageWatchlist && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onManageWatchlist();
-                      onRequestClose?.();
-                    }}
-                    className="icon-button"
-                    title="Manage Notification Streams"
-                    aria-label="Manage Notification Streams"
-                  >
-                    <FaEye size={14} />
-                  </button>
-                )}
-                {!IS_TWITCH_ONLY && onManageYoutubeLinks && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onManageYoutubeLinks();
-                      onRequestClose?.();
-                    }}
-                    className="icon-button youtube-icon-btn"
-                    title="Link YouTube channels"
-                    aria-label="Link YouTube channels"
-                  >
-                    <FaYoutube size={14} />
-                  </button>
-                )}
-                {!IS_TWITCH_ONLY && onManageTikTokLinks && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onManageTikTokLinks();
-                      onRequestClose?.();
-                    }}
-                    className="icon-button tiktok-icon-btn"
-                    title="Link TikTok accounts"
-                    aria-label="Link TikTok accounts"
-                  >
-                    <FaTiktok size={14} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onTwitchLogout}
-                  className="icon-button account-logout"
-                  title="Log out of Twitch"
-                  aria-label="Log out of Twitch"
-                >
-                  <FaSignOutAlt size={13} />
-                </button>
-              </div>
-            )}
+            <TwitchPlatformActions
+              twitchConnected={twitchConnected}
+              twitchUser={twitchUser}
+              onManageWatchlist={onManageWatchlist}
+              onManageYoutubeLinks={onManageYoutubeLinks}
+              onManageTikTokLinks={onManageTikTokLinks}
+              onRequestClose={onRequestClose}
+              onTwitchLogout={onTwitchLogout}
+            />
           </div>
 
           <div className="platform-card-body">
             {twitchConnected && twitchUser ? (
               <>
-                <div className="account-row">
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className="user-profile-link"
-                    onClick={() => {
-                      if (twitchUserId || twitchUserName) {
-                        onChannelChange?.(twitchUserId || twitchUserName!);
-                        onRequestClose?.();
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        if (twitchUserId || twitchUserName) {
-                          onChannelChange?.(twitchUserId || twitchUserName!);
-                          onRequestClose?.();
-                        }
-                      }
-                    }}
-                    title={`Switch to ${twitchUser}'s channel`}
-                  >
-                    {twitchProfileImage && (
-                      <img
-                        src={twitchProfileImage}
-                        alt={twitchUser}
-                        className="profile-image"
-                        loading="eager"
-                      />
-                    )}
-                    <div className="user-details">
-                      <p className="user-name">{twitchUser}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="channels-section" aria-busy={channelsLoading}>
-                  <label
-                    className="section-label"
-                    htmlFor="login-channel-search"
-                  >
-                    Channels
-                    {!channelsLoading || filteredChannels.length > 0
-                      ? ` (${filteredChannels.length})`
-                      : ""}
-                  </label>
-                  <div className="channel-search-wrapper">
-                    <input
-                      id="login-channel-search"
-                      type="text"
-                      placeholder="Search channels..."
-                      aria-label="Search channels"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="channel-search-input"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        className="channel-search-clear"
-                        onClick={() => setSearchQuery("")}
-                        title="Clear search"
-                        aria-label="Clear search"
-                      >
-                        <FaTimes size={12} />
-                      </button>
-                    )}
-                  </div>
-                  <ChannelListContent
-                    loading={channelsLoading}
-                    error={channelsError}
-                    hasChannels={twitchChannels.length > 0}
-                    searchQuery={searchQuery}
-                    channels={filteredChannels}
-                    selectedTwitchChannel={selectedTwitchChannel}
-                    linkedYoutubeChannelIds={linkedYoutubeChannelIds}
-                    linkedTikTokChannelIds={linkedTikTokChannelIds}
-                    favoriteChannels={favoriteChannels}
-                    onChannelChange={onChannelChange}
-                    onToggleFavorite={onToggleFavorite}
-                    onRequestClose={onRequestClose}
-                  />
-
-                  <ManualJoinSection
-                    manualChannel={manualChannel}
-                    onManualChannelChange={setManualChannel}
-                    onSubmit={handleManualJoin}
-                  />
-                </div>
-
-                {visibleModeratedChannels.length > 0 && (
-                  <div className="moderated-section">
-                    <span className="section-label">
-                      Moderated Channels ({visibleModeratedChannels.length})
-                    </span>
-                    <ChannelList
-                      channels={visibleModeratedChannels}
-                      selectedTwitchChannel={selectedTwitchChannel}
-                      linkedYoutubeChannelIds={linkedYoutubeChannelIds}
-                      linkedTikTokChannelIds={linkedTikTokChannelIds}
-                      favoriteChannels={favoriteChannels}
-                      showStatus
-                      onChannelChange={onChannelChange}
-                      onToggleFavorite={onToggleFavorite}
-                      onRequestClose={onRequestClose}
-                    />
-                  </div>
-                )}
+                <TwitchUserProfile
+                  twitchProfileImage={twitchProfileImage}
+                  twitchUser={twitchUser}
+                  twitchUserId={twitchUserId}
+                  twitchUserName={twitchUserName}
+                  onChannelChange={onChannelChange}
+                  onRequestClose={onRequestClose}
+                />
+                <TwitchChannelsSection
+                  twitchChannels={twitchChannels}
+                  filteredChannels={filteredChannels}
+                  visibleModeratedChannels={visibleModeratedChannels}
+                  channelsLoading={channelsLoading}
+                  channelsError={channelsError}
+                  searchQuery={searchQuery}
+                  onSearchQueryChange={setSearchQuery}
+                  selectedTwitchChannel={selectedTwitchChannel}
+                  linkedYoutubeChannelIds={linkedYoutubeChannelIds}
+                  linkedTikTokChannelIds={linkedTikTokChannelIds}
+                  favoriteChannels={favoriteChannels}
+                  onChannelChange={onChannelChange}
+                  onToggleFavorite={onToggleFavorite}
+                  onRequestClose={onRequestClose}
+                  manualChannel={manualChannel}
+                  onManualChannelChange={setManualChannel}
+                  onManualJoin={handleManualJoin}
+                />
               </>
             ) : (
               <button

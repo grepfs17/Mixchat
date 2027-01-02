@@ -289,6 +289,324 @@ function InfoRow({
   );
 }
 
+function getStreamStatusText(vodMode: boolean, isStreamLive?: boolean) {
+  if (vodMode) return "VOD";
+  return isStreamLive ? "Live" : "Offline";
+}
+
+function formatSessionId(sessionId: string | null): string {
+  return sessionId || "Not available";
+}
+
+function formatConnectedAt(ms: number | null, now: number): string {
+  if (!ms) return "Not connected";
+  return `${formatTime(ms)} (${formatElapsed(now - ms)})`;
+}
+
+function formatKeepaliveTimeout(seconds: number | null): string {
+  return seconds !== null ? `${seconds}s` : "Unknown";
+}
+
+function formatNextReconnect(ms: number | null, now: number): string {
+  if (!ms) return "Not scheduled";
+  return `${formatTime(ms)} (${formatElapsed(ms - now)})`;
+}
+
+function formatLastClose(code: number | null, reason: string | null): string {
+  if (code === null) return "None";
+  return `${code}${reason ? ` ${reason}` : ""}`;
+}
+
+function formatPresence(present: boolean): string {
+  return present ? "Present" : "Missing";
+}
+
+function getBrowserDisplayInfo() {
+  if (typeof navigator === "undefined") {
+    return { online: "No", userAgent: "Unavailable", title: undefined };
+  }
+  return {
+    online: navigator.onLine ? "Yes" : "No",
+    userAgent: navigator.userAgent,
+    title: navigator.userAgent,
+  };
+}
+
+function getAlertText(diagnostics: EventSubConnectionDiagnostics) {
+  const errorSubscriptions = diagnostics.subscriptions.filter(
+    (sub) => sub.status === "error" || sub.status === "scope_error",
+  );
+  if (diagnostics.lastError && diagnostics.status !== "connected") {
+    return diagnostics.lastError;
+  }
+  if (errorSubscriptions.length === 0) return null;
+  return `${errorSubscriptions.length} subscription${errorSubscriptions.length === 1 ? "" : "s"} failed. Check the error column below.`;
+}
+
+function resolveDiagnostics(
+  getConnectionDiagnostics?: () => EventSubConnectionDiagnostics,
+  subscriptionStatuses?: Map<string, SubscriptionStatus>,
+): EventSubConnectionDiagnostics {
+  return getConnectionDiagnostics
+    ? getConnectionDiagnostics()
+    : buildFallbackDiagnostics(subscriptionStatuses);
+}
+
+function handleBackdropClick(
+  event: React.MouseEvent<HTMLDivElement>,
+  backdropPressedRef: React.RefObject<boolean>,
+  onClose: () => void,
+) {
+  if (!backdropPressedRef.current) return;
+  if (event.target !== event.currentTarget) return;
+  onClose();
+}
+
+function ConnectionOverviewSection({
+  diagnostics,
+  now,
+  isStreamLive,
+  vodMode,
+}: {
+  diagnostics: EventSubConnectionDiagnostics;
+  now: number;
+  isStreamLive?: boolean;
+  vodMode: boolean;
+}) {
+  const browser = getBrowserDisplayInfo();
+  return (
+    <section className="event-connections-section">
+      <h3>Connection overview</h3>
+      <div className="event-connections-grid">
+        <InfoRow label="EventSub status">
+          <StatusPill
+            status={diagnostics.status}
+            label={connectionStatusLabel(diagnostics.status)}
+          />
+        </InfoRow>
+        <InfoRow label="Stream status">
+          {getStreamStatusText(vodMode, isStreamLive)}
+        </InfoRow>
+        <InfoRow label="Endpoint" title={diagnostics.url}>
+          <code>{diagnostics.url}</code>
+        </InfoRow>
+        <InfoRow label="Session ID" title={diagnostics.sessionId ?? undefined}>
+          <code>{formatSessionId(diagnostics.sessionId)}</code>
+        </InfoRow>
+        <InfoRow label="Connected">
+          {formatConnectedAt(diagnostics.connectedAt, now)}
+        </InfoRow>
+        <InfoRow label="Last message">
+          {formatTimeWithAge(diagnostics.lastMessageAt, now)}
+        </InfoRow>
+        <InfoRow label="Last keepalive">
+          {formatTimeWithAge(diagnostics.lastKeepaliveAt, now)}
+        </InfoRow>
+        <InfoRow label="Keepalive timeout">
+          {formatKeepaliveTimeout(diagnostics.lastKeepaliveTimeoutSeconds)}
+        </InfoRow>
+        <InfoRow label="Last event notification">
+          {formatTimeWithAge(diagnostics.lastNotificationAt, now)}
+        </InfoRow>
+        <InfoRow label="Events received">
+          {diagnostics.notificationCount}
+        </InfoRow>
+        <InfoRow label="Reconnect attempts">
+          {diagnostics.reconnectAttempts}
+        </InfoRow>
+        <InfoRow label="Next reconnect">
+          {formatNextReconnect(diagnostics.nextReconnectAt, now)}
+        </InfoRow>
+        <InfoRow label="Last close">
+          {formatLastClose(
+            diagnostics.lastCloseCode,
+            diagnostics.lastCloseReason,
+          )}
+        </InfoRow>
+        <InfoRow label="Access token">
+          {formatPresence(diagnostics.accessTokenPresent)}
+        </InfoRow>
+        <InfoRow label="Client ID">
+          {formatPresence(diagnostics.clientIdPresent)}
+        </InfoRow>
+        <InfoRow label="Captured">{formatTime(diagnostics.capturedAt)}</InfoRow>
+        <InfoRow label="Browser online" title={browser.title}>
+          {browser.online}
+        </InfoRow>
+        <InfoRow label="User agent" title={browser.title}>
+          <span className="event-connections-truncate">
+            {browser.userAgent}
+          </span>
+        </InfoRow>
+      </div>
+      {diagnostics.lastError && (
+        <div className="event-connections-error-detail">
+          <span>Last error</span>
+          <code>{diagnostics.lastError}</code>
+          {diagnostics.lastErrorAt && (
+            <span>{formatTime(diagnostics.lastErrorAt)}</span>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SubscriptionRow({
+  sub,
+  now,
+}: {
+  sub: EventSubSubscriptionDiagnostics;
+  now: number;
+}) {
+  const errorText = sub.lastError
+    ? `${sub.lastErrorStatus ? `HTTP ${sub.lastErrorStatus}: ` : ""}${sub.lastError}`
+    : "None";
+  const nextRetry = sub.nextRetryAt
+    ? `${formatTime(sub.nextRetryAt)} (${formatElapsed(sub.nextRetryAt - now)})`
+    : "None";
+  return (
+    <tr>
+      <td>
+        <StatusPill
+          status={sub.status}
+          label={subscriptionStatusLabel(sub.status)}
+        />
+      </td>
+      <td>
+        <div className="event-connections-event-name">
+          {FRIENDLY_NAMES[sub.type] || sub.type}
+        </div>
+        <code className="event-connections-event-type">{sub.type}</code>
+      </td>
+      <td>{sub.version}</td>
+      <td>{sub.attempts}</td>
+      <td>{formatTime(sub.lastAttemptAt)}</td>
+      <td>{formatTime(sub.lastConnectedAt)}</td>
+      <td>
+        {sub.lastError ? (
+          <span className="event-connections-error-cell">{errorText}</span>
+        ) : (
+          errorText
+        )}
+      </td>
+      <td>{nextRetry}</td>
+      <td>
+        <code className="event-connections-condition">
+          {JSON.stringify(sub.condition)}
+        </code>
+      </td>
+    </tr>
+  );
+}
+
+function SubscriptionsSection({
+  diagnostics,
+  now,
+}: {
+  diagnostics: EventSubConnectionDiagnostics;
+  now: number;
+}) {
+  return (
+    <section className="event-connections-section">
+      <h3>Subscriptions ({diagnostics.subscriptions.length})</h3>
+      {diagnostics.subscriptions.length === 0 ? (
+        <p className="event-connections-empty">
+          No EventSub subscriptions are registered.
+        </p>
+      ) : (
+        <div className="event-connections-table-wrap">
+          <table className="event-connections-table">
+            <thead>
+              <tr>
+                <th scope="col">Status</th>
+                <th scope="col">Event</th>
+                <th scope="col">Version</th>
+                <th scope="col">Attempts</th>
+                <th scope="col">Last attempt</th>
+                <th scope="col">Last connected</th>
+                <th scope="col">Last error</th>
+                <th scope="col">Next retry</th>
+                <th scope="col">Condition</th>
+              </tr>
+            </thead>
+            <tbody>
+              {diagnostics.subscriptions.map((sub) => (
+                <SubscriptionRow key={sub.key} sub={sub} now={now} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PubSubSection({
+  status,
+}: {
+  status: SubscriptionStatus | "disconnected";
+}) {
+  return (
+    <section className="event-connections-section">
+      <h3>Channel Points (PubSub)</h3>
+      <div className="event-connections-grid">
+        <InfoRow label="Status">
+          <StatusPill status={status} label={subscriptionStatusLabel(status)} />
+        </InfoRow>
+        <InfoRow label="Endpoint">
+          <code>wss://pubsub-edge.twitch.tv</code>
+        </InfoRow>
+        <InfoRow label="Feed">Channel point redemptions</InfoRow>
+      </div>
+    </section>
+  );
+}
+
+function EventConnectionsHeader({
+  copied,
+  channelName,
+  onCopy,
+  onClose,
+}: {
+  copied: boolean;
+  channelName?: string;
+  onCopy: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="event-connections-header">
+      <div>
+        <h2 id="event-connections-title">Event Connections</h2>
+        <p>
+          Twitch EventSub and channel point connection diagnostics for{" "}
+          {channelName || "this channel"}.
+        </p>
+      </div>
+      <div className="event-connections-header-actions">
+        <button
+          type="button"
+          className="event-connections-copy-button"
+          onClick={onCopy}
+          title="Copy all connection diagnostics"
+        >
+          {copied ? <MdCheck size={15} /> : <MdContentCopy size={15} />}
+          <span>{copied ? "Copied" : "Copy diagnostics"}</span>
+        </button>
+        <button
+          type="button"
+          className="event-connections-close-button"
+          onClick={onClose}
+          title="Close"
+          aria-label="Close"
+        >
+          <MdClose size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface EventConnectionsModalProps {
   onClose: () => void;
   subscriptionStatuses?: Map<string, SubscriptionStatus>;
@@ -316,19 +634,14 @@ export default function EventConnectionsModal({
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [diagnostics, setDiagnostics] = useState<EventSubConnectionDiagnostics>(
-    () =>
-      getConnectionDiagnostics
-        ? getConnectionDiagnostics()
-        : buildFallbackDiagnostics(subscriptionStatuses),
+    () => resolveDiagnostics(getConnectionDiagnostics, subscriptionStatuses),
   );
 
   useEffect(() => {
     const update = () => {
       setNow(Date.now());
       setDiagnostics(
-        getConnectionDiagnostics
-          ? getConnectionDiagnostics()
-          : buildFallbackDiagnostics(subscriptionStatuses),
+        resolveDiagnostics(getConnectionDiagnostics, subscriptionStatuses),
       );
     };
     update();
@@ -395,15 +708,7 @@ export default function EventConnectionsModal({
     }
   };
 
-  const errorSubscriptions = diagnostics.subscriptions.filter(
-    (sub) => sub.status === "error" || sub.status === "scope_error",
-  );
-  const alertText =
-    diagnostics.lastError && diagnostics.status !== "connected"
-      ? diagnostics.lastError
-      : errorSubscriptions.length > 0
-        ? `${errorSubscriptions.length} subscription${errorSubscriptions.length === 1 ? "" : "s"} failed. Check the error column below.`
-        : null;
+  const alertText = getAlertText(diagnostics);
 
   return createPortal(
     <div
@@ -412,11 +717,9 @@ export default function EventConnectionsModal({
       onMouseDown={(event) => {
         backdropPressedRef.current = event.target === event.currentTarget;
       }}
-      onClick={(event) => {
-        if (!backdropPressedRef.current) return;
-        if (event.target !== event.currentTarget) return;
-        onClose();
-      }}
+      onClick={(event) =>
+        handleBackdropClick(event, backdropPressedRef, onClose)
+      }
     >
       <div
         ref={dialogRef}
@@ -426,35 +729,12 @@ export default function EventConnectionsModal({
         aria-labelledby="event-connections-title"
         tabIndex={-1}
       >
-        <div className="event-connections-header">
-          <div>
-            <h2 id="event-connections-title">Event Connections</h2>
-            <p>
-              Twitch EventSub and channel point connection diagnostics for{" "}
-              {channelName || "this channel"}.
-            </p>
-          </div>
-          <div className="event-connections-header-actions">
-            <button
-              type="button"
-              className="event-connections-copy-button"
-              onClick={handleCopy}
-              title="Copy all connection diagnostics"
-            >
-              {copied ? <MdCheck size={15} /> : <MdContentCopy size={15} />}
-              <span>{copied ? "Copied" : "Copy diagnostics"}</span>
-            </button>
-            <button
-              type="button"
-              className="event-connections-close-button"
-              onClick={onClose}
-              title="Close"
-              aria-label="Close"
-            >
-              <MdClose size={18} />
-            </button>
-          </div>
-        </div>
+        <EventConnectionsHeader
+          copied={copied}
+          channelName={channelName}
+          onCopy={handleCopy}
+          onClose={onClose}
+        />
 
         <div className="event-connections-body">
           {alertText && (
@@ -463,198 +743,15 @@ export default function EventConnectionsModal({
             </div>
           )}
 
-          <section className="event-connections-section">
-            <h3>Connection overview</h3>
-            <div className="event-connections-grid">
-              <InfoRow label="EventSub status">
-                <StatusPill
-                  status={diagnostics.status}
-                  label={connectionStatusLabel(diagnostics.status)}
-                />
-              </InfoRow>
-              <InfoRow label="Stream status">
-                {vodMode ? "VOD" : isStreamLive ? "Live" : "Offline"}
-              </InfoRow>
-              <InfoRow label="Endpoint" title={diagnostics.url}>
-                <code>{diagnostics.url}</code>
-              </InfoRow>
-              <InfoRow
-                label="Session ID"
-                title={diagnostics.sessionId ?? undefined}
-              >
-                <code>{diagnostics.sessionId || "Not available"}</code>
-              </InfoRow>
-              <InfoRow label="Connected">
-                {diagnostics.connectedAt
-                  ? `${formatTime(diagnostics.connectedAt)} (${formatElapsed(now - diagnostics.connectedAt)})`
-                  : "Not connected"}
-              </InfoRow>
-              <InfoRow label="Last message">
-                {formatTimeWithAge(diagnostics.lastMessageAt, now)}
-              </InfoRow>
-              <InfoRow label="Last keepalive">
-                {formatTimeWithAge(diagnostics.lastKeepaliveAt, now)}
-              </InfoRow>
-              <InfoRow label="Keepalive timeout">
-                {diagnostics.lastKeepaliveTimeoutSeconds !== null
-                  ? `${diagnostics.lastKeepaliveTimeoutSeconds}s`
-                  : "Unknown"}
-              </InfoRow>
-              <InfoRow label="Last event notification">
-                {formatTimeWithAge(diagnostics.lastNotificationAt, now)}
-              </InfoRow>
-              <InfoRow label="Events received">
-                {diagnostics.notificationCount}
-              </InfoRow>
-              <InfoRow label="Reconnect attempts">
-                {diagnostics.reconnectAttempts}
-              </InfoRow>
-              <InfoRow label="Next reconnect">
-                {diagnostics.nextReconnectAt
-                  ? `${formatTime(diagnostics.nextReconnectAt)} (${formatElapsed(diagnostics.nextReconnectAt - now)})`
-                  : "Not scheduled"}
-              </InfoRow>
-              <InfoRow label="Last close">
-                {diagnostics.lastCloseCode !== null
-                  ? `${diagnostics.lastCloseCode}${diagnostics.lastCloseReason ? ` ${diagnostics.lastCloseReason}` : ""}`
-                  : "None"}
-              </InfoRow>
-              <InfoRow label="Access token">
-                {diagnostics.accessTokenPresent ? "Present" : "Missing"}
-              </InfoRow>
-              <InfoRow label="Client ID">
-                {diagnostics.clientIdPresent ? "Present" : "Missing"}
-              </InfoRow>
-              <InfoRow label="Captured">
-                {formatTime(diagnostics.capturedAt)}
-              </InfoRow>
-              <InfoRow
-                label="Browser online"
-                title={
-                  typeof navigator !== "undefined"
-                    ? navigator.userAgent
-                    : undefined
-                }
-              >
-                {typeof navigator !== "undefined" && navigator.onLine
-                  ? "Yes"
-                  : "No"}
-              </InfoRow>
-              <InfoRow
-                label="User agent"
-                title={
-                  typeof navigator !== "undefined"
-                    ? navigator.userAgent
-                    : undefined
-                }
-              >
-                <span className="event-connections-truncate">
-                  {typeof navigator !== "undefined"
-                    ? navigator.userAgent
-                    : "Unavailable"}
-                </span>
-              </InfoRow>
-            </div>
-            {diagnostics.lastError && (
-              <div className="event-connections-error-detail">
-                <span>Last error</span>
-                <code>{diagnostics.lastError}</code>
-                {diagnostics.lastErrorAt && (
-                  <span>{formatTime(diagnostics.lastErrorAt)}</span>
-                )}
-              </div>
-            )}
-          </section>
-
-          <section className="event-connections-section">
-            <h3>Subscriptions ({diagnostics.subscriptions.length})</h3>
-            {diagnostics.subscriptions.length === 0 ? (
-              <p className="event-connections-empty">
-                No EventSub subscriptions are registered.
-              </p>
-            ) : (
-              <div className="event-connections-table-wrap">
-                <table className="event-connections-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Status</th>
-                      <th scope="col">Event</th>
-                      <th scope="col">Version</th>
-                      <th scope="col">Attempts</th>
-                      <th scope="col">Last attempt</th>
-                      <th scope="col">Last connected</th>
-                      <th scope="col">Last error</th>
-                      <th scope="col">Next retry</th>
-                      <th scope="col">Condition</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {diagnostics.subscriptions.map((sub) => (
-                      <tr key={sub.key}>
-                        <td>
-                          <StatusPill
-                            status={sub.status}
-                            label={subscriptionStatusLabel(sub.status)}
-                          />
-                        </td>
-                        <td>
-                          <div className="event-connections-event-name">
-                            {FRIENDLY_NAMES[sub.type] || sub.type}
-                          </div>
-                          <code className="event-connections-event-type">
-                            {sub.type}
-                          </code>
-                        </td>
-                        <td>{sub.version}</td>
-                        <td>{sub.attempts}</td>
-                        <td>{formatTime(sub.lastAttemptAt)}</td>
-                        <td>{formatTime(sub.lastConnectedAt)}</td>
-                        <td>
-                          {sub.lastError ? (
-                            <span className="event-connections-error-cell">
-                              {sub.lastErrorStatus
-                                ? `HTTP ${sub.lastErrorStatus}: `
-                                : ""}
-                              {sub.lastError}
-                            </span>
-                          ) : (
-                            "None"
-                          )}
-                        </td>
-                        <td>
-                          {sub.nextRetryAt
-                            ? `${formatTime(sub.nextRetryAt)} (${formatElapsed(sub.nextRetryAt - now)})`
-                            : "None"}
-                        </td>
-                        <td>
-                          <code className="event-connections-condition">
-                            {JSON.stringify(sub.condition)}
-                          </code>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
+          <ConnectionOverviewSection
+            diagnostics={diagnostics}
+            now={now}
+            isStreamLive={isStreamLive}
+            vodMode={vodMode}
+          />
+          <SubscriptionsSection diagnostics={diagnostics} now={now} />
           {redemptionPubSubStatus !== undefined && (
-            <section className="event-connections-section">
-              <h3>Channel Points (PubSub)</h3>
-              <div className="event-connections-grid">
-                <InfoRow label="Status">
-                  <StatusPill
-                    status={redemptionPubSubStatus}
-                    label={subscriptionStatusLabel(redemptionPubSubStatus)}
-                  />
-                </InfoRow>
-                <InfoRow label="Endpoint">
-                  <code>wss://pubsub-edge.twitch.tv</code>
-                </InfoRow>
-                <InfoRow label="Feed">Channel point redemptions</InfoRow>
-              </div>
-            </section>
+            <PubSubSection status={redemptionPubSubStatus} />
           )}
         </div>
       </div>

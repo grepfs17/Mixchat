@@ -195,9 +195,10 @@ export function useEventSub({
   const subDiagnosticsRef = useRef(
     new Map<string, SubscriptionDiagnosticInternal>(),
   );
-  const connectionRef = useRef<ConnectionStateInternal>(
-    createConnectionState(),
-  );
+  const connectionRef = useRef<ConnectionStateInternal | null>(null);
+  if (connectionRef.current === null) {
+    connectionRef.current = createConnectionState();
+  }
   const accessTokenRef = useRef(accessToken);
   const clientIdRef = useRef(clientId);
   const rateLimitedUntilRef = useRef(0);
@@ -316,7 +317,7 @@ export function useEventSub({
   );
 
   useEffect(() => {
-    const conn = connectionRef.current;
+    const conn = connectionRef.current!;
     if (!enabled || !accessToken || !clientId) {
       conn.enabled = false;
       conn.status = "disabled";
@@ -848,7 +849,7 @@ export function useEventSub({
 
   const getConnectionDiagnostics =
     useCallback((): EventSubConnectionDiagnostics => {
-      const conn = connectionRef.current;
+      const conn = connectionRef.current!;
       return {
         capturedAt: Date.now(),
         enabled: conn.enabled,

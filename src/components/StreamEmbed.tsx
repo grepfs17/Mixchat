@@ -439,7 +439,7 @@ export function TwitchJSEmbed({
     }
 
     return cleanup;
-  }, [parentDomain, hasOauthToken]);
+  }, [parentDomain, hasOauthToken, videoId]);
 
   // The embed starts at Auto and only populates its quality list after the
   // stream starts. In some builds setQuality is also ignored until playback,
