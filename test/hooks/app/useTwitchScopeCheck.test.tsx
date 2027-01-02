@@ -1,12 +1,16 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useTwitchScopeCheck } from "../../../src/hooks/app/useTwitchScopeCheck";
+import {
+  __resetTwitchScopeCheckCacheForTests,
+  useTwitchScopeCheck,
+} from "../../../src/hooks/app/useTwitchScopeCheck";
 
 describe("useTwitchScopeCheck", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
     fetchMock.mockReset();
+    __resetTwitchScopeCheckCacheForTests();
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -70,5 +74,57 @@ describe("useTwitchScopeCheck", () => {
     );
 
     await waitFor(() => expect(result.current.status).toBe("error"));
+  });
+
+  it("caches successful results per token across remounts", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          requiredScopes: ["chat:read"],
+          grantedScopes: ["chat:read"],
+          missingScopes: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const first = renderHook(() =>
+      useTwitchScopeCheck({ accessToken: "cached-token", userId: "user-1" }),
+    );
+    await waitFor(() => expect(first.result.current.status).toBe("ok"));
+    first.unmount();
+
+    const second = renderHook(() =>
+      useTwitchScopeCheck({ accessToken: "cached-token", userId: "user-1" }),
+    );
+    await waitFor(() => expect(second.result.current.status).toBe("ok"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed check when the window regains focus", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
+
+    const { result } = renderHook(() =>
+      useTwitchScopeCheck({ accessToken: "retry-token", userId: "user-1" }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("error"));
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          requiredScopes: ["chat:read"],
+          grantedScopes: ["chat:read"],
+          missingScopes: [],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await waitFor(() => expect(result.current.status).toBe("ok"));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

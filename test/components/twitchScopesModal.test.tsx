@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import TwitchScopesModal from "../../src/components/TwitchScopesModal";
+import EventConnectionsModal from "../../src/components/chat/shared/EventConnectionsModal";
 
 describe("TwitchScopesModal", () => {
   it("lists the missing scopes and offers reconnect", () => {
@@ -73,5 +74,29 @@ describe("TwitchScopesModal", () => {
     unmount();
     expect(trigger).toHaveFocus();
     trigger.remove();
+  });
+
+  it("only closes the topmost modal on Escape", () => {
+    const onEventClose = vi.fn();
+    const onScopesClose = vi.fn();
+
+    render(
+      <>
+        <EventConnectionsModal
+          subscriptionStatuses={new Map()}
+          onClose={onEventClose}
+        />
+        <TwitchScopesModal
+          missingScopes={["channel:manage:vips"]}
+          onReconnect={vi.fn()}
+          onClose={onScopesClose}
+        />
+      </>,
+    );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(onScopesClose).toHaveBeenCalledTimes(1);
+    expect(onEventClose).not.toHaveBeenCalled();
   });
 });

@@ -62,13 +62,13 @@ const json = (
  * are detected even if they predate newly added scopes.
  */
 export const GET: APIRoute = async ({ request, cookies }) => {
-  if (!checkRateLimit(`${clientAddress(request)}:twitch-scopes`, 30, 60_000)) {
-    return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
-  }
-
   const accessToken = cookies.get("twitch_token")?.value;
   if (!accessToken) {
     return json({ error: "Not authenticated" }, 401);
+  }
+
+  if (!checkRateLimit(`${clientAddress(request)}:twitch-scopes`, 30, 60_000)) {
+    return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
 
   let grantedScopes = readCachedScopes(accessToken);

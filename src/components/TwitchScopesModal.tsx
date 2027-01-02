@@ -1,45 +1,13 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { FaSyncAlt, FaTwitch } from "react-icons/fa";
+import {
+  isTopModalLayer,
+  registerModalLayer,
+  trapTabKey,
+  unregisterModalLayer,
+} from "../lib/modalA11y";
 import "../styles/TwitchScopesModal.css";
-
-const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "textarea:not([disabled])",
-  "select:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(", ");
-
-function trapTabKey(container: HTMLElement, event: KeyboardEvent): void {
-  const focusable = Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter((element) => !element.hasAttribute("hidden"));
-  if (focusable.length === 0) {
-    event.preventDefault();
-    container.focus();
-    return;
-  }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const active = document.activeElement;
-  const inside =
-    active instanceof HTMLElement &&
-    (active === container || container.contains(active));
-
-  if (event.shiftKey) {
-    if (!inside || active === first) {
-      event.preventDefault();
-      last.focus();
-    }
-    return;
-  }
-  if (!inside || active === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 interface TwitchScopesModalProps {
   missingScopes: string[];
@@ -61,12 +29,14 @@ export default function TwitchScopesModal({
   }, [onClose]);
 
   useEffect(() => {
+    const layerId = registerModalLayer();
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     dialogRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTopModalLayer(layerId)) return;
       if (event.key === "Escape") {
         onCloseRef.current();
         return;
@@ -79,6 +49,7 @@ export default function TwitchScopesModal({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      unregisterModalLayer(layerId);
       previouslyFocusedRef.current?.focus();
     };
   }, []);

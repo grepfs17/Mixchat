@@ -188,10 +188,33 @@ export default function ChatterHistoryOverlay({
     }
   }, [loading, history, author, platform]);
 
-  const normalizedAuthor = author.replace(/^@+/, "");
+  const [channelOwnerId, setChannelOwnerId] = useState<string | undefined>(
+    undefined,
+  );
+
+  useEffect(() => {
+    if (platform !== "twitch" || !channel) {
+      setChannelOwnerId(undefined);
+      return;
+    }
+    let cancelled = false;
+    setChannelOwnerId(undefined);
+    resolveBroadcasterId(channel).then((id) => {
+      if (cancelled) return;
+      setChannelOwnerId(
+        id && (id !== channel || /^\d+$/.test(id)) ? id : undefined,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [platform, channel]);
+
   const isChannelOwner =
     platform === "twitch" &&
-    normalizedAuthor.toLowerCase() === channel.toLowerCase();
+    Boolean(
+      resolvedUserId && channelOwnerId && resolvedUserId === channelOwnerId,
+    );
 
   useEffect(() => {
     if (platform !== "twitch") return;

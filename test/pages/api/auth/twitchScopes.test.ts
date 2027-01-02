@@ -79,6 +79,13 @@ describe("GET /api/auth/twitch/scopes", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("does not count unauthenticated requests against the rate limit", async () => {
+    const { checkRateLimit } = await import("../../../../src/lib/rateLimit");
+    const res = await runRoute();
+    expect(res.status).toBe(401);
+    expect(checkRateLimit).not.toHaveBeenCalled();
+  });
+
   it("returns 401 when Twitch rejects the token", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
     const res = await runRoute("expired-token");

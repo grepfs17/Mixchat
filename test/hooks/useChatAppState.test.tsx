@@ -452,4 +452,85 @@ describe("useModeration - chat slash commands", () => {
       "purple",
     );
   });
+
+  it("rejects moderator chat commands for regular viewers before calling Twitch", async () => {
+    const opts = {
+      ...options(),
+      twitchSession: createTwitchSession({
+        username: "viewer",
+        displayName: "Viewer",
+      }),
+      selectedTwitchChannelName: "someoneelse",
+    };
+    const { result } = renderHook(() => useModeration(opts));
+
+    for (const command of [
+      "/slow 45",
+      "/slowoff",
+      "/subscribers",
+      "/subscribersoff",
+      "/announce hello",
+    ]) {
+      const res = await result.current.handleModCommand(command);
+      expect(res.handled).toBe(true);
+      expect(res.error).toMatch(/Only the broadcaster or a moderator/);
+    }
+
+    expect(updateChatSettings).not.toHaveBeenCalled();
+    expect(sendAnnouncement).not.toHaveBeenCalled();
+  });
+
+  it("allows moderators to change chat settings", async () => {
+    const opts = {
+      ...options(),
+      twitchSession: createTwitchSession({
+        username: "viewer",
+        displayName: "Viewer",
+      }),
+      selectedTwitchChannelName: "someoneelse",
+    };
+    const { result } = renderHook(() => useModeration(opts));
+
+    act(() => {
+      result.current.handleOwnBadgesLoaded(
+        { moderator: "https://example.com/mod.png" },
+        {
+          moderator: {
+            url: "https://example.com/mod.png",
+            title: "Moderator",
+          },
+        },
+      );
+    });
+
+    const res = await result.current.handleModCommand("/slow 30");
+
+    expect(res).toEqual({ handled: true });
+    expect(updateChatSettings).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      { slow_mode: true, slow_mode_wait_time: 30 },
+    );
+  });
+
+  it("allows regular viewers to send /me action messages", async () => {
+    const opts = {
+      ...options(),
+      twitchSession: createTwitchSession({
+        username: "viewer",
+        displayName: "Viewer",
+      }),
+      selectedTwitchChannelName: "someoneelse",
+    };
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/me waves");
+
+    expect(res).toEqual({ handled: true });
+    expect(sendHelixMessage).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "/me waves",
+    );
+  });
 });

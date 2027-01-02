@@ -7,16 +7,13 @@ import type {
   EventSubSubscriptionDiagnostics,
   SubscriptionStatus,
 } from "../../../hooks/chat/useEventSub";
+import {
+  isTopModalLayer,
+  registerModalLayer,
+  trapTabKey,
+  unregisterModalLayer,
+} from "../../../lib/modalA11y";
 import "../../../styles/chat/EventConnectionsModal.css";
-
-const FOCUSABLE_SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "textarea:not([disabled])",
-  "select:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(", ");
 
 const FRIENDLY_NAMES: Record<string, string> = {
   "automod.message.hold": "AutoMod message held",
@@ -35,41 +32,6 @@ const FRIENDLY_NAMES: Record<string, string> = {
   "channel.bits.use": "Bits used",
   "channel.moderate": "Chat moderation",
 };
-
-function isTabbable(element: HTMLElement): boolean {
-  if (element.hasAttribute("hidden")) return false;
-  if (element.getAttribute("aria-hidden") === "true") return false;
-  return !element.closest("[hidden]");
-}
-
-function trapTabKey(container: HTMLElement, event: KeyboardEvent): void {
-  const focusable = Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter(isTabbable);
-  if (focusable.length === 0) {
-    event.preventDefault();
-    container.focus();
-    return;
-  }
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  const active = document.activeElement;
-  const inside =
-    active instanceof HTMLElement &&
-    (active === container || container.contains(active));
-
-  if (event.shiftKey) {
-    if (!inside || active === first) {
-      event.preventDefault();
-      last.focus();
-    }
-    return;
-  }
-  if (!inside || active === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
 
 function connectionStatusLabel(status: EventSubConnectionStatus): string {
   switch (status) {
@@ -379,12 +341,14 @@ export default function EventConnectionsModal({
   }, [onClose]);
 
   useEffect(() => {
+    const layerId = registerModalLayer();
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     dialogRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!isTopModalLayer(layerId)) return;
       if (event.key === "Escape") {
         onCloseRef.current();
         return;
@@ -397,6 +361,7 @@ export default function EventConnectionsModal({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
+      unregisterModalLayer(layerId);
       previouslyFocusedRef.current?.focus();
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };

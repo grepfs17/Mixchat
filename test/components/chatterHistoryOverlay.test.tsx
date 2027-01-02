@@ -4,12 +4,15 @@ import ChatterHistoryOverlay, {
   formatFollowAge,
 } from "../../src/components/chat/shared/ChatterHistoryOverlay";
 import { ModerationContext } from "../../src/contexts/ModerationContext";
-import { getChannelFollowInfo } from "../../src/lib/twitch";
+import {
+  getChannelFollowInfo,
+  resolveBroadcasterId,
+} from "../../src/lib/twitch";
 import { getUserHistory } from "../../src/lib/chatHistoryStorage";
 import type { TwitchMessage } from "../../src/lib/types";
 
 vi.mock("../../src/lib/twitch", () => ({
-  resolveBroadcasterId: vi.fn().mockResolvedValue("user-1"),
+  resolveBroadcasterId: vi.fn(),
   getChannelFollowInfo: vi.fn(),
 }));
 
@@ -68,6 +71,13 @@ describe("formatFollowAge", () => {
 describe("ChatterHistoryOverlay follow info", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(resolveBroadcasterId).mockImplementation(
+      async (value: string) => {
+        if (value === "channel" || value === "jose") return "owner-1";
+        if (value === "viewer") return "user-1";
+        return value;
+      },
+    );
     vi.mocked(getUserHistory).mockResolvedValue([historyMessage()]);
   });
 
@@ -145,11 +155,15 @@ describe("ChatterHistoryOverlay follow info", () => {
     expect(getChannelFollowInfo).not.toHaveBeenCalled();
   });
 
-  it("shows channel owner without looking up a follow", async () => {
+  it("shows channel owner by resolved id even when display name differs from login", async () => {
+    vi.mocked(getUserHistory).mockResolvedValue([
+      historyMessage({ author: "José", userId: "owner-1" }),
+    ]);
+
     render(
       <ChatterHistoryOverlay
-        author="Channel"
-        channel="channel"
+        author="José"
+        channel="jose"
         platform="twitch"
         onClose={vi.fn()}
       />,
