@@ -20,6 +20,7 @@ import { useUiState } from "../hooks/app/useUiState";
 import { useMyChannelInfo } from "../hooks/app/useMyChannelInfo";
 import { useAppModals } from "../hooks/app/useAppModals";
 import { useInitialLoading } from "../hooks/app/useInitialLoading";
+import { useTwitchScopeCheck } from "../hooks/app/useTwitchScopeCheck";
 import { useChannelSelection } from "../hooks/app/useChannelSelection";
 import {
   parseMixchatVodDeepLink,
@@ -197,6 +198,33 @@ export default function AppContainer() {
     setShowFavoriteChannels,
     handleOnboardingComplete,
   } = useAppModals(sessions.twitch);
+
+  const twitchScopeCheck = useTwitchScopeCheck(sessions.twitch);
+  const missingTwitchScopesKey = twitchScopeCheck.missingScopes.join(" ");
+  const [dismissedTwitchScopeKey, setDismissedTwitchScopeKey] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    if (!sessions.twitch || twitchScopeCheck.status === "ok") {
+      setDismissedTwitchScopeKey(null);
+    }
+  }, [sessions.twitch, twitchScopeCheck.status]);
+
+  const showTwitchScopesModal =
+    Boolean(sessions.twitch) &&
+    twitchScopeCheck.status === "missing" &&
+    twitchScopeCheck.missingScopes.length > 0 &&
+    dismissedTwitchScopeKey !== missingTwitchScopesKey;
+
+  const handleReconnectTwitchScopes = useCallback(() => {
+    setDismissedTwitchScopeKey(missingTwitchScopesKey);
+    handleTwitchLogin();
+  }, [handleTwitchLogin, missingTwitchScopesKey]);
+
+  const dismissTwitchScopes = useCallback(() => {
+    setDismissedTwitchScopeKey(missingTwitchScopesKey);
+  }, [missingTwitchScopesKey]);
 
   const clientId = import.meta.env.PUBLIC_TWITCH_CLIENT_ID;
   const { newLiveStreamer, clearNewNotification } = useStreamMonitor({
@@ -448,6 +476,10 @@ export default function AppContainer() {
           twitchDevice={twitchDevice}
           cancelTwitchDevice={cancelTwitchDevice}
           twitchSession={sessions.twitch}
+          showTwitchScopesModal={showTwitchScopesModal}
+          missingTwitchScopes={twitchScopeCheck.missingScopes}
+          onReconnectTwitch={handleReconnectTwitchScopes}
+          onDismissTwitchScopes={dismissTwitchScopes}
         />
         {notesArchiveModal}
       </div>
