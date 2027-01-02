@@ -70,6 +70,32 @@ function isUserStateForChannel(line: string, channel: string): boolean {
   return findChannelTokenIndex(line, "USERSTATE", channel) !== -1;
 }
 
+function getIrcCommand(line: string): string | null {
+  let rest = line;
+  if (rest.startsWith("@")) {
+    const tagsEnd = rest.indexOf(" ");
+    if (tagsEnd === -1) return null;
+    rest = rest.slice(tagsEnd + 1);
+  }
+  if (rest.startsWith(":")) {
+    const prefixEnd = rest.indexOf(" ");
+    if (prefixEnd === -1) return null;
+    rest = rest.slice(prefixEnd + 1);
+  }
+  const command = rest.split(" ", 1)[0];
+  return command ? command.toUpperCase() : null;
+}
+
+const AUTH_FAILURE_PATTERN =
+  /login authentication failed|improperly formatted auth|invalid nick/i;
+
+function isAuthFailureLine(line: string, registered: boolean): boolean {
+  const command = getIrcCommand(line);
+  if (command === "PRIVMSG" || command === "USERNOTICE") return false;
+  if (registered && command !== "NOTICE" && command !== "ERROR") return false;
+  return AUTH_FAILURE_PATTERN.test(line);
+}
+
 function getEchoedActionPayload(
   line: string,
   nick: string,
@@ -194,11 +220,7 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
       conn.ws.send(`PONG ${line.slice(5)}`);
       continue;
     }
-    if (
-      /login authentication failed|improperly formatted auth|invalid nick/i.test(
-        line,
-      )
-    ) {
+    if (isAuthFailureLine(line, conn.registered)) {
       closeConnection(conn, new Error("Twitch IRC authentication failed"));
       return;
     }
@@ -211,14 +233,10 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
     if (!action) continue;
 
     if (!action.sent) {
-      const notice = getNoticeFailure(line, action.channel);
-      if (notice) {
-        finishAction(conn, action, new Error(notice));
-        return;
-      }
       // Twitch sends USERSTATE to the joining client as soon as the channel
       // join succeeds, so it confirms readiness without needing the
-      // membership capability.
+      // membership capability. Notices before sending are unrelated to the
+      // pending action (the PRIVMSG has not been issued yet).
       if (isUserStateForChannel(line, action.channel)) {
         conn.joinedChannels.add(action.channel);
         sendActiveAction(conn, action);

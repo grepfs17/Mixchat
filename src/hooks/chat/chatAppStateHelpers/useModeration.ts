@@ -164,7 +164,6 @@ async function executeModCommand(
   channelId: string,
   channelName: string,
   isOwner: boolean,
-  isModerator: boolean,
   replyToMessageId: string | undefined,
   deps: ModCommandDeps,
 ): Promise<{ handled: boolean; error?: string }> {
@@ -1001,7 +1000,6 @@ export function useModeration({
         selectedTwitchChannel,
         selectedTwitchChannelName,
         isOwner,
-        isModerator,
         replyToMessageId,
         {
           notificationIdRef,
@@ -1018,7 +1016,6 @@ export function useModeration({
       twitchSession,
       selectedTwitchChannel,
       selectedTwitchChannelName,
-      isModerator,
       notificationIdRef,
       setNotification,
       setMessages,

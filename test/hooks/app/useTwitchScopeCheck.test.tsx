@@ -177,6 +177,60 @@ describe("useTwitchScopeCheck", () => {
     }
   });
 
+  it("keeps generic retry backoff at the base delay after Retry-After", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 429,
+            headers: { "Retry-After": "30" },
+          }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 502 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              requiredScopes: ["chat:read"],
+              grantedScopes: ["chat:read"],
+              missingScopes: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+
+      const { result } = renderHook(() =>
+        useTwitchScopeCheck({
+          accessToken: "retry-after-backoff-token",
+          userId: "user-1",
+        }),
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.status).toBe("error");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(14_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(result.current.status).toBe("ok");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("evicts the oldest cached token after reaching the cache limit", async () => {
     fetchMock.mockImplementation(
       async () =>

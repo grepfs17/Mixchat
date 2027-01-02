@@ -263,6 +263,57 @@ describe("sendTwitchIrcAction", () => {
     await expect(promise).resolves.toBeUndefined();
   });
 
+  it("ignores auth-failure phrases in chat messages", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    ws.emit(
+      ":chatter!chatter@chatter.tmi.twitch.tv PRIVMSG #channel :invalid nick\r\n",
+    );
+    ws.emit(
+      "@msg-id=announcement :tmi.twitch.tv USERNOTICE #channel :login authentication failed\r\n",
+    );
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "PRIVMSG #channel :\x01ACTION waves\x01",
+    );
+
+    echoAction(ws, "waves");
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it("ignores channel notices received before the action is sent", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(
+      "@msg-id=msg_followersonly :tmi.twitch.tv NOTICE #channel :This room is followers-only.\r\n",
+    );
+    expect(ws.sent[ws.sent.length - 1]).toBe("JOIN #channel");
+
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "PRIVMSG #channel :\x01ACTION waves\x01",
+    );
+
+    echoAction(ws, "waves");
+    await expect(promise).resolves.toBeUndefined();
+  });
+
   it("rejects when Twitch rejects the IRC login", async () => {
     const promise = sendTwitchIrcAction({
       channelName: "channel",

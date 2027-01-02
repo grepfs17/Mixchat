@@ -158,6 +158,7 @@ function getYoutubeChannelId(
   platform: Platform,
 ): string | undefined {
   if (platform !== "youtube") return undefined;
+  // History is oldest-first, so scan backwards for the most recent message.
   for (let i = history.length - 1; i >= 0; i--) {
     const ch = (history[i] as { authorChannelId?: string }).authorChannelId;
     if (ch) return ch;
@@ -167,6 +168,7 @@ function getYoutubeChannelId(
 
 function getMostRecentBadges(history: TwitchMessage[], platform: Platform) {
   if (platform === "tiktok") return null;
+  // History is oldest-first, so scan backwards for the most recent badges.
   for (let i = history.length - 1; i >= 0; i--) {
     if (history[i].badgeDetails || history[i].badges) {
       return {

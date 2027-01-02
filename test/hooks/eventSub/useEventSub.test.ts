@@ -549,6 +549,55 @@ describe("useEventSub", () => {
     );
   });
 
+  it("prunes diagnostics for subscriptions no longer active on reconnect", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    let unsubscribeFirst!: () => void;
+    act(() => {
+      unsubscribeFirst = result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions,
+    ).toHaveLength(1);
+
+    act(() => {
+      unsubscribeFirst();
+      result.current.subscribe(
+        "channel.raid",
+        "2",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+
+    act(() => ws1.close(1000, "server closing"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    const ids = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.map((sub) => sub.condition.to_broadcaster_user_id);
+    expect(ids).toEqual(["456"]);
+  });
+
   it("does not resubscribe after a Twitch-managed reconnect", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

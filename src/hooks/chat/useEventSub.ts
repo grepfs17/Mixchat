@@ -698,6 +698,20 @@ export function useEventSub({
           conn.nextReconnectAt = null;
           conn.reconnectAttempts = 0;
 
+          const activeKeys = new Set(subscriptionsRef.current.keys());
+          for (const key of subDiagnosticsRef.current.keys()) {
+            if (!activeKeys.has(key)) subDiagnosticsRef.current.delete(key);
+          }
+          for (const key of subscribedKeys.keys()) {
+            if (!activeKeys.has(key)) subscribedKeys.delete(key);
+          }
+          for (const key of retryQueue.keys()) {
+            if (!activeKeys.has(key)) retryQueue.delete(key);
+          }
+          for (const key of retryBackoff.keys()) {
+            if (!activeKeys.has(key)) retryBackoff.delete(key);
+          }
+
           if (isTwitchReconnect) {
             // Twitch migrates existing subscriptions to the new session.
             // Keep our local tracking in sync instead of resubscribing.

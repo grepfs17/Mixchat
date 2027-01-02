@@ -130,7 +130,6 @@ export function useTwitchScopeCheck(
                   ? Math.max(retryAfter, SCOPE_RETRY_BASE_MS)
                   : retryDelay,
               );
-              retryDelay = Math.min(retryDelay * 2, SCOPE_RETRY_MAX_MS);
             } else {
               scheduleBackoffRetry();
             }
