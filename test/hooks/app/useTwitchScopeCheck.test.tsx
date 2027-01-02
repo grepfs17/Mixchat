@@ -129,6 +129,46 @@ describe("useTwitchScopeCheck", () => {
     }
   });
 
+  it("clears previous role scope data when a 401 error occurs", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          requiredScopes: ["chat:read", "channel:manage:vips"],
+          grantedScopes: ["chat:read"],
+          missingScopes: ["channel:manage:vips"],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const { result, rerender } = renderHook(
+      ({
+        accessToken,
+        role,
+      }: {
+        accessToken: string;
+        role: "viewer" | "moderator";
+      }) => useTwitchScopeCheck({ accessToken, userId: "user-1" }, role),
+      {
+        initialProps: {
+          accessToken: "shared-token",
+          role: "viewer" as "viewer" | "moderator",
+        },
+      },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe("missing"));
+    expect(result.current.missingScopes).toEqual(["channel:manage:vips"]);
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    rerender({ accessToken: "shared-token", role: "moderator" });
+
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current.missingScopes).toEqual([]);
+    expect(result.current.grantedScopes).toEqual([]);
+    expect(result.current.requiredScopes).toEqual([]);
+  });
+
   it("honors Retry-After when the scope endpoint is rate limited", async () => {
     vi.useFakeTimers();
     try {

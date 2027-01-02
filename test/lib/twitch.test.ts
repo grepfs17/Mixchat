@@ -17,6 +17,7 @@ import {
   startTwitchCommercial,
   sendHelixMessage,
   searchCategories,
+  updateChannelInfo,
   getChannelFollowInfo,
   updateChatSettings,
   addChannelModerator,
@@ -765,6 +766,45 @@ describe("twitch category search", () => {
       "Failed to search categories: 502 Bad Gateway",
     );
     errorSpy.mockRestore();
+  });
+});
+
+describe("updateChannelInfo broadcaster resolution", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("resolves a channel login to a broadcaster id before patching", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [{ id: "987654" }] }),
+      })
+      .mockResolvedValueOnce({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ok = await updateChannelInfo(
+      "token",
+      "client",
+      "manual_login_channel",
+      { title: "New title" },
+    );
+
+    expect(ok).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/users&login=manual_login_channel",
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://api.twitch.tv/helix/channels?broadcaster_id=987654",
+    );
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      title: "New title",
+    });
   });
 });
 

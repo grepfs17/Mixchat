@@ -152,6 +152,38 @@ describe("GET /api/auth/twitch/scopes", () => {
     expect(res.headers.get("Retry-After")).toBe("60");
   });
 
+  it("limits cache-miss validation calls per token hash", async () => {
+    const { checkRateLimit } = await import("../../../../src/lib/rateLimit");
+    vi.mocked(checkRateLimit)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false);
+
+    const res = await runRoute("uncached-token");
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("60");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.mocked(checkRateLimit).mock.calls[1][0]).toMatch(
+      /^twitch-scopes-validate:[0-9a-f]{64}$/,
+    );
+  });
+
+  it("caps total cache-miss validation calls globally", async () => {
+    const { checkRateLimit } = await import("../../../../src/lib/rateLimit");
+    vi.mocked(checkRateLimit)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false);
+
+    const res = await runRoute("another-uncached-token");
+
+    expect(res.status).toBe(429);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vi.mocked(checkRateLimit).mock.calls[2][0]).toBe(
+      "twitch-scopes-validate:global",
+    );
+  });
+
   it("caches validated scopes per token", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ scopes: ["chat:read"] }), {

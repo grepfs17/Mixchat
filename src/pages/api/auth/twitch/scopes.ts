@@ -29,18 +29,18 @@ function pruneExpiredScopes(now = Date.now()): void {
   scopeCache.prune((entry) => now >= entry.expiresAt);
 }
 
-function readCachedScopes(accessToken: string): string[] | null {
+function readCachedScopes(tokenHash: string): string[] | null {
   const now = Date.now();
   pruneExpiredScopes(now);
-  const entry = scopeCache.get(hashToken(accessToken));
+  const entry = scopeCache.get(tokenHash);
   if (!entry || now >= entry.expiresAt) return null;
   return entry.grantedScopes;
 }
 
-function writeCachedScopes(accessToken: string, grantedScopes: string[]): void {
+function writeCachedScopes(tokenHash: string, grantedScopes: string[]): void {
   const now = Date.now();
   pruneExpiredScopes(now);
-  scopeCache.set(hashToken(accessToken), {
+  scopeCache.set(tokenHash, {
     expiresAt: now + SCOPE_CACHE_TTL_MS,
     grantedScopes,
   });
@@ -84,8 +84,17 @@ export const GET: APIRoute = async ({ request, cookies }) => {
     return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
   }
 
-  let grantedScopes = readCachedScopes(accessToken);
+  const tokenHash = hashToken(accessToken);
+  let grantedScopes = readCachedScopes(tokenHash);
   if (!grantedScopes) {
+    // Cache-miss validations are also capped per token hash and globally so
+    // rotating cookies or X-Forwarded-For cannot multiply upstream calls.
+    if (
+      !checkRateLimit(`twitch-scopes-validate:${tokenHash}`, 10, 60_000) ||
+      !checkRateLimit("twitch-scopes-validate:global", 300, 60_000)
+    ) {
+      return json({ error: "Too many requests" }, 429, { "Retry-After": "60" });
+    }
     try {
       const res = await fetch(TWITCH_VALIDATE_URL, {
         headers: { Authorization: `OAuth ${accessToken}` },
@@ -103,7 +112,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
             (scope): scope is string => typeof scope === "string",
           )
         : [];
-      writeCachedScopes(accessToken, grantedScopes);
+      writeCachedScopes(tokenHash, grantedScopes);
     } catch (error) {
       console.error("Twitch scope validation failed:", error);
       return json({ error: "Twitch validation failed" }, 502);

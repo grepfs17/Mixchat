@@ -1780,12 +1780,13 @@ export const updateChannelInfo = async (
   updates: { title?: string; gameId?: string },
 ): Promise<boolean> => {
   try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
     const body: Record<string, string> = {};
     if (updates.title !== undefined) body.title = updates.title;
     if (updates.gameId !== undefined) body.game_id = updates.gameId;
 
     const response = await fetch(
-      `${TWITCH_API_BASE}/channels?broadcaster_id=${broadcasterId}`,
+      `${TWITCH_API_BASE}/channels?broadcaster_id=${encodeURIComponent(resolvedBroadcasterId)}`,
       {
         method: "PATCH",
         headers: {

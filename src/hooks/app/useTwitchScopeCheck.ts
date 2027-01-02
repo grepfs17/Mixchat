@@ -16,6 +16,11 @@ const EMPTY_STATE: TwitchScopeCheckState = {
   requiredScopes: [],
 };
 
+const ERROR_STATE: TwitchScopeCheckState = {
+  ...EMPTY_STATE,
+  status: "error",
+};
+
 const SCOPE_RETRY_BASE_MS = 15_000;
 const SCOPE_RETRY_MAX_MS = 120_000;
 const SCOPE_CACHE_MAX_ENTRIES = 20;
@@ -116,11 +121,11 @@ export function useTwitchScopeCheck(
           if (!cancelled) {
             if (res.status === 401) {
               failed = false;
-              setState((prev) => ({ ...prev, status: "error" }));
+              setState(ERROR_STATE);
               return;
             }
             failed = true;
-            setState((prev) => ({ ...prev, status: "error" }));
+            setState(ERROR_STATE);
             if (res.status === 429) {
               const retryAfter = parseRetryAfterMs(
                 res.headers.get("Retry-After"),
@@ -157,7 +162,7 @@ export function useTwitchScopeCheck(
       } catch {
         if (!cancelled) {
           failed = true;
-          setState((prev) => ({ ...prev, status: "error" }));
+          setState(ERROR_STATE);
           scheduleBackoffRetry();
         }
       } finally {
@@ -179,10 +184,7 @@ export function useTwitchScopeCheck(
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("focus", handleFocus);
 
-    setState((prev) => ({
-      ...prev,
-      status: "checking",
-    }));
+    setState({ ...EMPTY_STATE, status: "checking" });
     void runCheck();
 
     return () => {

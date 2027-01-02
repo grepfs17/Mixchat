@@ -59,11 +59,14 @@ function getNoticeFailure(line: string, channel: string): string | null {
   const index = findChannelTokenIndex(line, "NOTICE", channel);
   if (index === -1) return null;
   const msgId = line.match(/(?:^@|;)msg-id=([^;\s]+)/)?.[1];
+  // Room-state notices use ids such as slow_on while chat send rejections
+  // use msg_* ids. Only the latter fail the pending action.
+  if (!msgId?.startsWith("msg_")) return null;
   const marker = ` NOTICE #${channel} :`;
   const markerIndex = line.indexOf(marker, index);
   const text =
     markerIndex >= 0 ? line.slice(markerIndex + marker.length).trim() : "";
-  return `Message not sent: ${text || msgId || "Twitch rejected the message"}`;
+  return `Message not sent: ${text || msgId}`;
 }
 
 function isUserStateForChannel(line: string, channel: string): boolean {
@@ -246,7 +249,7 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
     const failure = getNoticeFailure(line, action.channel);
     if (failure) {
       finishAction(conn, action, new Error(failure));
-      return;
+      continue;
     }
     const echoedPayload = getEchoedActionPayload(
       line,
@@ -255,7 +258,7 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
     );
     if (echoedPayload === `\x01ACTION ${action.text}\x01`) {
       finishAction(conn, action);
-      return;
+      continue;
     }
   }
 }
