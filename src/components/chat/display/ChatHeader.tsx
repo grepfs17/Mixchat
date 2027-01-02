@@ -32,6 +32,7 @@ import {
 import { GiCrossedSwords } from "react-icons/gi";
 import { useModerationContext } from "../../../contexts/ModerationContext";
 import CategoryDropdown from "./CategoryDropdown";
+import CategoryInfoPopover from "./CategoryInfoPopover";
 import type { CategoryResult } from "./types";
 import type { YoutubeLiveCandidate } from "../../../lib/youtubeStreamSelection";
 import type { SubscriptionStatus } from "../../../hooks/chat/useEventSub";
@@ -509,21 +510,25 @@ function StreamCategorySection({
   }
   if (canEdit) {
     return (
-      <button
-        type="button"
-        className="stream-info-category"
-        onClick={onStartCategoryEdit}
-        title="Click to change category"
-      >
-        {streamGameName || "No category"}
-        <MdEdit size={11} className="stream-info-edit-icon" />
-      </button>
+      <CategoryInfoPopover name={streamGameName || ""}>
+        <button
+          type="button"
+          className="stream-info-category"
+          onClick={onStartCategoryEdit}
+          title="Click to change category"
+        >
+          {streamGameName || "No category"}
+          <MdEdit size={11} className="stream-info-edit-icon" />
+        </button>
+      </CategoryInfoPopover>
     );
   }
   return (
-    <span className="stream-info-category stream-info-category--readonly">
-      {streamGameName || "No category"}
-    </span>
+    <CategoryInfoPopover name={streamGameName || ""}>
+      <span className="stream-info-category stream-info-category--readonly">
+        {streamGameName || "No category"}
+      </span>
+    </CategoryInfoPopover>
   );
 }
 

@@ -54,6 +54,7 @@ function buildCSP(nonce?: string): string {
     // Images: self, Twitch CDN, YouTube/Google CDNs, and third-party emote CDNs
     "img-src 'self' data: blob:" +
       " https://static-cdn.jtvnw.net" + // Twitch emotes & badges
+      " https://images.igdb.com" + // IGDB game covers (category hover card)
       " https://*.jtvnw.net" + // Twitch profile pictures & clip thumbs (clips-media, vod-secure etc.)
       " https://clips-media-assets.twitch.tv" + // legacy clip thumbnails
       " https://clips-media-assets2.twitch.tv" + // current clip thumbnails
