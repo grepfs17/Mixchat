@@ -5,6 +5,7 @@ vi.mock("../../../../src/lib/rateLimit", () => ({
 }));
 
 import { TWITCH_SCOPES } from "../../../../src/lib/constants";
+import { __resetScopeCacheForTests } from "../../../../src/pages/api/auth/twitch/scopes";
 
 describe("GET /api/auth/twitch/scopes", () => {
   const fetchMock = vi.fn();
@@ -12,6 +13,7 @@ describe("GET /api/auth/twitch/scopes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchMock.mockReset();
+    __resetScopeCacheForTests();
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -97,5 +99,22 @@ describe("GET /api/auth/twitch/scopes", () => {
     const res = await runRoute("access-token");
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
+  });
+
+  it("caches validated scopes per token", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ scopes: ["chat:read"] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const first = await runRoute("cached-token");
+    const second = await runRoute("cached-token");
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await second.json()).grantedScopes).toEqual(["chat:read"]);
   });
 });

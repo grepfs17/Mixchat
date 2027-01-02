@@ -638,7 +638,10 @@ export function useChatAppState({
             console.error("Failed to send Twitch message:", error);
             notificationIdRef.current += 1;
             setNotification({
-              message: "Failed to send message",
+              message:
+                error instanceof Error && error.message
+                  ? error.message
+                  : "Failed to send message",
               type: "error",
               id: notificationIdRef.current,
             });

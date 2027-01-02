@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import ChatterHistoryOverlay, {
   formatFollowAge,
 } from "../../src/components/chat/shared/ChatterHistoryOverlay";
+import { ModerationContext } from "../../src/contexts/ModerationContext";
 import { getChannelFollowInfo } from "../../src/lib/twitch";
 import { getUserHistory } from "../../src/lib/chatHistoryStorage";
 import type { TwitchMessage } from "../../src/lib/types";
@@ -79,12 +80,20 @@ describe("ChatterHistoryOverlay follow info", () => {
     });
 
     render(
-      <ChatterHistoryOverlay
-        author="viewer"
-        channel="channel"
-        platform="twitch"
-        onClose={vi.fn()}
-      />,
+      <ModerationContext.Provider
+        value={{
+          isModerator: true,
+          modModeActive: false,
+          compactActions: false,
+        }}
+      >
+        <ChatterHistoryOverlay
+          author="viewer"
+          channel="channel"
+          platform="twitch"
+          onClose={vi.fn()}
+        />
+      </ModerationContext.Provider>,
     );
 
     expect(await screen.findByText(/Following for/)).toBeInTheDocument();
@@ -99,6 +108,29 @@ describe("ChatterHistoryOverlay follow info", () => {
     });
 
     render(
+      <ModerationContext.Provider
+        value={{
+          isModerator: true,
+          modModeActive: false,
+          compactActions: false,
+        }}
+      >
+        <ChatterHistoryOverlay
+          author="viewer"
+          channel="channel"
+          platform="twitch"
+          onClose={vi.fn()}
+        />
+      </ModerationContext.Provider>,
+    );
+
+    expect(
+      await screen.findByText("Not following this channel"),
+    ).toBeInTheDocument();
+  });
+
+  it("skips the follow lookup when the viewer is not a broadcaster or moderator", async () => {
+    render(
       <ChatterHistoryOverlay
         author="viewer"
         channel="channel"
@@ -108,8 +140,9 @@ describe("ChatterHistoryOverlay follow info", () => {
     );
 
     expect(
-      await screen.findByText("Not following this channel"),
+      await screen.findByText("Follow age unavailable"),
     ).toBeInTheDocument();
+    expect(getChannelFollowInfo).not.toHaveBeenCalled();
   });
 
   it("shows channel owner without looking up a follow", async () => {

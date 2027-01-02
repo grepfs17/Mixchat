@@ -46,4 +46,32 @@ describe("TwitchScopesModal", () => {
 
     expect(onClose).toHaveBeenCalledTimes(3);
   });
+
+  it("moves focus into the dialog, traps Tab, and restores focus on unmount", () => {
+    const trigger = document.createElement("button");
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const { unmount } = render(
+      <TwitchScopesModal
+        missingScopes={["channel:manage:vips"]}
+        onReconnect={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveFocus();
+
+    const last = screen.getByRole("button", { name: "Not now" });
+    last.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(
+      screen.getByRole("button", { name: /Reconnect Twitch/ }),
+    ).toHaveFocus();
+
+    unmount();
+    expect(trigger).toHaveFocus();
+    trigger.remove();
+  });
 });

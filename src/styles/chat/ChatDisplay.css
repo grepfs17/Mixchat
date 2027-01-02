@@ -1537,10 +1537,8 @@ img.emoji {
 .status-badge-button {
     display: inline-flex;
     align-items: center;
-}
-
-.status-badge-button[role="button"] {
     cursor: pointer;
+    touch-action: manipulation;
 }
 
 .status-badge-button:focus-visible {

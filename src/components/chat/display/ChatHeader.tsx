@@ -1137,15 +1137,9 @@ function StreamStatusBadge({
       <button
         type="button"
         className="status-badge-button"
-        onDoubleClick={onOpenDetails}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onOpenDetails();
-          }
-        }}
-        title="Double-click for event connection diagnostics"
-        aria-label="Stream status. Double-click for event connection diagnostics"
+        onClick={onOpenDetails}
+        title="Event connection diagnostics"
+        aria-label="Stream status. Open event connection diagnostics"
       >
         {isStreamLive ? (
           <span className="status-badge-live">

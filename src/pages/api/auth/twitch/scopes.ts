@@ -5,6 +5,42 @@ import { TWITCH_SCOPES } from "../../../../lib/constants";
 
 const TWITCH_VALIDATE_URL = "https://id.twitch.tv/oauth2/validate";
 const REQUIRED_SCOPES = TWITCH_SCOPES.split(/\s+/).filter(Boolean);
+const SCOPE_CACHE_TTL_MS = 120_000;
+const SCOPE_CACHE_MAX_ENTRIES = 500;
+
+interface ScopeCacheEntry {
+  expiresAt: number;
+  grantedScopes: string[];
+}
+
+const scopeCache = new Map<string, ScopeCacheEntry>();
+
+function readCachedScopes(accessToken: string): string[] | null {
+  const entry = scopeCache.get(accessToken);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    scopeCache.delete(accessToken);
+    return null;
+  }
+  scopeCache.delete(accessToken);
+  scopeCache.set(accessToken, entry);
+  return entry.grantedScopes;
+}
+
+function writeCachedScopes(accessToken: string, grantedScopes: string[]): void {
+  if (scopeCache.size >= SCOPE_CACHE_MAX_ENTRIES) {
+    const oldest = scopeCache.keys().next().value;
+    if (oldest !== undefined) scopeCache.delete(oldest);
+  }
+  scopeCache.set(accessToken, {
+    expiresAt: Date.now() + SCOPE_CACHE_TTL_MS,
+    grantedScopes,
+  });
+}
+
+export function __resetScopeCacheForTests(): void {
+  scopeCache.clear();
+}
 
 const json = (
   body: unknown,
@@ -35,35 +71,40 @@ export const GET: APIRoute = async ({ request, cookies }) => {
     return json({ error: "Not authenticated" }, 401);
   }
 
-  try {
-    const res = await fetch(TWITCH_VALIDATE_URL, {
-      headers: { Authorization: `OAuth ${accessToken}` },
-    });
-    if (!res.ok) {
-      if (res.status === 401) {
-        return json({ error: "Session expired" }, 401);
+  let grantedScopes = readCachedScopes(accessToken);
+  if (!grantedScopes) {
+    try {
+      const res = await fetch(TWITCH_VALIDATE_URL, {
+        headers: { Authorization: `OAuth ${accessToken}` },
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          return json({ error: "Session expired" }, 401);
+        }
+        return json({ error: "Twitch validation failed" }, 502);
       }
+
+      const data = (await res.json()) as { scopes?: unknown };
+      grantedScopes = Array.isArray(data.scopes)
+        ? data.scopes.filter(
+            (scope): scope is string => typeof scope === "string",
+          )
+        : [];
+      writeCachedScopes(accessToken, grantedScopes);
+    } catch (error) {
+      console.error("Twitch scope validation failed:", error);
       return json({ error: "Twitch validation failed" }, 502);
     }
-
-    const data = (await res.json()) as { scopes?: unknown };
-    const grantedScopes = Array.isArray(data.scopes)
-      ? data.scopes.filter(
-          (scope): scope is string => typeof scope === "string",
-        )
-      : [];
-    const grantedSet = new Set(grantedScopes);
-    const missingScopes = REQUIRED_SCOPES.filter(
-      (scope) => !grantedSet.has(scope),
-    );
-
-    return json({
-      requiredScopes: REQUIRED_SCOPES,
-      grantedScopes,
-      missingScopes,
-    });
-  } catch (error) {
-    console.error("Twitch scope validation failed:", error);
-    return json({ error: "Twitch validation failed" }, 502);
   }
+
+  const grantedSet = new Set(grantedScopes);
+  const missingScopes = REQUIRED_SCOPES.filter(
+    (scope) => !grantedSet.has(scope),
+  );
+
+  return json({
+    requiredScopes: REQUIRED_SCOPES,
+    grantedScopes,
+    missingScopes,
+  });
 };

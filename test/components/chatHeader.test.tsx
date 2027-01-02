@@ -10,9 +10,7 @@ import ChatHeader from "../../src/components/chat/display/ChatHeader";
 import { ModerationContext } from "../../src/contexts/ModerationContext";
 
 function openStatusModal() {
-  fireEvent.doubleClick(
-    screen.getByTitle("Double-click for event connection diagnostics"),
-  );
+  fireEvent.click(screen.getByTitle("Event connection diagnostics"));
 }
 
 describe("ChatHeader: stream tools", () => {
@@ -127,16 +125,11 @@ describe("ChatHeader: event connections modal", () => {
     ],
   };
 
-  it("opens only on double-click of the live/offline mark", () => {
+  it("opens on click of the live/offline mark", () => {
     render(<ChatHeader subscriptionStatuses={new Map()} isStreamLive />);
 
-    const badge = screen.getByTitle(
-      "Double-click for event connection diagnostics",
-    );
+    const badge = screen.getByTitle("Event connection diagnostics");
     fireEvent.click(badge);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    fireEvent.doubleClick(badge);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

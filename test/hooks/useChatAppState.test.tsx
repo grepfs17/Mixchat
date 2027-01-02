@@ -177,6 +177,35 @@ describe("useChatAppState - auto moderator mode", () => {
   });
 });
 
+describe("useChatAppState - send failures", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("surfaces the Twitch rejection reason in the notification", async () => {
+    vi.mocked(sendHelixMessage).mockRejectedValueOnce(
+      new Error("Message not sent: Blocked term"),
+    );
+    const { result } = renderHook(() =>
+      useChatAppState({
+        twitchConnected: true,
+        selectedTwitchChannel: "broadcaster-123",
+        selectedTwitchChannelName: "streamer",
+        selectedTwitchChannelDisplayName: "Streamer",
+        twitchSession: createTwitchSession(),
+      }),
+    );
+
+    await act(async () => {
+      await result.current.handleSendMessage("bad word", ["twitch"]);
+    });
+
+    expect(result.current.notification?.message).toBe(
+      "Message not sent: Blocked term",
+    );
+  });
+});
+
 describe("useModeration - own badge moderation status", () => {
   function moderationOptions() {
     return {

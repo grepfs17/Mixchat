@@ -785,6 +785,64 @@ describe("useEventSub", () => {
     });
   });
 
+  it("preserves subscription diagnostics across cleanup and resubscribe", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: "bad condition" }),
+    });
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    let unsubscribe: (() => void) | undefined;
+    act(() => {
+      unsubscribe = result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].attempts,
+    ).toBe(1);
+
+    act(() => {
+      unsubscribe!();
+    });
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions,
+    ).toHaveLength(0);
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.subscriptions).toHaveLength(1);
+    expect(diagnostics.subscriptions[0].attempts).toBe(2);
+  });
+
   it("records reconnect details in connection diagnostics", async () => {
     const { result } = renderHook(() =>
       useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),

@@ -299,7 +299,8 @@ export function useEventSub({
 
       return () => {
         subscriptionsRef.current.delete(key);
-        subDiagnosticsRef.current.delete(key);
+        // Keep the diagnostics entry so attempts and errors survive
+        // unsubscribe/resubscribe cycles on reconnect.
         setSubscriptionStatuses((prev) => {
           const next = new Map(prev);
           next.delete(key);
@@ -847,12 +848,12 @@ export function useEventSub({
         nextReconnectAt: conn.nextReconnectAt,
         accessTokenPresent: Boolean(accessTokenRef.current),
         clientIdPresent: Boolean(clientIdRef.current),
-        subscriptions: Array.from(subDiagnosticsRef.current.values()).map(
-          (detail) => ({
+        subscriptions: Array.from(subDiagnosticsRef.current.entries())
+          .filter(([key]) => subscriptionsRef.current.has(key))
+          .map(([, detail]) => ({
             ...detail,
             condition: { ...detail.condition },
-          }),
-        ),
+          })),
       };
     }, []);
 

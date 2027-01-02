@@ -96,6 +96,7 @@ export default function ChatterHistoryOverlay({
 }: ChatterHistoryOverlayProps) {
   const {
     isModerator,
+    isBroadcaster,
     isYouTubeModerator,
     onTimeoutUser,
     onBanUser,
@@ -198,6 +199,14 @@ export default function ChatterHistoryOverlay({
       setFollowInfo({ status: "owner" });
       return;
     }
+    if (!isModerator && !isBroadcaster) {
+      setFollowInfo({
+        status: "unavailable",
+        reason:
+          "Follow age requires broadcaster or moderator permission on this channel",
+      });
+      return;
+    }
     if (loading) {
       setFollowInfo({ status: "loading" });
       return;
@@ -240,7 +249,15 @@ export default function ChatterHistoryOverlay({
     return () => {
       cancelled = true;
     };
-  }, [platform, channel, resolvedUserId, isChannelOwner, loading]);
+  }, [
+    platform,
+    channel,
+    resolvedUserId,
+    isChannelOwner,
+    isModerator,
+    isBroadcaster,
+    loading,
+  ]);
 
   const firstSeen = useMemo(() => {
     if (history.length === 0) return null;

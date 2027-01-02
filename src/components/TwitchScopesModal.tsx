@@ -1,7 +1,45 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { FaSyncAlt, FaTwitch } from "react-icons/fa";
 import "../styles/TwitchScopesModal.css";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "textarea:not([disabled])",
+  "select:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])",
+].join(", ");
+
+function trapTabKey(container: HTMLElement, event: KeyboardEvent): void {
+  const focusable = Array.from(
+    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+  ).filter((element) => !element.hasAttribute("hidden"));
+  if (focusable.length === 0) {
+    event.preventDefault();
+    container.focus();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+  const inside =
+    active instanceof HTMLElement &&
+    (active === container || container.contains(active));
+
+  if (event.shiftKey) {
+    if (!inside || active === first) {
+      event.preventDefault();
+      last.focus();
+    }
+    return;
+  }
+  if (!inside || active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 interface TwitchScopesModalProps {
   missingScopes: string[];
@@ -14,13 +52,36 @@ export default function TwitchScopesModal({
   onReconnect,
   onClose,
 }: TwitchScopesModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialogRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const container = dialogRef.current;
+      if (!container) return;
+      trapTabKey(container, event);
     };
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previouslyFocusedRef.current?.focus();
+    };
+  }, []);
 
   if (missingScopes.length === 0) return null;
 
@@ -33,10 +94,12 @@ export default function TwitchScopesModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="twitch-scopes-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="twitch-scopes-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="twitch-scopes-icon" aria-hidden="true">
