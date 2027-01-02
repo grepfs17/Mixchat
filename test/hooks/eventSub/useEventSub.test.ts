@@ -486,6 +486,118 @@ describe("useEventSub", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("preserves a queued retry timestamp when a new session welcome arrives", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: "Server Error" }),
+      })
+      .mockImplementationOnce(() => new Promise(() => {}));
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+      result.current.subscribe(
+        "channel.raid",
+        "2",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    const retryKey = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    const beforeClose = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.find(
+        (sub) => sub.condition.to_broadcaster_user_id === "123",
+      );
+    expect(beforeClose?.nextRetryAt).not.toBeNull();
+
+    act(() => ws1.close(1000, "server closing"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    const afterWelcome = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.find(
+        (sub) => sub.condition.to_broadcaster_user_id === "123",
+      );
+    expect(afterWelcome?.status).toBe("pending");
+    expect(afterWelcome?.nextRetryAt).toBe(beforeClose?.nextRetryAt);
+    expect(result.current.subscriptionStatuses.get(retryKey)).not.toBe(
+      "connected",
+    );
+  });
+
+  it("prunes diagnostics for subscriptions no longer active on reconnect", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    let unsubscribeFirst!: () => void;
+    act(() => {
+      unsubscribeFirst = result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions,
+    ).toHaveLength(1);
+
+    act(() => {
+      unsubscribeFirst();
+      result.current.subscribe(
+        "channel.raid",
+        "2",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+
+    act(() => ws1.close(1000, "server closing"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    const ids = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.map((sub) => sub.condition.to_broadcaster_user_id);
+    expect(ids).toEqual(["456"]);
+  });
+
   it("does not resubscribe after a Twitch-managed reconnect", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
@@ -738,5 +850,431 @@ describe("useEventSub", () => {
     });
 
     expect(onScopeError).toHaveBeenCalled();
+  });
+
+  it("exposes detailed connection diagnostics and subscription errors", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: "bad condition" }),
+    });
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("connected");
+    expect(diagnostics.sessionId).toBe("sess-diag");
+    expect(diagnostics.accessTokenPresent).toBe(true);
+    expect(diagnostics.clientIdPresent).toBe(true);
+    expect(diagnostics.subscriptions).toHaveLength(1);
+    expect(diagnostics.subscriptions[0]).toMatchObject({
+      type: "channel.raid",
+      version: "1",
+      condition: { to_broadcaster_user_id: "123" },
+      status: "error",
+      attempts: 1,
+      lastError: "bad condition",
+      lastErrorStatus: 400,
+    });
+  });
+
+  it("preserves subscription diagnostics across cleanup and resubscribe", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: "bad condition" }),
+    });
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    let unsubscribe: (() => void) | undefined;
+    act(() => {
+      unsubscribe = result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].attempts,
+    ).toBe(1);
+
+    act(() => {
+      unsubscribe!();
+    });
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions,
+    ).toHaveLength(0);
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600);
+    });
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.subscriptions).toHaveLength(1);
+    expect(diagnostics.subscriptions[0].attempts).toBe(2);
+  });
+
+  it("reconnects and updates diagnostics after a clean server close", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+    act(() => ws.close(1000, "server closing"));
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("reconnecting");
+    expect(diagnostics.lastCloseCode).toBe(1000);
+    expect(diagnostics.lastCloseReason).toBe("server closing");
+    expect(diagnostics.reconnectAttempts).toBe(1);
+    expect(diagnostics.nextReconnectAt).not.toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(wsInstances).toHaveLength(2);
+  });
+
+  it("records reconnect details in connection diagnostics", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+    act(() => ws.close(4001, "network lost"));
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("reconnecting");
+    expect(diagnostics.lastCloseCode).toBe(4001);
+    expect(diagnostics.lastCloseReason).toBe("network lost");
+    expect(diagnostics.reconnectAttempts).toBe(1);
+    expect(diagnostics.nextReconnectAt).not.toBeNull();
+  });
+
+  it("keeps permanently rejected subscriptions in error after a fresh reconnect", async () => {
+    let resolveRetry!: (value: unknown) => void;
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        }),
+      );
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const key = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    act(() => ws.close(4001, "network lost"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    await act(async () => {
+      resolveRetry({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  });
+
+  it("resets reconnectAttempts after a successful welcome", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    act(() => ws1.close(4001, "network lost"));
+    expect(result.current.getConnectionDiagnostics().reconnectAttempts).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    expect(result.current.getConnectionDiagnostics().reconnectAttempts).toBe(0);
+  });
+
+  it("keeps pending subscriptions out of connected after a Twitch-managed reconnect", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const registeredKey = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(registeredKey)).toBe(
+      "connected",
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+    const pendingKey = 'channel.raid:{"to_broadcaster_user_id":"456"}';
+    expect(result.current.subscriptionStatuses.get(pendingKey)).toBe("pending");
+
+    act(() =>
+      ws1.simulateMessage(
+        sessionReconnect("wss://eventsub.wss.twitch.tv/ws?reconnect=test"),
+      ),
+    );
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    expect(result.current.subscriptionStatuses.get(registeredKey)).toBe(
+      "connected",
+    );
+    expect(result.current.subscriptionStatuses.get(pendingKey)).toBe("pending");
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(
+      diagnostics.subscriptions.find(
+        (sub) =>
+          sub.type === "channel.raid" &&
+          sub.condition.to_broadcaster_user_id === "456",
+      )?.status,
+    ).toBe("pending");
+  });
+
+  it("keeps permanently rejected subscriptions in error after a Twitch-managed reconnect", async () => {
+    let resolveRetry!: (value: unknown) => void;
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      })
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveRetry = resolve;
+        }),
+      );
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const key = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+
+    act(() =>
+      ws.simulateMessage(
+        sessionReconnect("wss://eventsub.wss.twitch.tv/ws?reconnect=test"),
+      ),
+    );
+
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(result.current.subscriptionStatuses.get(key)).toBe("error");
+    expect(
+      result.current.getConnectionDiagnostics().subscriptions[0].status,
+    ).toBe("error");
+
+    await act(async () => {
+      resolveRetry({
+        ok: false,
+        status: 400,
+        json: async () => ({ message: "bad condition" }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  });
+
+  it("preserves scope_error subscriptions when the socket closes", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: async () => ({ error: "Forbidden" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id: "sub-1" }] }),
+      });
+
+    const onScopeError = vi.fn();
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "automod.message.hold",
+        "1",
+        { broadcaster_user_id: "1", moderator_user_id: "2" },
+        vi.fn(),
+        onScopeError,
+      );
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "1" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-1")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(800);
+    });
+
+    const scopeKey =
+      'automod.message.hold:{"broadcaster_user_id":"1","moderator_user_id":"2"}';
+    const connectedKey = 'channel.raid:{"to_broadcaster_user_id":"1"}';
+    expect(result.current.subscriptionStatuses.get(scopeKey)).toBe(
+      "scope_error",
+    );
+    expect(result.current.subscriptionStatuses.get(connectedKey)).toBe(
+      "connected",
+    );
+
+    act(() => ws.close(4001, "network lost"));
+
+    expect(result.current.subscriptionStatuses.get(scopeKey)).toBe(
+      "scope_error",
+    );
+    expect(result.current.subscriptionStatuses.get(connectedKey)).toBe("error");
+    const diagnostics = result.current.getConnectionDiagnostics();
+    const scopeSub = diagnostics.subscriptions.find(
+      (sub) => sub.type === "automod.message.hold",
+    );
+    const connectedSub = diagnostics.subscriptions.find(
+      (sub) => sub.type === "channel.raid",
+    );
+    expect(scopeSub?.status).toBe("scope_error");
+    expect(connectedSub?.status).toBe("error");
   });
 });

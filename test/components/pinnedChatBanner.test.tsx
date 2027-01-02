@@ -102,12 +102,30 @@ describe("PinnedChatBanner", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("does not render a pinned-by line or #channel footer", () => {
+  it("omits the pinned-by line when the pinner is unknown", () => {
     render(<PinnedChatBanner highlight={baseHighlight} onDismiss={vi.fn()} />);
 
     expect(document.querySelector(".pinned-banner-channel")).toBeNull();
     expect(screen.queryByText(/Pinned by/)).toBeNull();
     expect(screen.queryByText(/in #/)).toBeNull();
+  });
+
+  it("shows who pinned the message", () => {
+    const pinned = {
+      ...baseHighlight,
+      pinnedByLogin: "mod_sue",
+      pinnedByDisplayName: "Mod Sue",
+    };
+    render(<PinnedChatBanner highlight={pinned} onDismiss={vi.fn()} />);
+
+    expect(screen.getByText("Pinned by Mod Sue")).toBeInTheDocument();
+  });
+
+  it("falls back to the pinner login when no display name is available", () => {
+    const pinned = { ...baseHighlight, pinnedByLogin: "mod_sue" };
+    render(<PinnedChatBanner highlight={pinned} onDismiss={vi.fn()} />);
+
+    expect(screen.getByText("Pinned by mod_sue")).toBeInTheDocument();
   });
 
   it("re-parses the message and renders emotes once the emote maps load", () => {

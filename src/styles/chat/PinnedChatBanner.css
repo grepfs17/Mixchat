@@ -31,6 +31,11 @@
     white-space: pre-wrap;
 }
 
+.pinned-banner-pinned-by {
+    color: var(--color-text-secondary);
+    font-size: 11px;
+}
+
 /* Links inside the pinned message come from `linkifyUrl`, which sets
  * `color: var(--color-indigo)` inline (theme-aware, no underline), so no
  * banner-specific override is needed. */

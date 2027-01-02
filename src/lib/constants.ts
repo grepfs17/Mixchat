@@ -29,7 +29,54 @@ export const TWITCH_CHAT_MESSAGE_LIMIT = 500;
 
 /** Twitch OAuth scopes requested by both the web and desktop login flows. */
 export const TWITCH_SCOPES =
-  "chat:read chat:edit user:read:email user:read:follows user:read:emotes user:read:subscriptions channel:read:redemptions channel:read:hype_train channel:read:polls channel:manage:polls channel:read:predictions channel:manage:predictions bits:read moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:warnings moderator:manage:automod moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:moderators moderator:read:vips user:read:moderated_channels user:write:chat channel:manage:broadcast channel:manage:raids moderator:read:followers moderation:read channel:read:ads channel:manage:ads channel:edit:commercial";
+  "chat:read chat:edit user:read:email user:read:follows user:read:emotes user:read:subscriptions channel:read:redemptions channel:read:hype_train channel:read:polls channel:manage:polls channel:read:predictions channel:manage:predictions bits:read moderator:manage:chat_messages moderator:manage:banned_users moderator:manage:announcements moderator:manage:shoutouts moderator:manage:warnings moderator:manage:automod moderator:manage:chat_settings moderator:read:blocked_terms moderator:read:chat_settings moderator:read:unban_requests moderator:read:moderators moderator:read:vips user:read:moderated_channels user:write:chat channel:manage:broadcast channel:manage:raids channel:manage:moderators channel:manage:vips moderator:read:followers moderation:read channel:read:ads channel:manage:ads channel:edit:commercial";
+
+export type TwitchScopeRole = "viewer" | "moderator" | "broadcaster";
+
+const TWITCH_SCOPE_LIST = TWITCH_SCOPES.split(/\s+/).filter(Boolean);
+const BROADCASTER_ONLY_SCOPES = new Set([
+  "channel:read:redemptions",
+  "channel:manage:polls",
+  "channel:manage:predictions",
+  "channel:manage:broadcast",
+  "channel:manage:raids",
+  "channel:manage:moderators",
+  "channel:manage:vips",
+  "channel:read:ads",
+  "channel:manage:ads",
+  "channel:edit:commercial",
+]);
+const MODERATOR_ONLY_SCOPES = new Set([
+  "moderator:manage:chat_messages",
+  "moderator:manage:banned_users",
+  "moderator:manage:announcements",
+  "moderator:manage:shoutouts",
+  "moderator:manage:warnings",
+  "moderator:manage:automod",
+  "moderator:manage:chat_settings",
+  "moderator:read:blocked_terms",
+  "moderator:read:chat_settings",
+  "moderator:read:unban_requests",
+  "moderator:read:moderators",
+  "moderator:read:vips",
+  "moderator:read:followers",
+  "moderation:read",
+]);
+
+export const TWITCH_REQUIRED_SCOPES: Record<TwitchScopeRole, string[]> = {
+  viewer: TWITCH_SCOPE_LIST.filter(
+    (scope) =>
+      !BROADCASTER_ONLY_SCOPES.has(scope) && !MODERATOR_ONLY_SCOPES.has(scope),
+  ),
+  moderator: TWITCH_SCOPE_LIST.filter(
+    (scope) => !BROADCASTER_ONLY_SCOPES.has(scope),
+  ),
+  broadcaster: TWITCH_SCOPE_LIST,
+};
+
+export function normalizeTwitchScopeRole(value: unknown): TwitchScopeRole {
+  return value === "moderator" || value === "broadcaster" ? value : "viewer";
+}
 
 /** Returns a 403 Response for disabled non-Twitch API endpoints. */
 export function twitchOnlyResponse(platform = "YouTube"): Response {
@@ -41,11 +88,35 @@ export function twitchOnlyResponse(platform = "YouTube"): Response {
   );
 }
 
-export const MOD_COMMANDS = [
+export interface ModCommand {
+  name: string;
+  description: string;
+  usage: string;
+  /** Shown in autocomplete for regular viewers too. */
+  allowNonMods?: boolean;
+}
+
+export const MOD_COMMANDS: ModCommand[] = [
   {
     name: "/announce",
-    description: "Highlight a message with color",
-    usage: "/announce <message>",
+    description: "Highlight a message with an optional color",
+    usage: "/announce [color] <message>",
+  },
+  {
+    name: "/me",
+    description: "Send an action message",
+    usage: "/me <message>",
+    allowNonMods: true,
+  },
+  {
+    name: "/title",
+    description: "Set the stream title",
+    usage: "/title <title>",
+  },
+  {
+    name: "/game",
+    description: "Set the stream category",
+    usage: "/game <name>",
   },
   {
     name: "/pin",
@@ -61,6 +132,51 @@ export const MOD_COMMANDS = [
     name: "/shoutout",
     description: "Promote another channel",
     usage: "/shoutout <username>",
+  },
+  {
+    name: "/mod",
+    description: "Add a moderator to the channel",
+    usage: "/mod <username>",
+  },
+  {
+    name: "/unmod",
+    description: "Remove a moderator from the channel",
+    usage: "/unmod <username>",
+  },
+  {
+    name: "/vip",
+    description: "Add a VIP to the channel",
+    usage: "/vip <username>",
+  },
+  {
+    name: "/unvip",
+    description: "Remove a VIP from the channel",
+    usage: "/unvip <username>",
+  },
+  {
+    name: "/slow",
+    description: "Enable slow mode",
+    usage: "/slow [seconds]",
+  },
+  {
+    name: "/slowoff",
+    description: "Disable slow mode",
+    usage: "/slowoff",
+  },
+  {
+    name: "/subscribers",
+    description: "Enable subscribers-only mode",
+    usage: "/subscribers",
+  },
+  {
+    name: "/subscribersoff",
+    description: "Disable subscribers-only mode",
+    usage: "/subscribersoff",
+  },
+  {
+    name: "/commercial",
+    description: "Run a commercial break",
+    usage: "/commercial [seconds]",
   },
   { name: "/clear", description: "Clear the chat history", usage: "/clear" },
   {

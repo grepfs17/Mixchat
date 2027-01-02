@@ -7,6 +7,7 @@ import FavoriteChannelsModal from "../FavoriteChannelsModal";
 import StreamTransitionOverlay from "../StreamTransitionOverlay";
 import OnboardingWizard from "../OnboardingWizard";
 import TwitchDeviceLoginModal from "../TwitchDeviceLoginModal";
+import TwitchScopesModal from "../TwitchScopesModal";
 import FirefoxTrackingProtectionModal from "../FirefoxTrackingProtectionModal";
 import { markStreamerNotified } from "../../lib/streamMonitor";
 import type { LiveStreamer } from "../../lib/streamMonitor";
@@ -43,6 +44,10 @@ interface AppModalsProps {
   twitchDevice: TwitchDeviceState | null;
   cancelTwitchDevice: () => void;
   twitchSession?: PlatformSession;
+  showTwitchScopesModal: boolean;
+  missingTwitchScopes: string[];
+  onReconnectTwitch: () => void;
+  onDismissTwitchScopes: () => void;
 }
 
 export default function AppModals({
@@ -73,6 +78,10 @@ export default function AppModals({
   twitchDevice,
   cancelTwitchDevice,
   twitchSession,
+  showTwitchScopesModal,
+  missingTwitchScopes,
+  onReconnectTwitch,
+  onDismissTwitchScopes,
 }: AppModalsProps) {
   return (
     <>
@@ -175,6 +184,14 @@ export default function AppModals({
         device={twitchDevice}
         onCancel={cancelTwitchDevice}
       />
+
+      {showTwitchScopesModal && (
+        <TwitchScopesModal
+          missingScopes={missingTwitchScopes}
+          onReconnect={onReconnectTwitch}
+          onClose={onDismissTwitchScopes}
+        />
+      )}
 
       {/* Firefox Enhanced Tracking Protection notice, only when logged in */}
       {twitchSession && <FirefoxTrackingProtectionModal />}

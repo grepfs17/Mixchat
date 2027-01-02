@@ -39,6 +39,7 @@ export default function PinnedChatBanner({
     () => parseMessageWithEmotes(highlight.message),
     [highlight.message, emoteVersion],
   );
+  const pinnedBy = highlight.pinnedByDisplayName || highlight.pinnedByLogin;
 
   return (
     <BannerShell
@@ -53,6 +54,11 @@ export default function PinnedChatBanner({
         </span>
       }
       onDismiss={onDismiss}
+      footer={
+        pinnedBy ? (
+          <span className="pinned-banner-pinned-by">Pinned by {pinnedBy}</span>
+        ) : undefined
+      }
     >
       <div
         className="pinned-banner-message"

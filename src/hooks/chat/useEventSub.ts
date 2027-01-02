@@ -19,6 +19,112 @@ const SUBSCRIPTION_RETRY_MAX_MS = 30000;
 export type SubscriptionStatus =
   "pending" | "connected" | "error" | "scope_error";
 
+export type EventSubConnectionStatus =
+  "disabled" | "connecting" | "connected" | "reconnecting" | "error";
+
+export interface EventSubSubscriptionDiagnostics {
+  key: string;
+  type: string;
+  version: string;
+  condition: Record<string, string>;
+  status: SubscriptionStatus;
+  attempts: number;
+  lastAttemptAt: number | null;
+  lastConnectedAt: number | null;
+  lastError: string | null;
+  lastErrorStatus: number | null;
+  nextRetryAt: number | null;
+}
+
+export interface EventSubConnectionDiagnostics {
+  capturedAt: number;
+  enabled: boolean;
+  status: EventSubConnectionStatus;
+  url: string;
+  sessionId: string | null;
+  connectedAt: number | null;
+  lastMessageAt: number | null;
+  lastKeepaliveAt: number | null;
+  lastKeepaliveTimeoutSeconds: number | null;
+  lastNotificationAt: number | null;
+  notificationCount: number;
+  lastCloseCode: number | null;
+  lastCloseReason: string | null;
+  lastError: string | null;
+  lastErrorAt: number | null;
+  reconnectAttempts: number;
+  nextReconnectAt: number | null;
+  accessTokenPresent: boolean;
+  clientIdPresent: boolean;
+  subscriptions: EventSubSubscriptionDiagnostics[];
+}
+
+interface ConnectionStateInternal {
+  enabled: boolean;
+  status: EventSubConnectionStatus;
+  url: string;
+  sessionId: string | null;
+  connectedAt: number | null;
+  lastMessageAt: number | null;
+  lastKeepaliveAt: number | null;
+  lastKeepaliveTimeoutSeconds: number | null;
+  lastNotificationAt: number | null;
+  notificationCount: number;
+  lastCloseCode: number | null;
+  lastCloseReason: string | null;
+  lastError: string | null;
+  lastErrorAt: number | null;
+  reconnectAttempts: number;
+  nextReconnectAt: number | null;
+}
+
+interface SubscriptionDiagnosticInternal {
+  key: string;
+  type: string;
+  version: string;
+  condition: Record<string, string>;
+  status: SubscriptionStatus;
+  attempts: number;
+  lastAttemptAt: number | null;
+  lastConnectedAt: number | null;
+  lastError: string | null;
+  lastErrorStatus: number | null;
+  nextRetryAt: number | null;
+  permanentFailure: boolean;
+}
+
+function createConnectionState(): ConnectionStateInternal {
+  return {
+    enabled: false,
+    status: "disabled",
+    url: WS_URL,
+    sessionId: null,
+    connectedAt: null,
+    lastMessageAt: null,
+    lastKeepaliveAt: null,
+    lastKeepaliveTimeoutSeconds: null,
+    lastNotificationAt: null,
+    notificationCount: 0,
+    lastCloseCode: null,
+    lastCloseReason: null,
+    lastError: null,
+    lastErrorAt: null,
+    reconnectAttempts: 0,
+    nextReconnectAt: null,
+  };
+}
+
+function subscriptionErrorText(body: unknown, status: number): string {
+  const parsed = body as { message?: unknown; error?: unknown } | undefined;
+  if (typeof parsed?.message === "string" && parsed.message) {
+    return parsed.message;
+  }
+  if (typeof parsed?.error === "string" && parsed.error) {
+    return parsed.error;
+  }
+  return `HTTP ${status}`;
+}
+
 /** Module-level cache: subscription key → session ID they were registered with.
  *  Survives component remounts, preventing re-POSTing within the same session,
  *  but re-registers when the WebSocket session changes. */
@@ -86,6 +192,13 @@ export function useEventSub({
     Map<string, SubscriptionStatus>
   >(new Map());
   const subscriptionsRef = useRef(new Map<string, Subscription>());
+  const subDiagnosticsRef = useRef(
+    new Map<string, SubscriptionDiagnosticInternal>(),
+  );
+  const connectionRef = useRef<ConnectionStateInternal | null>(null);
+  if (connectionRef.current === null) {
+    connectionRef.current = createConnectionState();
+  }
   const accessTokenRef = useRef(accessToken);
   const clientIdRef = useRef(clientId);
   const rateLimitedUntilRef = useRef(0);
@@ -108,6 +221,37 @@ export function useEventSub({
     sessionIdRef.current = sessionId;
   }, [sessionId]);
 
+  const setSubStatus = useCallback(
+    (
+      key: string,
+      status: SubscriptionStatus,
+      patch: Partial<
+        Pick<
+          SubscriptionDiagnosticInternal,
+          | "attempts"
+          | "lastAttemptAt"
+          | "lastConnectedAt"
+          | "lastError"
+          | "lastErrorStatus"
+          | "nextRetryAt"
+          | "permanentFailure"
+        >
+      > = {},
+    ) => {
+      const existing = subDiagnosticsRef.current.get(key);
+      if (existing) {
+        subDiagnosticsRef.current.set(key, { ...existing, ...patch, status });
+      }
+      setSubscriptionStatuses((prev) => {
+        if (prev.get(key) === status) return prev;
+        const next = new Map(prev);
+        next.set(key, status);
+        return next;
+      });
+    },
+    [],
+  );
+
   const subscribe = useCallback(
     (
       type: string,
@@ -125,6 +269,22 @@ export function useEventSub({
         onScopeError,
       });
 
+      const existing = subDiagnosticsRef.current.get(key);
+      subDiagnosticsRef.current.set(key, {
+        key,
+        type,
+        version,
+        condition,
+        status: existing?.status ?? "pending",
+        attempts: existing?.attempts ?? 0,
+        lastAttemptAt: existing?.lastAttemptAt ?? null,
+        lastConnectedAt: existing?.lastConnectedAt ?? null,
+        lastError: existing?.lastError ?? null,
+        lastErrorStatus: existing?.lastErrorStatus ?? null,
+        nextRetryAt: existing?.nextRetryAt ?? null,
+        permanentFailure: existing?.permanentFailure ?? false,
+      });
+
       if (keysCleanedUp.current.has(key)) {
         // The previous subscription was cleaned up (effect re-ran) but
         // the module-level cache still has a stale entry. Evict it so
@@ -133,11 +293,7 @@ export function useEventSub({
         keysCleanedUp.current.delete(key);
       }
       if (!subscribedKeys.has(key)) {
-        setSubscriptionStatuses((prev) => {
-          const next = new Map(prev);
-          next.set(key, "pending");
-          return next;
-        });
+        setSubStatus(key, "pending");
       }
 
       const currentSid = sessionIdRef.current;
@@ -147,6 +303,8 @@ export function useEventSub({
 
       return () => {
         subscriptionsRef.current.delete(key);
+        // Keep the diagnostics entry so attempts and errors survive
+        // unsubscribe/resubscribe cycles on reconnect.
         setSubscriptionStatuses((prev) => {
           const next = new Map(prev);
           next.delete(key);
@@ -155,11 +313,35 @@ export function useEventSub({
         keysCleanedUp.current.add(key);
       };
     },
-    [],
+    [setSubStatus],
   );
 
   useEffect(() => {
-    if (!enabled || !accessToken || !clientId) return () => {};
+    const conn = connectionRef.current!;
+    if (!enabled || !accessToken || !clientId) {
+      conn.enabled = false;
+      conn.status = "disabled";
+      conn.sessionId = null;
+      conn.connectedAt = null;
+      conn.nextReconnectAt = null;
+      return () => {};
+    }
+    conn.enabled = true;
+    conn.status = "connecting";
+    conn.url = WS_URL;
+    conn.sessionId = null;
+    conn.connectedAt = null;
+    conn.lastMessageAt = null;
+    conn.lastKeepaliveAt = null;
+    conn.lastKeepaliveTimeoutSeconds = null;
+    conn.lastNotificationAt = null;
+    conn.notificationCount = 0;
+    conn.lastCloseCode = null;
+    conn.lastCloseReason = null;
+    conn.lastError = null;
+    conn.lastErrorAt = null;
+    conn.reconnectAttempts = 0;
+    conn.nextReconnectAt = null;
     let active = true;
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -213,7 +395,13 @@ export function useEventSub({
           ? SUBSCRIPTION_RETRY_BASE_MS
           : Math.min(previous * 2, SUBSCRIPTION_RETRY_MAX_MS);
       retryBackoff.set(key, nextDelay);
-      retryQueue.set(key, Date.now() + nextDelay);
+      const retryAt = Date.now() + nextDelay;
+      retryQueue.set(key, retryAt);
+      const detail = subDiagnosticsRef.current.get(key);
+      if (detail) {
+        detail.nextRetryAt = retryAt;
+        detail.permanentFailure = false;
+      }
     };
 
     const scheduleRetries = () => {
@@ -289,6 +477,12 @@ export function useEventSub({
             retryQueue.delete(key);
             continue;
           }
+          const detail = subDiagnosticsRef.current.get(key);
+          if (detail) {
+            detail.attempts += 1;
+            detail.lastAttemptAt = Date.now();
+            detail.nextRetryAt = null;
+          }
           try {
             const res = await subscribeEventSub(
               accessTokenRef.current,
@@ -326,19 +520,22 @@ export function useEventSub({
               subscribedKeys.set(key, sid);
               retryQueue.delete(key);
               retryBackoff.delete(key);
-              setSubscriptionStatuses((prev) => {
-                const next = new Map(prev);
-                next.set(key, "connected");
-                return next;
+              setSubStatus(key, "connected", {
+                lastConnectedAt: Date.now(),
+                lastError: null,
+                lastErrorStatus: null,
+                nextRetryAt: null,
+                permanentFailure: false,
               });
             } else if (res.status === 401 || res.status === 403) {
               // Permanent scope/auth failure, don't waste retries.
               retryQueue.delete(key);
               retryBackoff.delete(key);
-              setSubscriptionStatuses((prev) => {
-                const next = new Map(prev);
-                next.set(key, "scope_error");
-                return next;
+              setSubStatus(key, "scope_error", {
+                lastError: subscriptionErrorText(res.body, res.status),
+                lastErrorStatus: res.status,
+                nextRetryAt: null,
+                permanentFailure: true,
               });
               sub.onScopeError?.();
             } else if (res.status === 400) {
@@ -356,6 +553,14 @@ export function useEventSub({
                   message,
                 )
               ) {
+                const activeDetail = subDiagnosticsRef.current.get(key);
+                if (activeDetail) {
+                  activeDetail.lastError = subscriptionErrorText(
+                    res.body,
+                    res.status,
+                  );
+                  activeDetail.lastErrorStatus = res.status;
+                }
                 // The WebSocket session is gone. Reconnect so the new
                 // session's welcome triggers a fresh subscription pass.
                 ws?.close(4001, "stale eventsub session");
@@ -364,13 +569,22 @@ export function useEventSub({
               // A 400 for a static payload will not fix itself.
               retryQueue.delete(key);
               retryBackoff.delete(key);
-              setSubscriptionStatuses((prev) => {
-                const next = new Map(prev);
-                next.set(key, "error");
-                return next;
+              setSubStatus(key, "error", {
+                lastError: subscriptionErrorText(res.body, res.status),
+                lastErrorStatus: res.status,
+                nextRetryAt: null,
+                permanentFailure: true,
               });
             } else {
               // Retriable (5xx, 429 after internal cooldown, etc.)
+              const activeDetail = subDiagnosticsRef.current.get(key);
+              if (activeDetail) {
+                activeDetail.lastError = subscriptionErrorText(
+                  res.body,
+                  res.status,
+                );
+                activeDetail.lastErrorStatus = res.status;
+              }
               queueRetry(key);
             }
           } catch (err) {
@@ -378,6 +592,12 @@ export function useEventSub({
               `[useEventSub] Subscription error for ${sub.type}:`,
               err,
             );
+            const activeDetail = subDiagnosticsRef.current.get(key);
+            if (activeDetail) {
+              activeDetail.lastError =
+                err instanceof Error ? err.message : String(err);
+              activeDetail.lastErrorStatus = null;
+            }
             queueRetry(key);
           }
           if (i < entries.length - 1) {
@@ -403,6 +623,9 @@ export function useEventSub({
     const connect = (targetUrl: string, isTwitchReconnect = false) => {
       if (!active) return;
       const socketId = ++activeSocketId;
+      conn.status = isTwitchReconnect ? "reconnecting" : "connecting";
+      conn.url = targetUrl;
+      conn.nextReconnectAt = null;
       const currentWs = new WebSocket(targetUrl);
       ws = currentWs;
 
@@ -413,6 +636,7 @@ export function useEventSub({
       currentWs.onmessage = async (event) => {
         if (!active) return;
         if (ws !== currentWs) return;
+        conn.lastMessageAt = Date.now();
         let data: any;
         try {
           data = JSON.parse(event.data as string);
@@ -423,6 +647,8 @@ export function useEventSub({
         const msgType: string | undefined = data?.metadata?.message_type;
 
         if (msgType === "notification") {
+          conn.lastNotificationAt = Date.now();
+          conn.notificationCount += 1;
           resetKeepalive(10, socketId);
           const subType: string | undefined = data?.payload?.subscription?.type;
           if (subType) {
@@ -465,23 +691,72 @@ export function useEventSub({
           if (!sid) return;
           setSessionId(sid);
           sessionIdRef.current = sid;
+          conn.sessionId = sid;
+          conn.connectedAt = Date.now();
+          conn.status = "connected";
+          conn.lastKeepaliveTimeoutSeconds = keepaliveTimeout;
+          conn.nextReconnectAt = null;
+          conn.reconnectAttempts = 0;
+
+          const activeKeys = new Set(subscriptionsRef.current.keys());
+          for (const key of subDiagnosticsRef.current.keys()) {
+            if (!activeKeys.has(key)) subDiagnosticsRef.current.delete(key);
+          }
+          for (const key of subscribedKeys.keys()) {
+            if (!activeKeys.has(key)) subscribedKeys.delete(key);
+          }
+          for (const key of retryQueue.keys()) {
+            if (!activeKeys.has(key)) retryQueue.delete(key);
+          }
+          for (const key of retryBackoff.keys()) {
+            if (!activeKeys.has(key)) retryBackoff.delete(key);
+          }
 
           if (isTwitchReconnect) {
             // Twitch migrates existing subscriptions to the new session.
             // Keep our local tracking in sync instead of resubscribing.
+            // Only keys that were actually registered with the old session
+            // migrated. Pending keys stay pending so subscribeAll registers
+            // them against the new session.
             for (const [key] of subscribedKeys) {
               subscribedKeys.set(key, sid);
             }
+            const migratedKeys = new Set(subscribedKeys.keys());
+            for (const [key, detail] of subDiagnosticsRef.current) {
+              if (!migratedKeys.has(key) || detail.permanentFailure) continue;
+              detail.status = "connected";
+            }
             setSubscriptionStatuses((prev) => {
               const next = new Map(prev);
-              for (const [key] of next) {
+              for (const [key, status] of next) {
+                const detail = subDiagnosticsRef.current.get(key);
+                if (
+                  !migratedKeys.has(key) ||
+                  detail?.permanentFailure ||
+                  status === "scope_error"
+                ) {
+                  continue;
+                }
                 next.set(key, "connected");
               }
               return next;
             });
           } else {
             subscribedKeys.clear();
-            setSubscriptionStatuses(new Map());
+            for (const [key, detail] of subDiagnosticsRef.current) {
+              if (detail.permanentFailure) continue;
+              detail.status = "pending";
+              detail.nextRetryAt = retryQueue.get(key) ?? null;
+            }
+            setSubscriptionStatuses((prev) => {
+              const next = new Map<string, SubscriptionStatus>();
+              for (const [key, status] of prev) {
+                if (subDiagnosticsRef.current.get(key)?.permanentFailure) {
+                  next.set(key, status);
+                }
+              }
+              return next;
+            });
           }
 
           resetKeepalive(keepaliveTimeout, socketId);
@@ -489,21 +764,31 @@ export function useEventSub({
         } else if (msgType === "session_keepalive") {
           const keepaliveTimeout: number =
             data.payload?.session?.keepalive_timeout_seconds ?? 10;
+          conn.lastKeepaliveAt = Date.now();
+          conn.lastKeepaliveTimeoutSeconds = keepaliveTimeout;
           resetKeepalive(keepaliveTimeout, socketId);
         } else if (msgType === "session_reconnect") {
           const reconnectUrl: string | undefined =
             data?.payload?.session?.reconnect_url;
+          conn.status = "reconnecting";
+          conn.url = reconnectUrl ?? WS_URL;
+          // Detach the old socket before closing. Its onclose handler ignores
+          // events once `ws !== currentWs`, which prevents a duplicate
+          // reconnect or reset of the new session.
+          ws = null;
           currentWs.close(1000, "reconnect requested by server");
           if (active) connect(reconnectUrl ?? WS_URL, true);
         } else if (msgType === "revocation") {
-          console.warn(
-            "[useEventSub] Subscription revoked:",
-            data.payload?.subscription?.status,
-          );
+          const revokedStatus = data.payload?.subscription?.status;
+          conn.lastError = `Subscription revoked${revokedStatus ? `: ${revokedStatus}` : ""}`;
+          conn.lastErrorAt = Date.now();
+          console.warn("[useEventSub] Subscription revoked:", revokedStatus);
         }
       };
 
       currentWs.onerror = () => {
+        conn.lastError = "WebSocket error";
+        conn.lastErrorAt = Date.now();
         console.error("[useEventSub] WebSocket error");
       };
 
@@ -516,20 +801,35 @@ export function useEventSub({
         if (!active) return;
         sessionIdRef.current = null;
         setSessionId(null);
-        if (evt.code !== 1000) {
-          setSubscriptionStatuses((prev) => {
-            const next = new Map(prev);
-            for (const [key] of next) {
+        conn.sessionId = null;
+        conn.connectedAt = null;
+        conn.lastCloseCode = typeof evt.code === "number" ? evt.code : null;
+        conn.lastCloseReason = evt.reason || null;
+        conn.lastError = `WebSocket closed${evt.code ? ` (code ${evt.code})` : ""}${evt.reason ? `: ${evt.reason}` : ""}`;
+        conn.lastErrorAt = Date.now();
+        conn.status = "reconnecting";
+        const delay = Math.min(reconnectDelay, MAX_RECONNECT_DELAY_MS);
+        conn.nextReconnectAt = Date.now() + delay;
+        conn.reconnectAttempts += 1;
+        for (const detail of subDiagnosticsRef.current.values()) {
+          if (detail.status === "connected" || detail.status === "pending") {
+            detail.status = "error";
+          }
+        }
+        setSubscriptionStatuses((prev) => {
+          const next = new Map(prev);
+          for (const [key, status] of next) {
+            if (status === "connected" || status === "pending") {
               next.set(key, "error");
             }
-            return next;
-          });
-          const delay = Math.min(reconnectDelay, MAX_RECONNECT_DELAY_MS);
-          reconnectTimer = setTimeout(() => {
-            reconnectDelay *= 2;
-            connect(targetUrl, false);
-          }, delay);
-        }
+          }
+          return next;
+        });
+        reconnectTimer = setTimeout(() => {
+          conn.nextReconnectAt = null;
+          reconnectDelay *= 2;
+          connect(targetUrl, false);
+        }, delay);
       };
     };
 
@@ -563,11 +863,53 @@ export function useEventSub({
       if (debounceTimer) clearTimeout(debounceTimer);
       triggerResubscribeRef.current = null;
       sessionIdRef.current = null;
+      conn.enabled = false;
+      conn.status = "disabled";
+      conn.sessionId = null;
+      conn.connectedAt = null;
+      conn.nextReconnectAt = null;
       ws?.close(1000, "hook unmounting");
     };
-  }, [accessToken, clientId, enabled]);
+  }, [accessToken, clientId, enabled, setSubStatus]);
 
-  return { subscribe, sessionId, subscriptionStatuses };
+  const getConnectionDiagnostics =
+    useCallback((): EventSubConnectionDiagnostics => {
+      const conn = connectionRef.current!;
+      return {
+        capturedAt: Date.now(),
+        enabled: conn.enabled,
+        status: conn.status,
+        url: conn.url,
+        sessionId: sessionIdRef.current ?? conn.sessionId,
+        connectedAt: conn.connectedAt,
+        lastMessageAt: conn.lastMessageAt,
+        lastKeepaliveAt: conn.lastKeepaliveAt,
+        lastKeepaliveTimeoutSeconds: conn.lastKeepaliveTimeoutSeconds,
+        lastNotificationAt: conn.lastNotificationAt,
+        notificationCount: conn.notificationCount,
+        lastCloseCode: conn.lastCloseCode,
+        lastCloseReason: conn.lastCloseReason,
+        lastError: conn.lastError,
+        lastErrorAt: conn.lastErrorAt,
+        reconnectAttempts: conn.reconnectAttempts,
+        nextReconnectAt: conn.nextReconnectAt,
+        accessTokenPresent: Boolean(accessTokenRef.current),
+        clientIdPresent: Boolean(clientIdRef.current),
+        subscriptions: Array.from(subDiagnosticsRef.current.entries())
+          .filter(([key]) => subscriptionsRef.current.has(key))
+          .map(([, detail]) => ({
+            ...detail,
+            condition: { ...detail.condition },
+          })),
+      };
+    }, []);
+
+  return {
+    subscribe,
+    sessionId,
+    subscriptionStatuses,
+    getConnectionDiagnostics,
+  };
 }
 
 /**

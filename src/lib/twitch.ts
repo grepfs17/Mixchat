@@ -276,7 +276,21 @@ export const sendHelixMessage = async (
     }
 
     const data = await res.json();
-    return data?.data?.[0]?.message_id as string | undefined;
+    const result = data?.data?.[0] as
+      | {
+          message_id?: string;
+          is_sent?: boolean;
+          drop_reason?: { code?: string; message?: string } | null;
+        }
+      | undefined;
+    if (result?.is_sent === false) {
+      const reason =
+        result.drop_reason?.message ||
+        result.drop_reason?.code ||
+        "Twitch dropped the message";
+      throw new Error(`Message not sent: ${reason}`);
+    }
+    return result?.message_id;
   } catch (error) {
     console.error("sendHelixMessage failed:", error);
     throw error;
@@ -395,6 +409,125 @@ export const removeBan = async (
     throw error;
   }
 };
+
+export interface TwitchChatSettingsUpdate {
+  emote_mode?: boolean;
+  follower_mode?: boolean;
+  follower_mode_duration?: number;
+  slow_mode?: boolean;
+  slow_mode_wait_time?: number;
+  subscriber_mode?: boolean;
+  unique_chat_mode?: boolean;
+}
+
+interface TwitchProxyWriteOptions {
+  path: string;
+  query: string;
+  method: "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+  errorPrefix: string;
+  logLabel: string;
+}
+
+async function twitchProxyWrite(
+  broadcasterId: string,
+  { path, query, method, body, errorPrefix, logLabel }: TwitchProxyWriteOptions,
+): Promise<boolean> {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=${path}&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}${query}`,
+      {
+        method,
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`${errorPrefix}: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error(`${logLabel} failed:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Update chat room settings such as slow mode and subscribers-only mode.
+ * Requires the moderator:manage:chat_settings scope.
+ */
+export const updateChatSettings = (
+  broadcasterId: string,
+  moderatorId: string,
+  settings: TwitchChatSettingsUpdate,
+) =>
+  twitchProxyWrite(broadcasterId, {
+    path: "/helix/chat/settings",
+    query: `&moderator_id=${encodeURIComponent(moderatorId)}`,
+    method: "PATCH",
+    body: settings,
+    errorPrefix: "Failed to update chat settings",
+    logLabel: "updateChatSettings",
+  });
+
+/**
+ * Add a user as a moderator in the broadcaster's chat room.
+ * Requires the channel:manage:moderators scope.
+ */
+export const addChannelModerator = (broadcasterId: string, userId: string) =>
+  twitchProxyWrite(broadcasterId, {
+    path: "/helix/moderation/moderators",
+    query: `&user_id=${encodeURIComponent(userId)}`,
+    method: "POST",
+    errorPrefix: "Failed to add moderator",
+    logLabel: "addChannelModerator",
+  });
+
+/**
+ * Remove a user as a moderator from the broadcaster's chat room.
+ * Requires the channel:manage:moderators scope.
+ */
+export const removeChannelModerator = (broadcasterId: string, userId: string) =>
+  twitchProxyWrite(broadcasterId, {
+    path: "/helix/moderation/moderators",
+    query: `&user_id=${encodeURIComponent(userId)}`,
+    method: "DELETE",
+    errorPrefix: "Failed to remove moderator",
+    logLabel: "removeChannelModerator",
+  });
+
+/**
+ * Add a user as a VIP in the broadcaster's channel.
+ * Requires the channel:manage:vips scope.
+ */
+export const addChannelVip = (broadcasterId: string, userId: string) =>
+  twitchProxyWrite(broadcasterId, {
+    path: "/helix/channels/vips",
+    query: `&user_id=${encodeURIComponent(userId)}`,
+    method: "POST",
+    errorPrefix: "Failed to add VIP",
+    logLabel: "addChannelVip",
+  });
+
+/**
+ * Remove a user as a VIP from the broadcaster's channel.
+ * Requires the channel:manage:vips scope.
+ */
+export const removeChannelVip = (broadcasterId: string, userId: string) =>
+  twitchProxyWrite(broadcasterId, {
+    path: "/helix/channels/vips",
+    query: `&user_id=${encodeURIComponent(userId)}`,
+    method: "DELETE",
+    errorPrefix: "Failed to remove VIP",
+    logLabel: "removeChannelVip",
+  });
 
 export const clearChat = async (broadcasterId: string, moderatorId: string) => {
   try {
@@ -1185,6 +1318,82 @@ export const isFollowingChannel = async (
   }
 };
 
+export type ChannelFollowInfo =
+  | {
+      status: "following";
+      followedAt: Date;
+      userLogin: string;
+      userName: string;
+    }
+  | { status: "not_following" }
+  | { status: "unavailable"; reason: string };
+
+/**
+ * Look up when a user started following a channel.
+ * Uses the proxy so the httpOnly Twitch token is available. The Twitch
+ * channels/followers endpoint requires the moderator:read:followers scope
+ * and a broadcaster or moderator token for the channel.
+ */
+export const getChannelFollowInfo = async (
+  broadcasterIdOrLogin: string,
+  userId: string,
+): Promise<ChannelFollowInfo> => {
+  if (!broadcasterIdOrLogin || !userId) {
+    return {
+      status: "unavailable",
+      reason: "Missing channel or user ID",
+    };
+  }
+  const broadcasterId = await resolveBroadcasterId(broadcasterIdOrLogin);
+  if (!/^\d+$/.test(broadcasterId)) {
+    return {
+      status: "unavailable",
+      reason: "Could not resolve channel ID",
+    };
+  }
+  try {
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/channels/followers&broadcaster_id=${encodeURIComponent(
+        broadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      { credentials: "same-origin" },
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      const reason =
+        res.status === 401 || res.status === 403
+          ? "Follow lookup needs broadcaster or moderator permission with the moderator:read:followers scope"
+          : `Twitch API error ${res.status}${text ? `: ${text}` : ""}`;
+      return { status: "unavailable", reason };
+    }
+    const data = await res.json();
+    const entry = data?.data?.[0] as
+      | {
+          user_login?: string;
+          user_name?: string;
+          followed_at?: string;
+        }
+      | undefined;
+    if (!entry?.followed_at) return { status: "not_following" };
+    const followedAt = new Date(entry.followed_at);
+    if (Number.isNaN(followedAt.getTime())) {
+      return { status: "unavailable", reason: "Invalid follow timestamp" };
+    }
+    return {
+      status: "following",
+      followedAt,
+      userLogin: entry.user_login ?? "",
+      userName: entry.user_name ?? "",
+    };
+  } catch (error) {
+    console.error("getChannelFollowInfo failed:", error);
+    return {
+      status: "unavailable",
+      reason: error instanceof Error ? error.message : "Follow lookup failed",
+    };
+  }
+};
+
 export const getStreamStatus = async (
   accessToken: string,
   clientId: string,
@@ -1571,12 +1780,13 @@ export const updateChannelInfo = async (
   updates: { title?: string; gameId?: string },
 ): Promise<boolean> => {
   try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
     const body: Record<string, string> = {};
     if (updates.title !== undefined) body.title = updates.title;
     if (updates.gameId !== undefined) body.game_id = updates.gameId;
 
     const response = await fetch(
-      `${TWITCH_API_BASE}/channels?broadcaster_id=${broadcasterId}`,
+      `${TWITCH_API_BASE}/channels?broadcaster_id=${encodeURIComponent(resolvedBroadcasterId)}`,
       {
         method: "PATCH",
         headers: {
@@ -2170,6 +2380,11 @@ export const startTwitchCommercial = async (
     const commercial = data?.data?.[0];
     if (!commercial)
       throw new Error("Failed to start commercial: no response returned");
+    if (commercial.length <= 0) {
+      throw new Error(
+        commercial.message || "Failed to start commercial: Twitch refused",
+      );
+    }
     return commercial;
   } catch (error) {
     console.error("startTwitchCommercial failed:", error);
@@ -2193,7 +2408,12 @@ export const searchCategories = async (
         },
       },
     );
-    if (!response.ok) return [];
+    if (!response.ok) {
+      const text = await response.text().catch(() => "(unreadable)");
+      throw new Error(
+        `Failed to search categories: ${response.status} ${text}`,
+      );
+    }
     const data = await response.json();
     return (data.data || []).map((c: any) => ({
       id: c.id,
@@ -2201,6 +2421,6 @@ export const searchCategories = async (
     }));
   } catch (error) {
     console.error("Failed to search categories:", error);
-    return [];
+    throw error;
   }
 };

@@ -35,9 +35,13 @@ import CategoryDropdown from "./CategoryDropdown";
 import CategoryInfoPopover from "./CategoryInfoPopover";
 import type { CategoryResult } from "./types";
 import type { YoutubeLiveCandidate } from "../../../lib/youtubeStreamSelection";
-import type { SubscriptionStatus } from "../../../hooks/chat/useEventSub";
+import type {
+  EventSubConnectionDiagnostics,
+  SubscriptionStatus,
+} from "../../../hooks/chat/useEventSub";
 import type { ModModeTarget } from "../../../contexts/ModerationContext";
 import YoutubeStreamSelect from "../shared/YoutubeStreamSelect";
+import EventConnectionsModal from "../shared/EventConnectionsModal";
 
 function useClickOutside(
   ref: RefObject<HTMLElement | null>,
@@ -83,65 +87,12 @@ interface ChatHeaderProps {
   onOpenModTools?: () => void;
   subscriptionStatuses?: Map<string, SubscriptionStatus>;
   redemptionPubSubStatus?: SubscriptionStatus | "disconnected";
+  getConnectionDiagnostics?: () => EventSubConnectionDiagnostics;
   isOnOwnChannel?: boolean;
   onDownloadVod?: () => void;
   onDownloadVodChat?: (format: "json" | "html") => void;
   onOpenChatStats?: () => void;
   onOpenStreamNotes?: () => void;
-}
-
-const FRIENDLY_NAMES: Record<string, string> = {
-  "automod.message.hold": "Message Held",
-  "automod.message.update": "Message Resolved",
-  "channel.raid": "Incoming Raid",
-  "channel.raid:to_broadcaster": "Incoming Raid",
-  "channel.raid:from_broadcaster": "Outgoing Raid",
-  "channel.hype_train.begin": "Train Started",
-  "channel.hype_train.progress": "Train Progress",
-  "channel.hype_train.end": "Train Ended",
-  "channel.poll.begin": "Poll Started",
-  "channel.poll.progress": "Poll Progress",
-  "channel.poll.end": "Poll Ended",
-  "channel.prediction.begin": "Prediction Started",
-  "channel.prediction.progress": "Prediction Progress",
-  "channel.prediction.lock": "Prediction Locked",
-  "channel.prediction.end": "Prediction Resolved",
-  "channel.bits.use": "Bits Used",
-};
-
-function getOverallStatus(
-  statuses: Map<string, SubscriptionStatus>,
-  keys: string[] | null,
-  conditionFilter?: string,
-): SubscriptionStatus | "disconnected" {
-  if (keys === null) {
-    return statuses.size > 0 ? "connected" : "disconnected";
-  }
-  const relevant = Array.from(statuses.entries()).filter(([k]) => {
-    if (!keys.some((prefix) => k.startsWith(prefix + ":"))) return false;
-    if (conditionFilter) return k.includes(conditionFilter);
-    return true;
-  });
-  if (relevant.length === 0) return "disconnected";
-  if (relevant.every(([, s]) => s === "connected")) return "connected";
-  if (relevant.some(([, s]) => s === "error")) return "error";
-  if (relevant.some(([, s]) => s === "scope_error")) return "scope_error";
-  return "pending";
-}
-
-function statusLabel(s: SubscriptionStatus | "disconnected") {
-  switch (s) {
-    case "connected":
-      return "connected";
-    case "pending":
-      return "connecting";
-    case "error":
-      return "error";
-    case "scope_error":
-      return "scope missing";
-    case "disconnected":
-      return "disabled";
-  }
 }
 
 function ModModeIcon({
@@ -1045,70 +996,6 @@ function StreamInfoBar({
   );
 }
 
-function renderSimpleStatusSection(
-  label: string,
-  status: SubscriptionStatus | "disconnected",
-) {
-  return (
-    <div className="eventsub-status-section">
-      <div className={`eventsub-status-row eventsub-status--${status}`}>
-        <span className="eventsub-status-dot" />
-        <span className="eventsub-status-label">{label}</span>
-        <span className="eventsub-status-value">{statusLabel(status)}</span>
-      </div>
-    </div>
-  );
-}
-
-function renderStatusSection(
-  label: string,
-  statuses: Map<string, SubscriptionStatus>,
-  keys: string[] | null,
-  conditionFilter?: string,
-) {
-  const overall = getOverallStatus(statuses, keys, conditionFilter);
-  return (
-    <div className="eventsub-status-section">
-      <div className={`eventsub-status-row eventsub-status--${overall}`}>
-        <span className="eventsub-status-dot" />
-        <span className="eventsub-status-label">{label}</span>
-        <span className="eventsub-status-value">{statusLabel(overall)}</span>
-      </div>
-      {keys &&
-        keys.map((typePrefix) => {
-          const entry = Array.from(statuses.entries()).find(([k]) => {
-            if (!k.startsWith(typePrefix + ":")) return false;
-            if (conditionFilter) return k.includes(conditionFilter);
-            return true;
-          });
-          const status = entry?.[1];
-          const nameKey = conditionFilter
-            ? `${typePrefix}:${conditionFilter}`
-            : typePrefix;
-          const friendlyLabel =
-            FRIENDLY_NAMES[nameKey] ||
-            FRIENDLY_NAMES[typePrefix] ||
-            typePrefix.split(".").pop() ||
-            typePrefix;
-          return (
-            <div
-              key={typePrefix}
-              className={`eventsub-status-item eventsub-status--${status ?? "disconnected"}`}
-            >
-              <span className="eventsub-status-dot" />
-              <span className="eventsub-status-item-label">
-                {friendlyLabel}
-              </span>
-              <span className="eventsub-status-value">
-                {status ? statusLabel(status) : "disabled"}
-              </span>
-            </div>
-          );
-        })}
-    </div>
-  );
-}
-
 function getMobileModActive(
   target: ModModeTarget,
   modModeActive: boolean,
@@ -1230,23 +1117,15 @@ function MobileModModeSection({
 function StreamStatusBadge({
   isStreamLive,
   vodMode,
-  isOpen,
-  onToggle,
-  containerRef,
-  subscriptionStatuses,
-  redemptionPubSubStatus,
+  onOpenDetails,
 }: {
   isStreamLive?: boolean;
   vodMode?: boolean;
-  isOpen: boolean;
-  onToggle: () => void;
-  containerRef: RefObject<HTMLDivElement | null>;
-  subscriptionStatuses?: Map<string, SubscriptionStatus>;
-  redemptionPubSubStatus?: SubscriptionStatus | "disconnected";
+  onOpenDetails: () => void;
 }) {
   if (vodMode) {
     return (
-      <span className="status-badge-container" ref={containerRef}>
+      <span className="status-badge-container">
         <span className="status-badge-vod">
           <span className="status-badge-vod-text">VOD</span>
         </span>
@@ -1254,12 +1133,13 @@ function StreamStatusBadge({
     );
   }
   return (
-    <span className="status-badge-container" ref={containerRef}>
+    <span className="status-badge-container">
       <button
         type="button"
         className="status-badge-button"
-        onClick={onToggle}
-        title="Event connection status"
+        onClick={onOpenDetails}
+        title="Event connection diagnostics"
+        aria-label="Stream status. Open event connection diagnostics"
       >
         {isStreamLive ? (
           <span className="status-badge-live">
@@ -1273,52 +1153,6 @@ function StreamStatusBadge({
           </span>
         )}
       </button>
-      {isOpen && subscriptionStatuses && (
-        <div className="eventsub-status-dropdown">
-          <div className="eventsub-status-header">Event Connections</div>
-          {renderStatusSection("WebSocket", subscriptionStatuses, null)}
-          {renderStatusSection("Automod", subscriptionStatuses, [
-            "automod.message.hold",
-            "automod.message.update",
-          ])}
-          {renderStatusSection(
-            "Incoming Raids",
-            subscriptionStatuses,
-            ["channel.raid"],
-            "to_broadcaster",
-          )}
-          {renderStatusSection(
-            "Outgoing Raids",
-            subscriptionStatuses,
-            ["channel.raid"],
-            "from_broadcaster",
-          )}
-          {renderStatusSection("Hype Train", subscriptionStatuses, [
-            "channel.hype_train.begin",
-            "channel.hype_train.progress",
-            "channel.hype_train.end",
-          ])}
-          {renderStatusSection("Polls", subscriptionStatuses, [
-            "channel.poll.begin",
-            "channel.poll.progress",
-            "channel.poll.end",
-          ])}
-          {renderStatusSection("Predictions", subscriptionStatuses, [
-            "channel.prediction.begin",
-            "channel.prediction.progress",
-            "channel.prediction.lock",
-            "channel.prediction.end",
-          ])}
-          {renderStatusSection("Bits", subscriptionStatuses, [
-            "channel.bits.use",
-          ])}
-          {redemptionPubSubStatus !== undefined &&
-            renderSimpleStatusSection(
-              "Channel Points (PubSub)",
-              redemptionPubSubStatus,
-            )}
-        </div>
-      )}
     </span>
   );
 }
@@ -1573,6 +1407,7 @@ export default function ChatHeader({
   onOpenModTools,
   subscriptionStatuses,
   redemptionPubSubStatus,
+  getConnectionDiagnostics,
   isOnOwnChannel = false,
   onDownloadVod,
   onDownloadVodChat,
@@ -1592,8 +1427,7 @@ export default function ChatHeader({
   const [modModeDropdownOpen, setModModeDropdownOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const statusDropdownRef = useRef<HTMLDivElement>(null);
-  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
 
   useClickOutside(
     modModeDropdownRef,
@@ -1604,11 +1438,6 @@ export default function ChatHeader({
     mobileMenuRef,
     () => setMobileMenuOpen(false),
     mobileMenuOpen,
-  );
-  useClickOutside(
-    statusDropdownRef,
-    () => setStatusDropdownOpen(false),
-    statusDropdownOpen,
   );
 
   return (
@@ -1639,11 +1468,7 @@ export default function ChatHeader({
             <StreamStatusBadge
               isStreamLive={isStreamLive}
               vodMode={vodMode}
-              isOpen={statusDropdownOpen}
-              onToggle={() => setStatusDropdownOpen((v) => !v)}
-              containerRef={statusDropdownRef}
-              subscriptionStatuses={subscriptionStatuses}
-              redemptionPubSubStatus={redemptionPubSubStatus}
+              onOpenDetails={() => setStatusModalOpen(true)}
             />
             <ChannelTitleSummary
               channelName={channelName}
@@ -1716,6 +1541,17 @@ export default function ChatHeader({
         onUpdateCategory={onUpdateCategory}
         onSearchCategories={onSearchCategories}
       />
+      {statusModalOpen && (
+        <EventConnectionsModal
+          onClose={() => setStatusModalOpen(false)}
+          subscriptionStatuses={subscriptionStatuses}
+          redemptionPubSubStatus={redemptionPubSubStatus}
+          getConnectionDiagnostics={getConnectionDiagnostics}
+          channelName={channelName}
+          isStreamLive={isStreamLive}
+          vodMode={vodMode}
+        />
+      )}
     </>
   );
 }

@@ -1,0 +1,133 @@
+.twitch-scopes-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.75);
+    animation: fadeIn 0.2s ease;
+}
+
+.twitch-scopes-modal {
+    width: min(460px, 100%);
+    max-height: min(680px, 90vh);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 24px 22px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-medium);
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-lg);
+}
+
+.twitch-scopes-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: rgba(145, 70, 255, 0.15);
+    color: var(--color-twitch);
+    flex-shrink: 0;
+}
+
+.twitch-scopes-modal h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--color-text-white);
+    letter-spacing: -0.01em;
+}
+
+.twitch-scopes-modal p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.twitch-scopes-list-wrap {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--color-bg-tertiary);
+    border: 1px solid var(--color-border-dark);
+}
+
+.twitch-scopes-list-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.twitch-scopes-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    overflow-y: auto;
+}
+
+.twitch-scopes-list li {
+    min-width: 0;
+}
+
+.twitch-scopes-list code {
+    display: inline-block;
+    padding: 3px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: var(--color-text-primary);
+    background: var(--color-bg-hover);
+    overflow-wrap: anywhere;
+}
+
+.twitch-scopes-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 2px;
+}
+
+.twitch-scopes-reconnect,
+.twitch-scopes-later {
+    flex: 1 1 140px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border: 1px solid transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.twitch-scopes-reconnect {
+    background: var(--color-twitch);
+    color: #fff;
+}
+
+.twitch-scopes-reconnect:hover {
+    filter: brightness(1.08);
+}
+
+.twitch-scopes-later {
+    background: var(--color-bg-tertiary);
+    border-color: var(--color-border-medium);
+    color: var(--color-text-primary);
+}
+
+.twitch-scopes-later:hover {
+    background: var(--color-bg-hover);
+}

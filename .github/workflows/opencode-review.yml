@@ -45,6 +45,8 @@ jobs:
       - name: Review pull request
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_CONFIG_CONTENT: >-
+            {"permissions":[{"action":"websearch","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"}]}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -65,7 +67,7 @@ jobs:
           opencode run --standalone --auto --archived --format json \
             --model opencode-go/glm-5.3-flash \
             --file "$RUNNER_TEMP/pr.diff" \
-            "Review the attached pull request diff. Start with a 1-2 sentence summary of what the PR does. Then focus on bugs, security, and code quality. Open other files only if needed for context, but do not run linters, type checks, or tests. Return concise GitHub-flavored Markdown suitable for a PR comment: prioritize actionable findings and skip style nits. If there are no findings, say so briefly." \
+            "Review the attached pull request diff. Start with a 1-2 sentence summary of what the PR does. Then focus on bugs, security, and code quality. Open other files only if needed for context, but do not run linters, type checks, or tests, and do not search the web or fetch external URLs. Return concise GitHub-flavored Markdown suitable for a PR comment: prioritize actionable findings and skip style nits. If there are no findings, say so briefly." \
             > "$RUNNER_TEMP/review.jsonl" 2> "$RUNNER_TEMP/opencode.err"
           OPENCODE_STATUS=$?
           set -e

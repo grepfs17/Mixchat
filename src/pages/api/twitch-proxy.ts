@@ -13,13 +13,14 @@ const ALLOWED_PATH_PREFIXES = [
   "/helix/chat/emotes",
   "/helix/chat/badges/global",
   "/helix/chat/badges",
-  "/helix/chat/settings", // used to check show_first_message_highlights
+  "/helix/chat/settings", // read and update chat settings
   "/helix/chat/announcements", // send chat announcements
   "/helix/chat/shoutouts", // send shoutouts
   "/helix/chat/pins", // pin chat messages
   "/helix/subscriptions", // check user subscription to a broadcaster
   "/helix/users", // used to resolve broadcaster IDs -> display names
   "/helix/channels/followers", // used to get follower count for own channel
+  "/helix/channels/vips", // add and remove channel VIPs
   "/helix/channel_points/custom_rewards", // used to resolve reward titles by reward ID
   "/helix/moderation", // moderation endpoints (moderators only)
   "/helix/chat/messages", // used to send messages via Helix

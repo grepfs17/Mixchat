@@ -78,6 +78,23 @@ export interface UnifiedChatHandle {
 }
 
 const EMPTY_STRING_ARRAY: string[] = [];
+const EMPTY_TT_MESSAGES: TikTokMessage[] = [];
+
+function getEntryContent(entry: UnifiedEntry): string {
+  if (entry.source === "twitch") return (entry.msg as TwitchMessage).content;
+  if (entry.source === "tiktok") {
+    return (entry.msg as TikTokMessage).parts.map((p) => p.text ?? "").join("");
+  }
+  return (entry.msg as YTMessage).parts
+    .map((p: MessagePart) =>
+      p.type === "text" ? (p.text ?? "") : (p.emojiText ?? p.alt ?? ""),
+    )
+    .join("");
+}
+
+function canReplyToEntry(entry: UnifiedEntry): boolean {
+  return entry.source === "twitch";
+}
 
 interface ChatEmptyStateInfo {
   title: string;
@@ -217,10 +234,61 @@ function PlatformStatus({
   );
 }
 
+function UnifiedStatusBar({
+  twitchConnected,
+  ytState,
+  ytLoading,
+  ytError,
+  ttState,
+  ttLoading,
+  ttError,
+}: {
+  twitchConnected?: boolean;
+  ytState?: UnifiedChatProps["ytConnectionState"];
+  ytLoading?: boolean;
+  ytError?: string | null;
+  ttState?: UnifiedChatProps["ttConnectionState"];
+  ttLoading?: boolean;
+  ttError?: string | null;
+}) {
+  const showStatusBar =
+    ytState !== undefined ||
+    ttState !== undefined ||
+    twitchConnected !== undefined;
+  if (!showStatusBar) return null;
+
+  return (
+    <div className="chat-status-bar">
+      <span
+        className={`platform-status${twitchConnected ? " platform-status--connected" : " platform-status--disconnected"}`}
+      >
+        <span className="platform-status-dot" />
+        <span className="platform-status-text">Twitch</span>
+      </span>
+      <PlatformStatus
+        label="YouTube"
+        connectedLabel="YouTube Live"
+        state={ytState}
+        loading={ytLoading}
+        error={ytError}
+      />
+      {ttState && (
+        <PlatformStatus
+          label="TikTok"
+          connectedLabel="TikTok Live"
+          state={ttState}
+          loading={ttLoading}
+          error={ttError}
+        />
+      )}
+    </div>
+  );
+}
+
 const UnifiedChat = ({
   twitchMessages,
   ytMessages,
-  ttMessages = [],
+  ttMessages = EMPTY_TT_MESSAGES,
   tiktokUsername,
   channelName,
   ytConnectionState,
@@ -245,21 +313,7 @@ const UnifiedChat = ({
   streamStartedAt = null,
   ref,
 }: UnifiedChatProps) => {
-  const {
-    isModerator,
-    modModeActive,
-    compactActions,
-    isYouTubeModerator,
-    youtubeModModeActive,
-    onDeleteMessage,
-    onBanUser,
-    onTimeoutUser,
-    onUntimeoutUser,
-    onWarnUser,
-    onDeleteYouTubeMessage,
-    onBanYouTubeUser,
-    onTimeoutYouTubeUser,
-  } = useModerationContext();
+  const { onTimeoutUser, onTimeoutYouTubeUser } = useModerationContext();
   const containerRef = useRef<HTMLDivElement>(null);
   const [emoteTooltip, setEmoteTooltip] = useState<{
     url: string;
@@ -534,29 +588,12 @@ const UnifiedChat = ({
           entry,
         }),
       onCopyMessage,
-      getContent: (entry) => {
-        if (entry.source === "twitch")
-          return (entry.msg as TwitchMessage).content;
-        if (entry.source === "tiktok") {
-          return (entry.msg as TikTokMessage).parts
-            .map((p) => p.text ?? "")
-            .join("");
-        }
-        return (entry.msg as YTMessage).parts
-          .map((p: MessagePart) =>
-            p.type === "text" ? (p.text ?? "") : (p.emojiText ?? p.alt ?? ""),
-          )
-          .join("");
-      },
-      canReply: (entry) => entry.source === "twitch",
+      getContent: getEntryContent,
+      canReply: canReplyToEntry,
     });
 
   const ytState = ytConnectionState;
   const ttState = tiktokUsername ? ttConnectionState : undefined;
-  const showStatusBar =
-    ytState !== undefined ||
-    ttState !== undefined ||
-    twitchConnected !== undefined;
   const emptyState = getChatEmptyStateInfo({
     channelName,
     twitchConnected,
@@ -568,32 +605,15 @@ const UnifiedChat = ({
 
   return (
     <div className="unified-chat-wrapper">
-      {showStatusBar && (
-        <div className="chat-status-bar">
-          <span
-            className={`platform-status${twitchConnected ? " platform-status--connected" : " platform-status--disconnected"}`}
-          >
-            <span className="platform-status-dot" />
-            <span className="platform-status-text">Twitch</span>
-          </span>
-          <PlatformStatus
-            label="YouTube"
-            connectedLabel="YouTube Live"
-            state={ytState}
-            loading={ytLoading}
-            error={ytError}
-          />
-          {ttState && (
-            <PlatformStatus
-              label="TikTok"
-              connectedLabel="TikTok Live"
-              state={ttState}
-              loading={ttLoading}
-              error={ttError}
-            />
-          )}
-        </div>
-      )}
+      <UnifiedStatusBar
+        twitchConnected={twitchConnected}
+        ytState={ytState}
+        ytLoading={ytLoading}
+        ytError={ytError}
+        ttState={ttState}
+        ttLoading={ttLoading}
+        ttError={ttError}
+      />
       <div
         ref={containerRef}
         className={`messages-container unified-messages-container${splitChatEnabled ? " split-chat" : ""}`}

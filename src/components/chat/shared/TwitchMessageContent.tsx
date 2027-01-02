@@ -75,6 +75,20 @@ function computeEventStyle(
     : undefined;
 }
 
+function computeMessageStyle(
+  msg: TwitchMessage,
+  showFirstMessage: boolean,
+): React.CSSProperties | undefined {
+  const eventStyle = computeEventStyle(msg, showFirstMessage);
+  if (!msg.isAction) return eventStyle;
+  return {
+    "--author-color": msg.isCurrentUser
+      ? "#ffffff"
+      : getReadableUsernameColor(msg.authorColor),
+    ...eventStyle,
+  } as React.CSSProperties;
+}
+
 function computeMessageClasses(
   msg: TwitchMessage,
   parityClass: string,
@@ -91,6 +105,7 @@ function computeMessageClasses(
   return [
     "message",
     msg.messageType || "chat",
+    msg.isAction ? "action-message" : "",
     powerUpClass,
     gigantifiedClass,
     msg.isPreloaded ? "preloaded" : "",
@@ -497,7 +512,7 @@ function TwitchMessageLine({
         <TwitchRedemptionBadge msg={msg} />
         <MessageBadges badgeDetails={msg.badgeDetails} badges={msg.badges} />
         <TwitchAuthorLink msg={msg} onUsernameClick={onUsernameClick} />
-        <span className="message-separator">:</span>
+        {!msg.isAction && <span className="message-separator">:</span>}
         <TwitchMessageBody
           msg={msg}
           deletedRevealed={deletedRevealed}
@@ -584,7 +599,7 @@ function TwitchMessageContentBase({
     firstMessageMark,
     Boolean(isBroadcaster || isLeadModerator),
   );
-  const eventStyle = computeEventStyle(msg, showFirstMessage);
+  const messageStyle = computeMessageStyle(msg, showFirstMessage);
 
   const handleCtx = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -643,7 +658,7 @@ function TwitchMessageContentBase({
       <div
         className={messageClasses}
         data-message-id={msg.id}
-        style={eventStyle}
+        style={messageStyle}
         onTouchStart={() => onTouchStart(msg)}
         onTouchEnd={() => onTouchEnd(msg)}
         onTouchMove={onTouchMove}

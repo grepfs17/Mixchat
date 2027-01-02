@@ -14,6 +14,16 @@ import {
   getActiveTwitchHypeTrain,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
+  startTwitchCommercial,
+  sendHelixMessage,
+  searchCategories,
+  updateChannelInfo,
+  getChannelFollowInfo,
+  updateChatSettings,
+  addChannelModerator,
+  removeChannelModerator,
+  addChannelVip,
+  removeChannelVip,
   type TwitchAdSchedule,
 } from "../../src/lib/twitch";
 
@@ -701,5 +711,284 @@ describe("twitch hype train status API", () => {
     expect(info).toHaveBeenCalledWith(
       expect.stringContaining("channel:read:hype_train"),
     );
+  });
+});
+
+describe("twitch commercial API", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("throws Twitch's message when no commercial is started", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              length: 0,
+              message: "Commercial could not be started",
+              retry_after: 120,
+            },
+          ],
+        }),
+      }),
+    );
+
+    await expect(startTwitchCommercial("123", 60)).rejects.toThrow(
+      "Commercial could not be started",
+    );
+  });
+});
+
+describe("twitch category search", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("throws when the category search request fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        text: async () => "Bad Gateway",
+      }),
+    );
+
+    await expect(searchCategories("token", "client", "Hades")).rejects.toThrow(
+      "Failed to search categories: 502 Bad Gateway",
+    );
+    errorSpy.mockRestore();
+  });
+});
+
+describe("updateChannelInfo broadcaster resolution", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("resolves a channel login to a broadcaster id before patching", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ data: [{ id: "987654" }] }),
+      })
+      .mockResolvedValueOnce({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const ok = await updateChannelInfo(
+      "token",
+      "client",
+      "manual_login_channel",
+      { title: "New title" },
+    );
+
+    expect(ok).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/users&login=manual_login_channel",
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://api.twitch.tv/helix/channels?broadcaster_id=987654",
+    );
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      title: "New title",
+    });
+  });
+});
+
+describe("twitch chat settings and role API", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("updateChatSettings patches chat settings", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await updateChatSettings("123", "456", {
+      slow_mode: true,
+      slow_mode_wait_time: 30,
+    });
+
+    expect(result).toBe(true);
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "/api/twitch-proxy?path=/helix/chat/settings&broadcaster_id=123&moderator_id=456",
+    );
+    expect(opts.method).toBe("PATCH");
+    expect(JSON.parse(opts.body)).toEqual({
+      slow_mode: true,
+      slow_mode_wait_time: 30,
+    });
+  });
+
+  it("adds and removes channel moderators", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await addChannelModerator("123", "789");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+
+    await removeChannelModerator("123", "789");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+
+  it("adds and removes channel VIPs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await addChannelVip("123", "789");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+
+    await removeChannelVip("123", "789");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+});
+
+describe("twitch chat message sending", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns the message id when Twitch sends the message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [{ message_id: "msg-1", is_sent: true, drop_reason: null }],
+        }),
+      }),
+    );
+
+    await expect(sendHelixMessage("123", "456", "hello")).resolves.toBe(
+      "msg-1",
+    );
+  });
+
+  it("throws Twitch's drop reason when the message is not sent", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              message_id: "msg-1",
+              is_sent: false,
+              drop_reason: { code: "msg_rejected", message: "Blocked term" },
+            },
+          ],
+        }),
+      }),
+    );
+
+    await expect(sendHelixMessage("123", "456", "hello")).rejects.toThrow(
+      "Message not sent: Blocked term",
+    );
+  });
+});
+
+describe("twitch channel follow info", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns the follow timestamp for a follower", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            user_id: "456",
+            user_login: "viewer",
+            user_name: "Viewer",
+            followed_at: "2024-01-02T03:04:05Z",
+          },
+        ],
+        total: 1,
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getChannelFollowInfo("123", "456");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/followers&broadcaster_id=123&user_id=456",
+    );
+    expect(result.status).toBe("following");
+    if (result.status === "following") {
+      expect(result.followedAt.toISOString()).toBe("2024-01-02T03:04:05.000Z");
+      expect(result.userLogin).toBe("viewer");
+      expect(result.userName).toBe("Viewer");
+    }
+  });
+
+  it("returns not_following when the user is absent from the followers list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [], total: 0 }),
+      }),
+    );
+
+    await expect(getChannelFollowInfo("123", "456")).resolves.toEqual({
+      status: "not_following",
+    });
+  });
+
+  it("returns unavailable when follow lookup is not authorized", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: async () => "Forbidden",
+      }),
+    );
+
+    const result = await getChannelFollowInfo("123", "456");
+
+    expect(result.status).toBe("unavailable");
+    if (result.status === "unavailable") {
+      expect(result.reason).toContain("moderator:read:followers");
+    }
   });
 });

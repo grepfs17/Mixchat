@@ -111,6 +111,20 @@ describe("twitch-proxy path validation", () => {
     );
   });
 
+  it("allows channel VIP management paths", async () => {
+    const { GET } = await loadHandlers();
+    const res = await GET(
+      proxyContext(
+        `?path=${encodeURIComponent("/helix/channels/vips")}&broadcaster_id=42`,
+      ),
+    );
+
+    expect(res.status).toBe(200);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://api.twitch.tv/helix/channels/vips?broadcaster_id=42",
+    );
+  });
+
   it("merges an inline query in the path with the extra params", async () => {
     const { GET } = await loadHandlers();
     await GET(

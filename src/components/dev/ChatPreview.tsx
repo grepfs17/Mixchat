@@ -512,11 +512,13 @@ const EVENTS_YOUTUBE: Array<{ label: string; msg: YTMessage }> = [
 const PINNED: PinnedChatHighlightState = {
   channel: "mixchat",
   messageId: "pinned-1",
-  senderLogin: "mod_sue",
-  senderDisplayName: "mod_sue",
+  senderLogin: "viewer_jay",
+  senderDisplayName: "viewer_jay",
   senderColor: "#7dd3fc",
   message: "Welcome to the stream! Check !commands and have fun 🎉",
   pinnedAt: new Date(2026, 0, 1, 12, 0, 0),
+  pinnedByLogin: "mod_sue",
+  pinnedByDisplayName: "mod_sue",
 };
 
 const HYPE_TRAIN: HypeTrainState = {

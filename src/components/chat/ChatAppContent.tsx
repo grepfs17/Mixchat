@@ -361,8 +361,6 @@ function UnifiedChatContent({
     ttMessages,
     ttOptimisticMessages,
     handleTtMessages,
-    handleTtOptimisticMessage,
-    handleTtOptimisticFailed,
     handleSendMessage,
     replyingTo,
     handleYtOptimisticMessage,
@@ -529,6 +527,7 @@ function UnifiedChatContent({
           onOpenModTools={onOpenModTools}
           subscriptionStatuses={state.subscriptionStatuses}
           redemptionPubSubStatus={state.redemptionPubSubStatus}
+          getConnectionDiagnostics={state.getConnectionDiagnostics}
           isOnOwnChannel={isOnOwnChannel}
           maxDisplayedMessages={maxDisplayedMessages}
           markFirstMessages={markFirstMessagesActive}
@@ -769,6 +768,7 @@ function SplitChatContent({
               onOpenModTools={onOpenModTools}
               subscriptionStatuses={state.subscriptionStatuses}
               redemptionPubSubStatus={state.redemptionPubSubStatus}
+              getConnectionDiagnostics={state.getConnectionDiagnostics}
               isOnOwnChannel={isOnOwnChannel}
               maxDisplayedMessages={maxDisplayedMessages}
               markFirstMessages={markFirstMessagesActive}

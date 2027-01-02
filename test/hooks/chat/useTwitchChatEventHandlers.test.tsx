@@ -102,6 +102,17 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe("useTwitchChatEventHandlers: action messages", () => {
+  it("marks /me messages as actions", () => {
+    const { lastMessage } = renderHandlers();
+
+    handlers.onAction("chan", "someone", "waves", makeNotice({}));
+
+    expect(lastMessage().isAction).toBe(true);
+    expect(lastMessage().content).toBe("waves");
+  });
+});
+
 describe("useTwitchChatEventHandlers: moderation message purge", () => {
   it("purges all messages from a banned user", () => {
     const { onUserMessagesDeleted, lastMessage } = renderHandlers();

@@ -303,6 +303,8 @@ export function useChatAppState({
     notificationIdRef,
     setPendingRaid,
     setIsRaidInitiator,
+    setStreamTitle,
+    setStreamGameName,
   });
 
   const {
@@ -356,11 +358,12 @@ export function useChatAppState({
     setAutomodIds(twitchSession?.userId || "", selectedTwitchChannel);
   }, [twitchSession?.userId, selectedTwitchChannel]);
 
-  const { subscribe, subscriptionStatuses } = useEventSub({
-    accessToken: twitchSession?.accessToken || "",
-    clientId: import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
-    enabled: !!(twitchSession?.accessToken && selectedTwitchChannel),
-  });
+  const { subscribe, subscriptionStatuses, getConnectionDiagnostics } =
+    useEventSub({
+      accessToken: twitchSession?.accessToken || "",
+      clientId: import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+      enabled: !!(twitchSession?.accessToken && selectedTwitchChannel),
+    });
 
   const { redemptionPubSubStatus } = useLiveEvents({
     subscribe,
@@ -551,7 +554,7 @@ export function useChatAppState({
         ) {
           try {
             if (message.startsWith("/")) {
-              const result = await handleModCommand(message);
+              const result = await handleModCommand(message, replyingTo?.id);
               if (result.handled) {
                 if (result.error) {
                   notificationIdRef.current += 1;
@@ -635,7 +638,10 @@ export function useChatAppState({
             console.error("Failed to send Twitch message:", error);
             notificationIdRef.current += 1;
             setNotification({
-              message: "Failed to send message",
+              message:
+                error instanceof Error && error.message
+                  ? error.message
+                  : "Failed to send message",
               type: "error",
               id: notificationIdRef.current,
             });
@@ -652,7 +658,7 @@ export function useChatAppState({
         } else {
           chatDisplayRef.current?.scrollToBottom();
         }
-      } // eslint-disable-next-line react-hooks/exhaustive-deps
+      }
     },
     [
       selectedTwitchChannel,
@@ -660,7 +666,8 @@ export function useChatAppState({
       twitchSession,
       replyingTo,
       unifyChatEnabled,
-      selectedTwitchChannelName,
+      handleModCommand,
+      setMessages,
     ],
   );
 
@@ -859,6 +866,7 @@ export function useChatAppState({
     isModerator,
     isLeadModerator,
     subscriptionStatuses,
+    getConnectionDiagnostics,
     redemptionPubSubStatus,
     modModeActive,
     isYouTubeModerator,

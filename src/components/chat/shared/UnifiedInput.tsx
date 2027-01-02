@@ -412,7 +412,6 @@ const UnifiedInput = ({
       setShowYtPicker(false);
       if (onCancelReply) onCancelReply();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       sendTarget,
       showYoutubeFeatures,

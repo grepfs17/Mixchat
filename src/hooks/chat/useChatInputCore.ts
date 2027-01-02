@@ -194,7 +194,6 @@ export function useChatInputCore(
     } catch (err) {
       console.error("Chat send failed:", err);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     message,
     onSend,
@@ -288,12 +287,13 @@ export function useChatInputCore(
       // Slash commands (Twitch only)
       if (
         enableTwitchFeatures &&
-        isModerator &&
         currentWord.startsWith("/") &&
         lastSpaceIndex === -1
       ) {
-        const matching = MOD_COMMANDS.filter((cmd) =>
-          cmd.name.startsWith(currentWord.toLowerCase()),
+        const matching = MOD_COMMANDS.filter(
+          (cmd) =>
+            (isModerator || cmd.allowNonMods) &&
+            cmd.name.startsWith(currentWord.toLowerCase()),
         );
         if (matching.length > 0) {
           closeAll();
