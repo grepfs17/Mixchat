@@ -4,7 +4,10 @@ vi.mock("../../../../src/lib/rateLimit", () => ({
   checkRateLimit: vi.fn(() => true),
 }));
 
-import { TWITCH_SCOPES } from "../../../../src/lib/constants";
+import {
+  TWITCH_REQUIRED_SCOPES,
+  TWITCH_SCOPES,
+} from "../../../../src/lib/constants";
 import { __resetScopeCacheForTests } from "../../../../src/pages/api/auth/twitch/scopes";
 
 describe("GET /api/auth/twitch/scopes", () => {
@@ -21,7 +24,10 @@ describe("GET /api/auth/twitch/scopes", () => {
     vi.unstubAllGlobals();
   });
 
-  async function runRoute(accessToken?: string): Promise<Response> {
+  async function runRoute(
+    accessToken?: string,
+    role?: string,
+  ): Promise<Response> {
     const { GET } =
       await import("../../../../src/pages/api/auth/twitch/scopes");
     const cookies = {
@@ -30,8 +36,11 @@ describe("GET /api/auth/twitch/scopes", () => {
           ? { value: accessToken }
           : undefined,
     };
+    const url = role
+      ? `http://localhost/api/auth/twitch/scopes?role=${role}`
+      : "http://localhost/api/auth/twitch/scopes";
     return GET({
-      request: new Request("http://localhost/api/auth/twitch/scopes"),
+      request: new Request(url),
       cookies,
     } as unknown as Parameters<typeof GET>[0]);
   }
@@ -53,9 +62,44 @@ describe("GET /api/auth/twitch/scopes", () => {
       { headers: { Authorization: "OAuth access-token" } },
     );
     expect(body.grantedScopes).toEqual(["chat:read", "user:read:email"]);
+    expect(body.requiredScopes).toEqual(TWITCH_REQUIRED_SCOPES.viewer);
+    expect(body.missingScopes).not.toContain("channel:manage:moderators");
+    expect(body.missingScopes).not.toContain("moderator:manage:chat_settings");
+    expect(body.missingScopes).toContain("user:write:chat");
+    expect(body.missingScopes).not.toContain("chat:read");
+  });
+
+  it("requires moderator scopes for moderators but not broadcaster scopes", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ scopes: TWITCH_SCOPES.split(" ") }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const res = await runRoute("mod-token", "moderator");
+    const body = await res.json();
+
+    expect(body.requiredScopes).toEqual(TWITCH_REQUIRED_SCOPES.moderator);
+    expect(body.requiredScopes).toContain("moderator:manage:chat_settings");
+    expect(body.requiredScopes).not.toContain("channel:manage:moderators");
+    expect(body.missingScopes).toEqual([]);
+  });
+
+  it("requires all scopes for broadcasters", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ scopes: ["chat:read"] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const res = await runRoute("owner-token", "broadcaster");
+    const body = await res.json();
+
     expect(body.requiredScopes).toEqual(TWITCH_SCOPES.split(" "));
     expect(body.missingScopes).toContain("channel:manage:moderators");
-    expect(body.missingScopes).not.toContain("chat:read");
+    expect(body.missingScopes).toContain("channel:manage:vips");
   });
 
   it("returns no missing scopes when every scope is granted", async () => {

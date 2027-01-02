@@ -42,9 +42,10 @@ describe("useTwitchScopeCheck", () => {
 
     await waitFor(() => expect(result.current.status).toBe("missing"));
     expect(result.current.missingScopes).toEqual(["channel:manage:vips"]);
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/twitch/scopes", {
-      credentials: "same-origin",
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/twitch/scopes?role=viewer",
+      { credentials: "same-origin" },
+    );
   });
 
   it("reports ok when no scopes are missing", async () => {

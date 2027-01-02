@@ -749,6 +749,9 @@ export function useEventSub({
             data?.payload?.session?.reconnect_url;
           conn.status = "reconnecting";
           conn.url = reconnectUrl ?? WS_URL;
+          // Detach the old socket before closing so its onclose does not
+          // schedule a duplicate reconnect or reset the new session.
+          ws = null;
           currentWs.close(1000, "reconnect requested by server");
           if (active) connect(reconnectUrl ?? WS_URL, true);
         } else if (msgType === "revocation") {
@@ -776,35 +779,33 @@ export function useEventSub({
         setSessionId(null);
         conn.sessionId = null;
         conn.connectedAt = null;
-        if (evt.code !== 1000) {
-          conn.lastCloseCode = typeof evt.code === "number" ? evt.code : null;
-          conn.lastCloseReason = evt.reason || null;
-          conn.lastError = `WebSocket closed${evt.code ? ` (code ${evt.code})` : ""}${evt.reason ? `: ${evt.reason}` : ""}`;
-          conn.lastErrorAt = Date.now();
-          conn.status = "reconnecting";
-          const delay = Math.min(reconnectDelay, MAX_RECONNECT_DELAY_MS);
-          conn.nextReconnectAt = Date.now() + delay;
-          conn.reconnectAttempts += 1;
-          for (const detail of subDiagnosticsRef.current.values()) {
-            if (detail.status === "connected" || detail.status === "pending") {
-              detail.status = "error";
+        conn.lastCloseCode = typeof evt.code === "number" ? evt.code : null;
+        conn.lastCloseReason = evt.reason || null;
+        conn.lastError = `WebSocket closed${evt.code ? ` (code ${evt.code})` : ""}${evt.reason ? `: ${evt.reason}` : ""}`;
+        conn.lastErrorAt = Date.now();
+        conn.status = "reconnecting";
+        const delay = Math.min(reconnectDelay, MAX_RECONNECT_DELAY_MS);
+        conn.nextReconnectAt = Date.now() + delay;
+        conn.reconnectAttempts += 1;
+        for (const detail of subDiagnosticsRef.current.values()) {
+          if (detail.status === "connected" || detail.status === "pending") {
+            detail.status = "error";
+          }
+        }
+        setSubscriptionStatuses((prev) => {
+          const next = new Map(prev);
+          for (const [key, status] of next) {
+            if (status === "connected" || status === "pending") {
+              next.set(key, "error");
             }
           }
-          setSubscriptionStatuses((prev) => {
-            const next = new Map(prev);
-            for (const [key, status] of next) {
-              if (status === "connected" || status === "pending") {
-                next.set(key, "error");
-              }
-            }
-            return next;
-          });
-          reconnectTimer = setTimeout(() => {
-            conn.nextReconnectAt = null;
-            reconnectDelay *= 2;
-            connect(targetUrl, false);
-          }, delay);
-        }
+          return next;
+        });
+        reconnectTimer = setTimeout(() => {
+          conn.nextReconnectAt = null;
+          reconnectDelay *= 2;
+          connect(targetUrl, false);
+        }, delay);
       };
     };
 

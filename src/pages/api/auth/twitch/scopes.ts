@@ -1,10 +1,12 @@
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../../../lib/rateLimit";
 import { clientAddress } from "../../../../lib/clientAddress";
-import { TWITCH_SCOPES } from "../../../../lib/constants";
+import {
+  TWITCH_REQUIRED_SCOPES,
+  normalizeTwitchScopeRole,
+} from "../../../../lib/constants";
 
 const TWITCH_VALIDATE_URL = "https://id.twitch.tv/oauth2/validate";
-const REQUIRED_SCOPES = TWITCH_SCOPES.split(/\s+/).filter(Boolean);
 const SCOPE_CACHE_TTL_MS = 120_000;
 const SCOPE_CACHE_MAX_ENTRIES = 500;
 
@@ -58,10 +60,15 @@ const json = (
 
 /**
  * Compare the scopes granted to the current httpOnly Twitch token against the
- * app's current TWITCH_SCOPES. Uses Twitch's validate endpoint so old sessions
- * are detected even if they predate newly added scopes.
+ * scopes required for the user's role in the current channel. Uses Twitch's
+ * validate endpoint so old sessions are detected even if they predate newly
+ * added scopes.
  */
 export const GET: APIRoute = async ({ request, cookies }) => {
+  const role = normalizeTwitchScopeRole(
+    new URL(request.url).searchParams.get("role"),
+  );
+  const requiredScopes = TWITCH_REQUIRED_SCOPES[role];
   const accessToken = cookies.get("twitch_token")?.value;
   if (!accessToken) {
     return json({ error: "Not authenticated" }, 401);
@@ -98,12 +105,12 @@ export const GET: APIRoute = async ({ request, cookies }) => {
   }
 
   const grantedSet = new Set(grantedScopes);
-  const missingScopes = REQUIRED_SCOPES.filter(
+  const missingScopes = requiredScopes.filter(
     (scope) => !grantedSet.has(scope),
   );
 
   return json({
-    requiredScopes: REQUIRED_SCOPES,
+    requiredScopes,
     grantedScopes,
     missingScopes,
   });

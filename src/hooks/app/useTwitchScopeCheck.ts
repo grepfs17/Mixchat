@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { TwitchScopeRole } from "../../lib/constants";
 
 export interface TwitchScopeCheckState {
   status: "idle" | "checking" | "ok" | "missing" | "error";
@@ -69,6 +70,7 @@ function toStringArray(value: unknown): string[] {
  */
 export function useTwitchScopeCheck(
   session: { accessToken?: string; userId?: string } | undefined,
+  role: TwitchScopeRole = "viewer",
 ): TwitchScopeCheckState {
   const accessToken = session?.accessToken;
   const userId = session?.userId;
@@ -81,7 +83,8 @@ export function useTwitchScopeCheck(
     }
 
     const token = accessToken;
-    const cached = readCachedScopeResult(token);
+    const cacheKey = `${role}:${token}`;
+    const cached = readCachedScopeResult(cacheKey);
     if (cached) {
       setState(cached);
       return;
@@ -125,9 +128,10 @@ export function useTwitchScopeCheck(
       inFlight = true;
       clearRetry();
       try {
-        const res = await fetch("/api/auth/twitch/scopes", {
-          credentials: "same-origin",
-        });
+        const res = await fetch(
+          `/api/auth/twitch/scopes?role=${encodeURIComponent(role)}`,
+          { credentials: "same-origin" },
+        );
         if (!res.ok) {
           if (!cancelled) {
             if (res.status === 401) {
@@ -169,7 +173,7 @@ export function useTwitchScopeCheck(
           grantedScopes,
           requiredScopes,
         };
-        writeCachedScopeResult(token, next);
+        writeCachedScopeResult(cacheKey, next);
         failed = false;
         setState(next);
       } catch {
@@ -209,7 +213,7 @@ export function useTwitchScopeCheck(
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("focus", handleFocus);
     };
-  }, [accessToken, userId]);
+  }, [accessToken, userId, role]);
 
   return state;
 }

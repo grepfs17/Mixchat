@@ -290,10 +290,16 @@ async function executeModCommand(
   if (action === "/me") {
     const text = parts.slice(1).join(" ");
     if (!text) return { handled: true, error: "Usage: /me <message>" };
+    if (!session.username) {
+      return {
+        handled: true,
+        error: "Twitch username unavailable. Reconnect Twitch to send /me.",
+      };
+    }
     try {
       await sendTwitchIrcAction({
         channelName,
-        username: session.username || session.displayName,
+        username: session.username,
         accessToken: session.accessToken,
         message: text,
         replyParentMessageId: replyToMessageId,

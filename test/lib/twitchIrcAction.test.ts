@@ -73,10 +73,42 @@ describe("sendTwitchIrcAction", () => {
     ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
     expect(ws.sent[3]).toBe("JOIN #channel");
     ws.emit(":viewer!viewer@viewer.tmi.twitch.tv JOIN #channel\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
 
-    await expect(promise).resolves.toBeUndefined();
     expect(ws.sent[ws.sent.length - 1]).toBe(
       "@reply-parent-msg-id=parent-1 PRIVMSG #channel :/me waves",
+    );
+
+    let resolved = false;
+    void promise.then(() => {
+      resolved = true;
+    });
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it("rejects when Twitch returns a NOTICE failure for the message", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(":viewer!viewer@viewer.tmi.twitch.tv JOIN #channel\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    ws.emit(
+      "@msg-id=msg_slowmode :tmi.twitch.tv NOTICE #channel :This room is in slow mode.\r\n",
+    );
+
+    await expect(promise).rejects.toThrow(
+      "Message not sent: This room is in slow mode.",
     );
   });
 

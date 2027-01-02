@@ -13,6 +13,20 @@ function sanitizeIrcValue(value: string): string {
   return value.replace(/[\r\n]+/g, " ").trim();
 }
 
+function getNoticeFailure(line: string, channel: string): string | null {
+  if (!line.includes(` NOTICE #${channel}`)) return null;
+  const msgId = line.match(/(?:^@|;)msg-id=([^;\s]+)/)?.[1];
+  const marker = ` NOTICE #${channel} :`;
+  const markerIndex = line.indexOf(marker);
+  const text =
+    markerIndex >= 0 ? line.slice(markerIndex + marker.length).trim() : "";
+  return `Message not sent: ${text || msgId || "Twitch rejected the message"}`;
+}
+
+function isUserStateForChannel(line: string, channel: string): boolean {
+  return line.includes(` USERSTATE #${channel}`);
+}
+
 /**
  * Send a /me action message over Twitch IRC. Twitch only supports /me as an
  * IRC command, and the browser's Helix proxy does not process slash commands.
@@ -40,6 +54,8 @@ export function sendTwitchIrcAction({
     const ws = new WebSocket(TWITCH_IRC_WS_URL);
     let settled = false;
     let joinSent = false;
+    let joinConfirmed = false;
+    let joinUserStateSeen = false;
     let sent = false;
 
     const cleanup = () => {
@@ -89,19 +105,30 @@ export function sendTwitchIrcAction({
           ws.send(`JOIN #${channel}`);
           continue;
         }
-        if (sent) continue;
+        if (sent) {
+          if (isUserStateForChannel(line, channel)) {
+            finish();
+            return;
+          }
+          const failure = getNoticeFailure(line, channel);
+          if (failure) {
+            finish(new Error(failure));
+            return;
+          }
+          continue;
+        }
         const joined =
           line.includes(` JOIN #${channel}`) ||
           line.includes(" 366 ") ||
           line.endsWith(` 366 ${nick} #${channel} :End of /NAMES list`);
-        if (!joined) continue;
+        if (joined) joinConfirmed = true;
+        if (isUserStateForChannel(line, channel)) joinUserStateSeen = true;
+        if (!joinConfirmed || !joinUserStateSeen) continue;
         sent = true;
         const replyPrefix = replyParentMessageId
           ? `@reply-parent-msg-id=${sanitizeIrcValue(replyParentMessageId)} `
           : "";
         ws.send(`${replyPrefix}PRIVMSG #${channel} :/me ${text}`);
-        finish();
-        return;
       }
     };
 

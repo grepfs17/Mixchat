@@ -364,6 +364,25 @@ describe("useModeration - chat slash commands", () => {
     });
   });
 
+  it("rejects /me when the session has no Twitch login", async () => {
+    const opts = {
+      ...options(),
+      twitchSession: createTwitchSession({
+        username: undefined,
+        displayName: "Display Name",
+      }),
+    };
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/me waves");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Twitch username unavailable. Reconnect Twitch to send /me.",
+    });
+    expect(sendTwitchIrcAction).not.toHaveBeenCalled();
+  });
+
   it("updates the stream title with /title", async () => {
     const opts = options();
     const { result } = renderHook(() => useModeration(opts));

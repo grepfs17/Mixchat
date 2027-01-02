@@ -26,7 +26,7 @@ import {
   parseMixchatVodDeepLink,
   type MixchatVodDeepLink,
 } from "../lib/notes/types";
-import { IS_TWITCH_ONLY } from "../lib/constants";
+import { IS_TWITCH_ONLY, type TwitchScopeRole } from "../lib/constants";
 // storageMigration runs at import time, importing it triggers the migration.
 import "../lib/storageMigration";
 import { primeAudioContext } from "../hooks/chat/useTwitchChat";
@@ -123,6 +123,30 @@ function buildLoadingSteps({
   });
 
   return steps;
+}
+
+function resolveTwitchScopeRole(
+  session: { userId?: string; username?: string } | undefined,
+  selectedChannel: string,
+  selectedChannelName: string,
+  moderatedChannels: Array<{ id: string; name: string }>,
+): TwitchScopeRole {
+  if (!session) return "viewer";
+  const login = session.username?.toLowerCase();
+  const channelLogin = selectedChannelName.toLowerCase();
+  const channel = selectedChannel.toLowerCase();
+  const isOwnChannel =
+    (!!session.userId &&
+      !!selectedChannel &&
+      session.userId === selectedChannel) ||
+    (!!login && (channelLogin === login || channel === login));
+  if (isOwnChannel) return "broadcaster";
+  const isModerator = moderatedChannels.some(
+    (channelItem) =>
+      (!!selectedChannel && channelItem.id === selectedChannel) ||
+      (!!channelLogin && channelItem.name.toLowerCase() === channelLogin),
+  );
+  return isModerator ? "moderator" : "viewer";
 }
 
 function workspaceGridColumns(leftColumnVisible: boolean | undefined): string {
@@ -293,7 +317,16 @@ export default function AppContainer() {
     handleOnboardingComplete,
   } = useAppModals(sessions.twitch);
 
-  const twitchScopeCheck = useTwitchScopeCheck(sessions.twitch);
+  const twitchScopeRole = resolveTwitchScopeRole(
+    sessions.twitch,
+    selectedTwitchChannel,
+    selectedTwitchChannelName,
+    moderatedChannels,
+  );
+  const twitchScopeCheck = useTwitchScopeCheck(
+    sessions.twitch,
+    twitchScopeRole,
+  );
   const missingTwitchScopesKey = twitchScopeCheck.missingScopes.join(" ");
   const [dismissedTwitchScopeKey, setDismissedTwitchScopeKey] = useState<
     string | null

@@ -843,6 +843,29 @@ describe("useEventSub", () => {
     expect(diagnostics.subscriptions[0].attempts).toBe(2);
   });
 
+  it("reconnects and updates diagnostics after a clean server close", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+    act(() => ws.close(1000, "server closing"));
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("reconnecting");
+    expect(diagnostics.lastCloseCode).toBe(1000);
+    expect(diagnostics.lastCloseReason).toBe("server closing");
+    expect(diagnostics.reconnectAttempts).toBe(1);
+    expect(diagnostics.nextReconnectAt).not.toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(wsInstances).toHaveLength(2);
+  });
+
   it("records reconnect details in connection diagnostics", async () => {
     const { result } = renderHook(() =>
       useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
