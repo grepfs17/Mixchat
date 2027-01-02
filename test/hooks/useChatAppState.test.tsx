@@ -3,6 +3,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useChatAppState } from "../../src/hooks/chat/useChatAppState";
 import { useModeration } from "../../src/hooks/chat/chatAppStateHelpers/useModeration";
 import type { PlatformSession } from "../../src/lib/types";
+import {
+  sendHelixMessage,
+  sendAnnouncement,
+  resolveBroadcasterId,
+  updateChannelInfo,
+  searchCategories,
+  addChannelModerator,
+  removeChannelModerator,
+  addChannelVip,
+  removeChannelVip,
+  updateChatSettings,
+  startTwitchCommercial,
+} from "../../src/lib/twitch";
 
 vi.mock("../../src/hooks/chat/useTwitchChat", () => ({
   useTwitchChat: () => ({
@@ -51,6 +64,13 @@ vi.mock("../../src/lib/twitch", () => ({
   getActiveTwitchPoll: vi.fn().mockResolvedValue(null),
   getActiveTwitchPrediction: vi.fn().mockResolvedValue(null),
   getActiveTwitchHypeTrain: vi.fn().mockResolvedValue(null),
+  sendAnnouncement: vi.fn(),
+  addChannelModerator: vi.fn(),
+  removeChannelModerator: vi.fn(),
+  addChannelVip: vi.fn(),
+  removeChannelVip: vi.fn(),
+  updateChatSettings: vi.fn(),
+  startTwitchCommercial: vi.fn(),
 }));
 
 const createTwitchSession = (
@@ -207,5 +227,169 @@ describe("useModeration - own badge moderation status", () => {
 
     expect(result.current.isModerator).toBe(true);
     expect(result.current.isLeadModerator).toBe(false);
+  });
+});
+
+describe("useModeration - chat slash commands", () => {
+  function options() {
+    return {
+      twitchSession: createTwitchSession(),
+      selectedTwitchChannel: "broadcaster-123",
+      selectedTwitchChannelName: "testuser",
+      setMessages: vi.fn(),
+      setNotification: vi.fn(),
+      notificationIdRef: { current: 0 },
+      setPendingRaid: vi.fn(),
+      setIsRaidInitiator: vi.fn(),
+      setStreamTitle: vi.fn(),
+      setStreamGameName: vi.fn(),
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(resolveBroadcasterId).mockResolvedValue("target-1");
+    vi.mocked(updateChannelInfo).mockResolvedValue(true);
+    vi.mocked(searchCategories).mockResolvedValue([
+      { id: "game-1", name: "Hades" },
+    ]);
+    vi.mocked(startTwitchCommercial).mockResolvedValue({
+      length: 90,
+      message: "Commercial started",
+      retry_after: 180,
+    });
+  });
+
+  it("sends /me as a Twitch action message", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    const res = await result.current.handleModCommand("/me dances");
+
+    expect(res).toEqual({ handled: true });
+    expect(sendHelixMessage).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "/me dances",
+    );
+  });
+
+  it("updates the stream title with /title", async () => {
+    const opts = options();
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/title New title");
+
+    expect(res).toEqual({ handled: true });
+    expect(updateChannelInfo).toHaveBeenCalledWith(
+      "test-token",
+      import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+      "broadcaster-123",
+      { title: "New title" },
+    );
+    expect(opts.setStreamTitle).toHaveBeenCalledWith("New title");
+  });
+
+  it("resolves and updates the stream category with /game", async () => {
+    const opts = options();
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/game Hades");
+
+    expect(res).toEqual({ handled: true });
+    expect(searchCategories).toHaveBeenCalledWith(
+      "test-token",
+      import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+      "Hades",
+    );
+    expect(updateChannelInfo).toHaveBeenCalledWith(
+      "test-token",
+      import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+      "broadcaster-123",
+      { gameId: "game-1" },
+    );
+    expect(opts.setStreamGameName).toHaveBeenCalledWith("Hades");
+  });
+
+  it("adds and removes moderators with /mod and /unmod", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    await result.current.handleModCommand("/mod target");
+    await result.current.handleModCommand("/unmod target");
+
+    expect(addChannelModerator).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "target-1",
+    );
+    expect(removeChannelModerator).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "target-1",
+    );
+  });
+
+  it("adds and removes VIPs with /vip and /unvip", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    await result.current.handleModCommand("/vip target");
+    await result.current.handleModCommand("/unvip target");
+
+    expect(addChannelVip).toHaveBeenCalledWith("broadcaster-123", "target-1");
+    expect(removeChannelVip).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "target-1",
+    );
+  });
+
+  it("switches slow mode and subscribers-only mode", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    await result.current.handleModCommand("/slow 45");
+    expect(updateChatSettings).toHaveBeenLastCalledWith(
+      "broadcaster-123",
+      "user-123",
+      { slow_mode: true, slow_mode_wait_time: 45 },
+    );
+
+    await result.current.handleModCommand("/slowoff");
+    expect(updateChatSettings).toHaveBeenLastCalledWith(
+      "broadcaster-123",
+      "user-123",
+      { slow_mode: false },
+    );
+
+    await result.current.handleModCommand("/subscribers");
+    expect(updateChatSettings).toHaveBeenLastCalledWith(
+      "broadcaster-123",
+      "user-123",
+      { subscriber_mode: true },
+    );
+
+    await result.current.handleModCommand("/subscribersoff");
+    expect(updateChatSettings).toHaveBeenLastCalledWith(
+      "broadcaster-123",
+      "user-123",
+      { subscriber_mode: false },
+    );
+  });
+
+  it("runs a commercial with /commercial", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    const res = await result.current.handleModCommand("/commercial 90");
+
+    expect(res).toEqual({ handled: true });
+    expect(startTwitchCommercial).toHaveBeenCalledWith("broadcaster-123", 90);
+  });
+
+  it("parses an optional color for /announce", async () => {
+    const { result } = renderHook(() => useModeration(options()));
+
+    await result.current.handleModCommand("/announce purple hello chat");
+
+    expect(sendAnnouncement).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "hello chat",
+      "purple",
+    );
   });
 });

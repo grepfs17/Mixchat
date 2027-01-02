@@ -14,6 +14,11 @@ import {
   getActiveTwitchHypeTrain,
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
+  updateChatSettings,
+  addChannelModerator,
+  removeChannelModerator,
+  addChannelVip,
+  removeChannelVip,
   type TwitchAdSchedule,
 } from "../../src/lib/twitch";
 
@@ -701,5 +706,70 @@ describe("twitch hype train status API", () => {
     expect(info).toHaveBeenCalledWith(
       expect.stringContaining("channel:read:hype_train"),
     );
+  });
+});
+
+describe("twitch chat settings and role API", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("updateChatSettings patches chat settings", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await updateChatSettings("123", "456", {
+      slow_mode: true,
+      slow_mode_wait_time: 30,
+    });
+
+    expect(result).toBe(true);
+    const [url, opts] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "/api/twitch-proxy?path=/helix/chat/settings&broadcaster_id=123&moderator_id=456",
+    );
+    expect(opts.method).toBe("PATCH");
+    expect(JSON.parse(opts.body)).toEqual({
+      slow_mode: true,
+      slow_mode_wait_time: 30,
+    });
+  });
+
+  it("adds and removes channel moderators", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await addChannelModerator("123", "789");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+
+    await removeChannelModerator("123", "789");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+
+  it("adds and removes channel VIPs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await addChannelVip("123", "789");
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+
+    await removeChannelVip("123", "789");
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=123&user_id=789",
+    );
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
   });
 });

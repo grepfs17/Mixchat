@@ -303,6 +303,8 @@ export function useChatAppState({
     notificationIdRef,
     setPendingRaid,
     setIsRaidInitiator,
+    setStreamTitle,
+    setStreamGameName,
   });
 
   const {

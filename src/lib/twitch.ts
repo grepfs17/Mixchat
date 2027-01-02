@@ -396,6 +396,180 @@ export const removeBan = async (
   }
 };
 
+export interface TwitchChatSettingsUpdate {
+  emote_mode?: boolean;
+  follower_mode?: boolean;
+  follower_mode_duration?: number;
+  slow_mode?: boolean;
+  slow_mode_wait_time?: number;
+  subscriber_mode?: boolean;
+  unique_chat_mode?: boolean;
+}
+
+/**
+ * Update chat room settings such as slow mode and subscribers-only mode.
+ * Requires the moderator:manage:chat_settings scope.
+ */
+export const updateChatSettings = async (
+  broadcasterId: string,
+  moderatorId: string,
+  settings: TwitchChatSettingsUpdate,
+) => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/chat/settings&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&moderator_id=${encodeURIComponent(moderatorId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(settings),
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`Failed to update chat settings: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error("updateChatSettings failed:", error);
+    throw error;
+  }
+};
+
+/**
+ * Add a user as a moderator in the broadcaster's chat room.
+ * Requires the channel:manage:moderators scope.
+ */
+export const addChannelModerator = async (
+  broadcasterId: string,
+  userId: string,
+) => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`Failed to add moderator: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error("addChannelModerator failed:", error);
+    throw error;
+  }
+};
+
+/**
+ * Remove a user as a moderator from the broadcaster's chat room.
+ * Requires the channel:manage:moderators scope.
+ */
+export const removeChannelModerator = async (
+  broadcasterId: string,
+  userId: string,
+) => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/moderation/moderators&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`Failed to remove moderator: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error("removeChannelModerator failed:", error);
+    throw error;
+  }
+};
+
+/**
+ * Add a user as a VIP in the broadcaster's channel.
+ * Requires the channel:manage:vips scope.
+ */
+export const addChannelVip = async (broadcasterId: string, userId: string) => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`Failed to add VIP: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error("addChannelVip failed:", error);
+    throw error;
+  }
+};
+
+/**
+ * Remove a user as a VIP from the broadcaster's channel.
+ * Requires the channel:manage:vips scope.
+ */
+export const removeChannelVip = async (
+  broadcasterId: string,
+  userId: string,
+) => {
+  try {
+    const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/channels/vips&broadcaster_id=${encodeURIComponent(
+        resolvedBroadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+      },
+    );
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(unreadable)");
+      throw new Error(`Failed to remove VIP: ${res.status} ${text}`);
+    }
+
+    return true;
+  } catch (error) {
+    console.error("removeChannelVip failed:", error);
+    throw error;
+  }
+};
+
 export const clearChat = async (broadcasterId: string, moderatorId: string) => {
   try {
     const resolvedBroadcasterId = await resolveBroadcasterId(broadcasterId);

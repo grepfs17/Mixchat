@@ -288,12 +288,13 @@ export function useChatInputCore(
       // Slash commands (Twitch only)
       if (
         enableTwitchFeatures &&
-        isModerator &&
         currentWord.startsWith("/") &&
         lastSpaceIndex === -1
       ) {
-        const matching = MOD_COMMANDS.filter((cmd) =>
-          cmd.name.startsWith(currentWord.toLowerCase()),
+        const matching = MOD_COMMANDS.filter(
+          (cmd) =>
+            (isModerator || cmd.allowNonMods) &&
+            cmd.name.startsWith(currentWord.toLowerCase()),
         );
         if (matching.length > 0) {
           closeAll();

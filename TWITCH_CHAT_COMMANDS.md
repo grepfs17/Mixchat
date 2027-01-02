@@ -6,10 +6,22 @@ Reference for the Twitch chat slash commands currently supported by Mixchat.
 
 | Command | Usage | Description | Access |
 |---|---|---|---|
-| `/announce` | `/announce <message>` | Send a highlighted announcement | Broadcaster or moderator |
+| `/announce` | `/announce [color] <message>` | Send a highlighted announcement with an optional `blue`, `green`, `orange`, `purple`, or `primary` color | Broadcaster or moderator |
+| `/me` | `/me <message>` | Send an action message | Any viewer |
+| `/title` | `/title <title>` | Set the stream title | Broadcaster |
+| `/game` | `/game <name>` | Set the stream category | Broadcaster |
 | `/pin` | `/pin <message>` | Send a message and pin it to chat | Broadcaster or moderator |
 | `/unpin` | `/unpin` | Unpin the current pinned chat message | Broadcaster or moderator |
 | `/shoutout` | `/shoutout <username>` | Send a Twitch shoutout to another channel | Broadcaster or moderator |
+| `/mod` | `/mod <username>` | Add a moderator to the channel | Broadcaster |
+| `/unmod` | `/unmod <username>` | Remove a moderator from the channel | Broadcaster |
+| `/vip` | `/vip <username>` | Add a VIP to the channel | Broadcaster |
+| `/unvip` | `/unvip <username>` | Remove a VIP from the channel | Broadcaster |
+| `/slow` | `/slow [seconds]` | Enable slow mode, 3 to 120 seconds, default 60 | Broadcaster or moderator |
+| `/slowoff` | `/slowoff` | Disable slow mode | Broadcaster or moderator |
+| `/subscribers` | `/subscribers` | Enable subscribers-only mode | Broadcaster or moderator |
+| `/subscribersoff` | `/subscribersoff` | Disable subscribers-only mode | Broadcaster or moderator |
+| `/commercial` | `/commercial [seconds]` | Run a commercial break, 30, 60, 90, 120, 150, or 180 seconds, default 60 | Broadcaster |
 | `/clear` | `/clear` | Clear Twitch chat | Broadcaster or moderator |
 | `/ban` | `/ban <username> [reason]` | Permanently ban a user | Broadcaster or moderator |
 | `/timeout` | `/timeout <username> <duration> [reason]` | Temporarily time out a user. Duration accepts `s`, `m`, `h`, or `d` suffixes | Broadcaster or moderator |
@@ -28,7 +40,8 @@ Reference for the Twitch chat slash commands currently supported by Mixchat.
 
 - Twitch chat commands are only handled while a Twitch session is active and the selected channel is Twitch.
 - Poll and prediction commands are local commands. They are intercepted before sending and do not reach Twitch chat.
-- Twitch API permissions are enforced by Twitch for moderation commands.
+- `/announce`, `/title`, `/game`, `/mod`, `/unmod`, `/vip`, `/unvip`, `/slow`, `/slowoff`, `/subscribers`, `/subscribersoff`, and `/commercial` require Twitch scopes added after the initial release. Existing sessions must reconnect Twitch once.
+- Twitch API permissions are enforced by Twitch for moderation and chat settings commands.
 - Unknown slash commands are sent through Twitch as normal chat messages.
 
 ## Streamer.bot Chat comparison
@@ -37,22 +50,22 @@ Streamer.bot Chat's built-in Twitch slash commands and their Mixchat equivalent.
 
 | Streamer.bot Chat command | Mixchat support |
 |---|---|
-| `/title <title>` | Not a slash command, title edit is available in the UI |
-| `/game <name>` | Not a slash command, category edit is available in the UI |
-| `/me <message>` | Not supported |
-| `/announce [color] <message>` | Partial, Mixchat `/announce <message>` has no color argument |
+| `/title <title>` | `/title` |
+| `/game <name>` | `/game` |
+| `/me <message>` | `/me` |
+| `/announce [color] <message>` | `/announce [color] <message>` |
 | `/timeout <user> <duration> [reason]` | `/timeout` |
 | `/ban <user> [reason]` | `/ban` |
 | `/unban <user>` | `/unban` |
-| `/mod <user>` | Not supported |
-| `/unmod <user>` | Not supported |
-| `/vip <user>` | Not supported |
-| `/unvip <user>` | Not supported |
-| `/slow <duration>` | Not supported |
-| `/slowoff` | Not supported |
-| `/subscribers` | Not supported |
-| `/subscribersoff` | Not supported |
-| `/commercial <duration>` | Not a slash command, Run Ad Break is available in the Ads UI |
+| `/mod <user>` | `/mod` |
+| `/unmod <user>` | `/unmod` |
+| `/vip <user>` | `/vip` |
+| `/unvip <user>` | `/unvip` |
+| `/slow <duration>` | `/slow` |
+| `/slowoff` | `/slowoff` |
+| `/subscribers` | `/subscribers` |
+| `/subscribersoff` | `/subscribersoff` |
+| `/commercial <duration>` | `/commercial` |
 | `/raid <channel>` | `/raid` |
 | `/raidcancel` | `/unraid` |
 | `/shoutout <user>` | `/shoutout` |

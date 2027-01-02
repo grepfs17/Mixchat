@@ -15,6 +15,15 @@ import {
   pinTwitchMessage,
   unpinTwitchMessage,
   getPinnedTwitchMessageId,
+  updateChannelInfo,
+  searchCategories,
+  addChannelModerator,
+  removeChannelModerator,
+  addChannelVip,
+  removeChannelVip,
+  updateChatSettings,
+  startTwitchCommercial,
+  type CommercialLength,
 } from "../../../lib/twitch";
 import {
   hasLeadModeratorBadge,
@@ -46,6 +55,8 @@ export interface UseModerationOptions {
   notificationIdRef: React.RefObject<number>;
   setPendingRaid: (raid: RaidOutEvent | null) => void;
   setIsRaidInitiator: (initiator: boolean) => void;
+  setStreamTitle?: (v: string) => void;
+  setStreamGameName?: (v: string) => void;
 }
 
 export interface UseModerationReturn {
@@ -90,6 +101,16 @@ function parseTimeoutDuration(raw: string): number {
   return 600;
 }
 
+const ANNOUNCE_COLORS = new Set([
+  "blue",
+  "green",
+  "orange",
+  "purple",
+  "primary",
+]);
+
+const COMMERCIAL_LENGTHS = [30, 60, 90, 120, 150, 180] as const;
+
 function makeSystemMessage(targetUser: string): TwitchMessage {
   return {
     id: `untimeout-${targetUser}-${Date.now()}`,
@@ -121,6 +142,8 @@ interface ModCommandDeps {
   setMessages: React.Dispatch<React.SetStateAction<TwitchMessage[]>>;
   setPendingRaid: (raid: RaidOutEvent | null) => void;
   setIsRaidInitiator: (v: boolean) => void;
+  setStreamTitle?: (v: string) => void;
+  setStreamGameName?: (v: string) => void;
 }
 
 function notify(
@@ -193,10 +216,20 @@ async function executeModCommand(
   }
 
   if (action === "/announce") {
-    const text = parts.slice(1).join(" ");
-    if (!text) return { handled: false, error: "Usage: /announce <message>" };
+    const announceParts = parts.slice(1);
+    let color: string | undefined;
+    if (
+      announceParts.length > 1 &&
+      ANNOUNCE_COLORS.has(announceParts[0].toLowerCase())
+    ) {
+      color = announceParts[0].toLowerCase();
+      announceParts.shift();
+    }
+    const text = announceParts.join(" ");
+    if (!text)
+      return { handled: true, error: "Usage: /announce [color] <message>" };
     try {
-      await sendAnnouncement(channelId, session.userId, text);
+      await sendAnnouncement(channelId, session.userId, text, color);
       notify(deps, "Announcement sent!", "success");
       return { handled: true };
     } catch (err) {
@@ -242,6 +275,170 @@ async function executeModCommand(
     }
   }
 
+  if (action === "/me") {
+    const text = parts.slice(1).join(" ");
+    if (!text) return { handled: true, error: "Usage: /me <message>" };
+    try {
+      await sendHelixMessage(channelId, session.userId, `/me ${text}`);
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/title") {
+    if (!isOwner)
+      return {
+        handled: true,
+        error: "Only the broadcaster can set the stream title",
+      };
+    const title = parts.slice(1).join(" ").trim();
+    if (!title) return { handled: true, error: "Usage: /title <title>" };
+    if (title.length > 140)
+      return {
+        handled: true,
+        error: "Stream title must be 140 characters or fewer",
+      };
+    try {
+      const ok = await updateChannelInfo(
+        session.accessToken,
+        import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+        channelId,
+        { title },
+      );
+      if (!ok) return { handled: true, error: "Failed to update stream title" };
+      deps.setStreamTitle?.(title);
+      notify(deps, "Stream title updated", "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/game") {
+    if (!isOwner)
+      return {
+        handled: true,
+        error: "Only the broadcaster can set the stream category",
+      };
+    const query = parts.slice(1).join(" ").trim();
+    if (!query) return { handled: true, error: "Usage: /game <name>" };
+    try {
+      const categories = await searchCategories(
+        session.accessToken,
+        import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+        query,
+      );
+      if (categories.length === 0)
+        return { handled: true, error: `Category not found: ${query}` };
+      const normalized = query.toLowerCase();
+      const match =
+        categories.find((c) => c.name.toLowerCase() === normalized) ??
+        categories[0];
+      const ok = await updateChannelInfo(
+        session.accessToken,
+        import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+        channelId,
+        { gameId: match.id },
+      );
+      if (!ok)
+        return { handled: true, error: "Failed to update stream category" };
+      deps.setStreamGameName?.(match.name);
+      notify(deps, `Category set to ${match.name}`, "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/slow") {
+    const raw = parts[1] ?? "60";
+    if (!/^\d+$/.test(raw))
+      return { handled: true, error: "Usage: /slow [seconds]" };
+    const seconds = parseInt(raw, 10);
+    if (seconds < 3 || seconds > 120)
+      return {
+        handled: true,
+        error: "Slow mode duration must be between 3 and 120 seconds",
+      };
+    try {
+      await updateChatSettings(channelId, session.userId, {
+        slow_mode: true,
+        slow_mode_wait_time: seconds,
+      });
+      notify(deps, `Slow mode enabled (${seconds}s)`, "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/slowoff") {
+    try {
+      await updateChatSettings(channelId, session.userId, {
+        slow_mode: false,
+      });
+      notify(deps, "Slow mode disabled", "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/subscribers") {
+    try {
+      await updateChatSettings(channelId, session.userId, {
+        subscriber_mode: true,
+      });
+      notify(deps, "Subscribers-only mode enabled", "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/subscribersoff") {
+    try {
+      await updateChatSettings(channelId, session.userId, {
+        subscriber_mode: false,
+      });
+      notify(deps, "Subscribers-only mode disabled", "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
+  if (action === "/commercial") {
+    if (!isOwner)
+      return {
+        handled: true,
+        error: "Only the broadcaster can run a commercial",
+      };
+    const raw = parts[1] ?? "60";
+    if (!/^\d+$/.test(raw))
+      return {
+        handled: true,
+        error: "Usage: /commercial [30|60|90|120|150|180]",
+      };
+    const seconds = parseInt(raw, 10);
+    if (!COMMERCIAL_LENGTHS.includes(seconds as CommercialLength))
+      return {
+        handled: true,
+        error: "Commercial length must be 30, 60, 90, 120, 150, or 180 seconds",
+      };
+    try {
+      const commercial = await startTwitchCommercial(
+        channelId,
+        seconds as CommercialLength,
+      );
+      notify(deps, `Commercial started (${commercial.length}s)`, "success");
+      return { handled: true };
+    } catch (err) {
+      return catchErr(err, action);
+    }
+  }
+
   // Commands that require a target user
   const targetUser = parts[1];
   if (!targetUser) {
@@ -267,6 +464,66 @@ async function executeModCommand(
       } catch (err) {
         return catchErr(err, action);
       }
+
+    case "/mod": {
+      if (!isOwner)
+        return {
+          handled: true,
+          error: "Only the broadcaster can manage moderators",
+        };
+      try {
+        await addChannelModerator(channelId, resolvedId);
+        notify(deps, `${targetUser} is now a moderator`, "success");
+        return { handled: true };
+      } catch (err) {
+        return catchErr(err, action);
+      }
+    }
+
+    case "/unmod": {
+      if (!isOwner)
+        return {
+          handled: true,
+          error: "Only the broadcaster can manage moderators",
+        };
+      try {
+        await removeChannelModerator(channelId, resolvedId);
+        notify(deps, `${targetUser} is no longer a moderator`, "success");
+        return { handled: true };
+      } catch (err) {
+        return catchErr(err, action);
+      }
+    }
+
+    case "/vip": {
+      if (!isOwner)
+        return {
+          handled: true,
+          error: "Only the broadcaster can manage VIPs",
+        };
+      try {
+        await addChannelVip(channelId, resolvedId);
+        notify(deps, `${targetUser} is now a VIP`, "success");
+        return { handled: true };
+      } catch (err) {
+        return catchErr(err, action);
+      }
+    }
+
+    case "/unvip": {
+      if (!isOwner)
+        return {
+          handled: true,
+          error: "Only the broadcaster can manage VIPs",
+        };
+      try {
+        await removeChannelVip(channelId, resolvedId);
+        notify(deps, `${targetUser} is no longer a VIP`, "success");
+        return { handled: true };
+      } catch (err) {
+        return catchErr(err, action);
+      }
+    }
 
     case "/timeout": {
       const duration = parseTimeoutDuration(parts[2] || "600");
@@ -337,6 +594,8 @@ export function useModeration({
   notificationIdRef,
   setPendingRaid,
   setIsRaidInitiator,
+  setStreamTitle,
+  setStreamGameName,
 }: UseModerationOptions): UseModerationReturn {
   const [isModerator, setIsModerator] = useState(false);
   const [isLeadModerator, setIsLeadModerator] = useState(false);
@@ -728,6 +987,8 @@ export function useModeration({
           setMessages,
           setPendingRaid,
           setIsRaidInitiator,
+          setStreamTitle,
+          setStreamGameName,
         },
       );
     },
@@ -740,6 +1001,8 @@ export function useModeration({
       setMessages,
       setPendingRaid,
       setIsRaidInitiator,
+      setStreamTitle,
+      setStreamGameName,
     ],
   );
 
