@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import ChatterHistoryOverlay, {
   formatFollowAge,
@@ -203,6 +203,56 @@ describe("ChatterHistoryOverlay follow info", () => {
     );
 
     expect(screen.getByRole("button", { name: /Ban/ })).toBeDisabled();
+  });
+
+  it("waits for owner detection before the follow lookup", async () => {
+    let resolveChannel!: (id: string) => void;
+    vi.mocked(resolveBroadcasterId).mockImplementation((value: string) => {
+      if (value === "viewer") return Promise.resolve("user-1");
+      if (value === "channel") {
+        return new Promise((resolve) => {
+          resolveChannel = resolve;
+        });
+      }
+      return Promise.resolve(value);
+    });
+    vi.mocked(getChannelFollowInfo).mockResolvedValue({
+      status: "not_following",
+    });
+
+    render(
+      <ModerationContext.Provider
+        value={{
+          isModerator: true,
+          modModeActive: false,
+          compactActions: false,
+        }}
+      >
+        <ChatterHistoryOverlay
+          author="viewer"
+          channel="channel"
+          platform="twitch"
+          onClose={vi.fn()}
+        />
+      </ModerationContext.Provider>,
+    );
+
+    expect(
+      await screen.findByText("Checking follow age..."),
+    ).toBeInTheDocument();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(getChannelFollowInfo).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveChannel("owner-1");
+    });
+
+    expect(
+      await screen.findByText("Not following this channel"),
+    ).toBeInTheDocument();
+    expect(getChannelFollowInfo).toHaveBeenCalledWith("channel", "user-1");
   });
 
   it("shows channel owner by resolved id even when display name differs from login", async () => {

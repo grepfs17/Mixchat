@@ -44,6 +44,19 @@ class MockWebSocket {
 
 let sockets: MockWebSocket[] = [];
 
+function echoAction(
+  ws: MockWebSocket,
+  text: string,
+  options?: { channel?: string; nick?: string; tags?: string },
+): void {
+  const channel = options?.channel ?? "channel";
+  const nick = options?.nick ?? "viewer";
+  const tags = options?.tags ? `@${options.tags} ` : "";
+  ws.emit(
+    `${tags}:${nick}!${nick}@${nick}.tmi.twitch.tv PRIVMSG #${channel} :\x01ACTION ${text}\x01\r\n`,
+  );
+}
+
 describe("sendTwitchIrcAction", () => {
   beforeEach(() => {
     sockets = [];
@@ -91,7 +104,14 @@ describe("sendTwitchIrcAction", () => {
     await Promise.resolve();
     expect(resolved).toBe(false);
 
+    // Unrelated USERSTATE updates do not confirm the action.
     ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    echoAction(ws, "other", { nick: "someone" });
+    echoAction(ws, "other");
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    echoAction(ws, "waves", { tags: "color=#ffffff;display-name=Viewer" });
     await expect(promise).resolves.toBeUndefined();
   });
 
@@ -129,7 +149,7 @@ describe("sendTwitchIrcAction", () => {
     ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
     ws.emit(":viewer!viewer@viewer.tmi.twitch.tv JOIN #channel\r\n");
     ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
-    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    echoAction(ws, "first");
     await first;
 
     const second = sendTwitchIrcAction({
@@ -142,7 +162,7 @@ describe("sendTwitchIrcAction", () => {
     expect(ws.sent[ws.sent.length - 1]).toBe(
       "PRIVMSG #channel :\x01ACTION second\x01",
     );
-    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    echoAction(ws, "second");
     await second;
   });
 
@@ -183,7 +203,7 @@ describe("sendTwitchIrcAction", () => {
       "PRIVMSG #channel :\x01ACTION waves\x01",
     );
 
-    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    echoAction(ws, "waves");
     await expect(promise).resolves.toBeUndefined();
   });
 
@@ -208,6 +228,7 @@ describe("sendTwitchIrcAction", () => {
     );
 
     ws.emit(":tmi.twitch.tv USERSTATE #ab\r\n");
+    echoAction(ws, "waves", { channel: "ab" });
     let resolved = false;
     void promise.then(
       () => {
@@ -238,7 +259,7 @@ describe("sendTwitchIrcAction", () => {
       "PRIVMSG #channel :\x01ACTION waves\x01",
     );
 
-    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    echoAction(ws, "waves");
     await expect(promise).resolves.toBeUndefined();
   });
 

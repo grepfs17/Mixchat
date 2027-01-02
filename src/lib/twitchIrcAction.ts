@@ -70,6 +70,32 @@ function isUserStateForChannel(line: string, channel: string): boolean {
   return findChannelTokenIndex(line, "USERSTATE", channel) !== -1;
 }
 
+function getEchoedActionPayload(
+  line: string,
+  nick: string,
+  channel: string,
+): string | null {
+  let rest = line;
+  if (rest.startsWith("@")) {
+    const tagsEnd = rest.indexOf(" ");
+    if (tagsEnd === -1) return null;
+    rest = rest.slice(tagsEnd + 1);
+  }
+  if (!rest.startsWith(":")) return null;
+  const prefixEnd = rest.indexOf(" ");
+  if (prefixEnd === -1) return null;
+  const prefix = rest.slice(1, prefixEnd);
+  const bang = prefix.indexOf("!");
+  const prefixNick = (
+    bang === -1 ? prefix : prefix.slice(0, bang)
+  ).toLowerCase();
+  if (prefixNick !== nick) return null;
+  const marker = `PRIVMSG #${channel} :`;
+  const message = rest.slice(prefixEnd + 1);
+  if (!message.startsWith(marker)) return null;
+  return message.slice(marker.length);
+}
+
 function clearIdleTimer(conn: SharedConnection): void {
   if (conn.idleTimer) {
     clearTimeout(conn.idleTimer);
@@ -199,13 +225,18 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
       }
       continue;
     }
-    if (isUserStateForChannel(line, action.channel)) {
-      finishAction(conn, action);
-      return;
-    }
     const failure = getNoticeFailure(line, action.channel);
     if (failure) {
       finishAction(conn, action, new Error(failure));
+      return;
+    }
+    const echoedPayload = getEchoedActionPayload(
+      line,
+      conn.nick,
+      action.channel,
+    );
+    if (echoedPayload === `\x01ACTION ${action.text}\x01`) {
+      finishAction(conn, action);
       return;
     }
   }

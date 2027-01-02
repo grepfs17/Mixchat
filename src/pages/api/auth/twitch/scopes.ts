@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { APIRoute } from "astro";
 import { checkRateLimit } from "../../../../lib/rateLimit";
 import { clientAddress } from "../../../../lib/clientAddress";
@@ -5,6 +6,7 @@ import {
   TWITCH_REQUIRED_SCOPES,
   normalizeTwitchScopeRole,
 } from "../../../../lib/constants";
+import { LruCache } from "../../../../lib/lruCache";
 
 const TWITCH_VALIDATE_URL = "https://id.twitch.tv/oauth2/validate";
 const SCOPE_CACHE_TTL_MS = 120_000;
@@ -15,27 +17,31 @@ interface ScopeCacheEntry {
   grantedScopes: string[];
 }
 
-const scopeCache = new Map<string, ScopeCacheEntry>();
+const scopeCache = new LruCache<string, ScopeCacheEntry>(
+  SCOPE_CACHE_MAX_ENTRIES,
+);
+
+function hashToken(accessToken: string): string {
+  return createHash("sha256").update(accessToken).digest("hex");
+}
+
+function pruneExpiredScopes(now = Date.now()): void {
+  scopeCache.prune((entry) => now >= entry.expiresAt);
+}
 
 function readCachedScopes(accessToken: string): string[] | null {
-  const entry = scopeCache.get(accessToken);
-  if (!entry) return null;
-  if (Date.now() >= entry.expiresAt) {
-    scopeCache.delete(accessToken);
-    return null;
-  }
-  scopeCache.delete(accessToken);
-  scopeCache.set(accessToken, entry);
+  const now = Date.now();
+  pruneExpiredScopes(now);
+  const entry = scopeCache.get(hashToken(accessToken));
+  if (!entry || now >= entry.expiresAt) return null;
   return entry.grantedScopes;
 }
 
 function writeCachedScopes(accessToken: string, grantedScopes: string[]): void {
-  if (scopeCache.size >= SCOPE_CACHE_MAX_ENTRIES) {
-    const oldest = scopeCache.keys().next().value;
-    if (oldest !== undefined) scopeCache.delete(oldest);
-  }
-  scopeCache.set(accessToken, {
-    expiresAt: Date.now() + SCOPE_CACHE_TTL_MS,
+  const now = Date.now();
+  pruneExpiredScopes(now);
+  scopeCache.set(hashToken(accessToken), {
+    expiresAt: now + SCOPE_CACHE_TTL_MS,
     grantedScopes,
   });
 }

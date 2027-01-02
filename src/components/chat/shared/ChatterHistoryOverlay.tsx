@@ -102,18 +102,21 @@ const YOUTUBE_TIMEOUT_OPTIONS = [
 
 function getFollowPrecondition({
   isChannelOwner,
+  ownerResolved,
   canLookup,
   loading,
   channel,
   resolvedUserId,
 }: {
   isChannelOwner: boolean;
+  ownerResolved: boolean;
   canLookup: boolean;
   loading: boolean;
   channel: string;
   resolvedUserId?: string;
 }): FollowInfoState | null {
   if (isChannelOwner) return { status: "owner" };
+  if (!ownerResolved) return { status: "loading" };
   if (!canLookup) {
     return {
       status: "unavailable",
@@ -367,27 +370,31 @@ function useResolvedChatterUserId({
   return snapshot.key === key ? snapshot.userId : undefined;
 }
 
-function useChannelOwnerId(
+function useChannelOwner(
   platform: Platform,
   channel: string,
-): string | undefined {
+): { ownerId?: string; loading: boolean } {
   const key = `${platform}:${channel}`;
+  const needsLookup = platform === "twitch" && Boolean(channel);
   const [snapshot, setSnapshot] = useState<{
     key: string;
     ownerId?: string;
-  }>({ key, ownerId: undefined });
+    loading: boolean;
+  }>({ key, ownerId: undefined, loading: needsLookup });
 
   useEffect(() => {
     if (platform !== "twitch" || !channel) {
-      setSnapshot({ key, ownerId: undefined });
+      setSnapshot({ key, ownerId: undefined, loading: false });
       return;
     }
     let cancelled = false;
+    setSnapshot({ key, ownerId: undefined, loading: true });
     resolveBroadcasterId(channel).then((id) => {
       if (cancelled) return;
       setSnapshot({
         key,
         ownerId: id && (id !== channel || /^\d+$/.test(id)) ? id : undefined,
+        loading: false,
       });
     });
     return () => {
@@ -395,7 +402,10 @@ function useChannelOwnerId(
     };
   }, [key, platform, channel]);
 
-  return snapshot.key === key ? snapshot.ownerId : undefined;
+  if (snapshot.key !== key) {
+    return { ownerId: undefined, loading: needsLookup };
+  }
+  return { ownerId: snapshot.ownerId, loading: snapshot.loading };
 }
 
 function useChatterFollowInfo({
@@ -403,6 +413,7 @@ function useChatterFollowInfo({
   channel,
   resolvedUserId,
   isChannelOwner,
+  ownerResolved,
   canLookup,
   loading,
 }: {
@@ -410,6 +421,7 @@ function useChatterFollowInfo({
   channel: string;
   resolvedUserId?: string;
   isChannelOwner: boolean;
+  ownerResolved: boolean;
   canLookup: boolean;
   loading: boolean;
 }): FollowInfoState {
@@ -421,6 +433,7 @@ function useChatterFollowInfo({
     if (platform !== "twitch") return;
     const immediate = getFollowPrecondition({
       isChannelOwner,
+      ownerResolved,
       canLookup,
       loading,
       channel,
@@ -448,7 +461,15 @@ function useChatterFollowInfo({
     return () => {
       cancelled = true;
     };
-  }, [platform, channel, resolvedUserId, isChannelOwner, canLookup, loading]);
+  }, [
+    platform,
+    channel,
+    resolvedUserId,
+    isChannelOwner,
+    ownerResolved,
+    canLookup,
+    loading,
+  ]);
 
   return followInfo;
 }
@@ -785,7 +806,10 @@ export default function ChatterHistoryOverlay({
     author,
     platform,
   });
-  const channelOwnerId = useChannelOwnerId(platform, channel);
+  const { ownerId: channelOwnerId, loading: ownerLoading } = useChannelOwner(
+    platform,
+    channel,
+  );
   const isChannelOwner =
     platform === "twitch" &&
     Boolean(
@@ -800,6 +824,7 @@ export default function ChatterHistoryOverlay({
     channel,
     resolvedUserId,
     isChannelOwner,
+    ownerResolved: !ownerLoading,
     canLookup: Boolean(isModerator || isBroadcaster),
     loading,
   });

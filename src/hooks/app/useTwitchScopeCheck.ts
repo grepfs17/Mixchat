@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TwitchScopeRole } from "../../lib/constants";
+import { LruCache } from "../../lib/lruCache";
 
 export interface TwitchScopeCheckState {
   status: "idle" | "checking" | "ok" | "missing" | "error";
@@ -19,30 +20,9 @@ const SCOPE_RETRY_BASE_MS = 15_000;
 const SCOPE_RETRY_MAX_MS = 120_000;
 const SCOPE_CACHE_MAX_ENTRIES = 20;
 
-const scopeResultCache = new Map<string, TwitchScopeCheckState>();
-
-function readCachedScopeResult(
-  token: string,
-): TwitchScopeCheckState | undefined {
-  const cached = scopeResultCache.get(token);
-  if (!cached) return undefined;
-  scopeResultCache.delete(token);
-  scopeResultCache.set(token, cached);
-  return cached;
-}
-
-function writeCachedScopeResult(
-  token: string,
-  state: TwitchScopeCheckState,
-): void {
-  if (scopeResultCache.has(token)) {
-    scopeResultCache.delete(token);
-  } else if (scopeResultCache.size >= SCOPE_CACHE_MAX_ENTRIES) {
-    const oldest = scopeResultCache.keys().next().value;
-    if (oldest !== undefined) scopeResultCache.delete(oldest);
-  }
-  scopeResultCache.set(token, state);
-}
+const scopeResultCache = new LruCache<string, TwitchScopeCheckState>(
+  SCOPE_CACHE_MAX_ENTRIES,
+);
 
 function parseRetryAfterMs(value: string | null): number | null {
   if (!value) return null;
@@ -84,7 +64,7 @@ export function useTwitchScopeCheck(
 
     const token = accessToken;
     const cacheKey = `${role}:${token}`;
-    const cached = readCachedScopeResult(cacheKey);
+    const cached = scopeResultCache.get(cacheKey);
     if (cached) {
       setState(cached);
       return;
@@ -172,7 +152,7 @@ export function useTwitchScopeCheck(
           grantedScopes,
           requiredScopes,
         };
-        writeCachedScopeResult(cacheKey, next);
+        scopeResultCache.set(cacheKey, next);
         failed = false;
         setState(next);
       } catch {

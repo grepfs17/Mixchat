@@ -549,7 +549,7 @@ describe("useModeration - chat slash commands", () => {
     );
   });
 
-  it("rejects moderator chat commands for regular viewers before calling Twitch", async () => {
+  it("sends moderator chat commands to Twitch without a client-side badge gate", async () => {
     const opts = {
       ...options(),
       twitchSession: createTwitchSession({
@@ -565,15 +565,41 @@ describe("useModeration - chat slash commands", () => {
       "/slowoff",
       "/subscribers",
       "/subscribersoff",
-      "/announce hello",
     ]) {
       const res = await result.current.handleModCommand(command);
-      expect(res.handled).toBe(true);
-      expect(res.error).toMatch(/Only the broadcaster or a moderator/);
+      expect(res).toEqual({ handled: true });
     }
+    await result.current.handleModCommand("/announce hello");
 
-    expect(updateChatSettings).not.toHaveBeenCalled();
-    expect(sendAnnouncement).not.toHaveBeenCalled();
+    expect(updateChatSettings).toHaveBeenCalledTimes(4);
+    expect(sendAnnouncement).toHaveBeenCalledWith(
+      "broadcaster-123",
+      "user-123",
+      "hello",
+      undefined,
+    );
+  });
+
+  it("surfaces Twitch permission errors from moderator chat commands", async () => {
+    vi.mocked(updateChatSettings).mockRejectedValueOnce(
+      new Error("Failed to update chat settings: 403 Forbidden"),
+    );
+    const opts = {
+      ...options(),
+      twitchSession: createTwitchSession({
+        username: "viewer",
+        displayName: "Viewer",
+      }),
+      selectedTwitchChannelName: "someoneelse",
+    };
+    const { result } = renderHook(() => useModeration(opts));
+
+    const res = await result.current.handleModCommand("/slow 45");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Failed to update chat settings: 403 Forbidden",
+    });
   });
 
   it("allows moderators to change chat settings", async () => {

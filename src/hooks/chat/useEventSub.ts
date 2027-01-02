@@ -729,10 +729,10 @@ export function useEventSub({
             });
           } else {
             subscribedKeys.clear();
-            for (const detail of subDiagnosticsRef.current.values()) {
+            for (const [key, detail] of subDiagnosticsRef.current) {
               if (detail.permanentFailure) continue;
               detail.status = "pending";
-              detail.nextRetryAt = null;
+              detail.nextRetryAt = retryQueue.get(key) ?? null;
             }
             setSubscriptionStatuses((prev) => {
               const next = new Map<string, SubscriptionStatus>();

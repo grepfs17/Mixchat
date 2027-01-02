@@ -172,8 +172,6 @@ async function executeModCommand(
     handled: true,
     error: err.message || `Failed to execute ${cmd}`,
   });
-  const canModerate = isOwner || isModerator;
-
   // Commands that require no target user
   if (action === "/clear") {
     try {
@@ -221,11 +219,6 @@ async function executeModCommand(
   }
 
   if (action === "/announce") {
-    if (!canModerate)
-      return {
-        handled: true,
-        error: "Only the broadcaster or a moderator can send announcements",
-      };
     const announceParts = parts.slice(1);
     let color: string | undefined;
     // Match Twitch's order: only consume the first word as a color when a
@@ -376,11 +369,6 @@ async function executeModCommand(
   }
 
   if (action === "/slow") {
-    if (!canModerate)
-      return {
-        handled: true,
-        error: "Only the broadcaster or a moderator can change slow mode",
-      };
     const raw = parts[1] ?? "60";
     if (!/^\d+$/.test(raw))
       return { handled: true, error: "Usage: /slow [seconds]" };
@@ -403,11 +391,6 @@ async function executeModCommand(
   }
 
   if (action === "/slowoff") {
-    if (!canModerate)
-      return {
-        handled: true,
-        error: "Only the broadcaster or a moderator can change slow mode",
-      };
     try {
       await updateChatSettings(channelId, session.userId, {
         slow_mode: false,
@@ -420,12 +403,6 @@ async function executeModCommand(
   }
 
   if (action === "/subscribers") {
-    if (!canModerate)
-      return {
-        handled: true,
-        error:
-          "Only the broadcaster or a moderator can change subscribers-only mode",
-      };
     try {
       await updateChatSettings(channelId, session.userId, {
         subscriber_mode: true,
@@ -438,12 +415,6 @@ async function executeModCommand(
   }
 
   if (action === "/subscribersoff") {
-    if (!canModerate)
-      return {
-        handled: true,
-        error:
-          "Only the broadcaster or a moderator can change subscribers-only mode",
-      };
     try {
       await updateChatSettings(channelId, session.userId, {
         subscriber_mode: false,

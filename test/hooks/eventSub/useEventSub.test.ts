@@ -486,6 +486,69 @@ describe("useEventSub", () => {
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("preserves a queued retry timestamp when a new session welcome arrives", async () => {
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: "Server Error" }),
+      })
+      .mockImplementationOnce(() => new Promise(() => {}));
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+      result.current.subscribe(
+        "channel.raid",
+        "2",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    const retryKey = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    const beforeClose = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.find(
+        (sub) => sub.condition.to_broadcaster_user_id === "123",
+      );
+    expect(beforeClose?.nextRetryAt).not.toBeNull();
+
+    act(() => ws1.close(1000, "server closing"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    const afterWelcome = result.current
+      .getConnectionDiagnostics()
+      .subscriptions.find(
+        (sub) => sub.condition.to_broadcaster_user_id === "123",
+      );
+    expect(afterWelcome?.status).toBe("pending");
+    expect(afterWelcome?.nextRetryAt).toBe(beforeClose?.nextRetryAt);
+    expect(result.current.subscriptionStatuses.get(retryKey)).not.toBe(
+      "connected",
+    );
+  });
+
   it("does not resubscribe after a Twitch-managed reconnect", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
