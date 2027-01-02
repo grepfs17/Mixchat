@@ -167,6 +167,81 @@ describe("sendTwitchIrcAction", () => {
     await expect(promise).resolves.toBeUndefined();
   });
 
+  it("sends after USERSTATE without requiring a JOIN echo", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "PRIVMSG #channel :\x01ACTION waves\x01",
+    );
+
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    await expect(promise).resolves.toBeUndefined();
+  });
+
+  it("does not match lines for a longer channel name", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "a",
+      username: "viewer",
+      accessToken: "token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #ab\r\n");
+    ws.emit("@msg-id=msg_slowmode :tmi.twitch.tv NOTICE #ab :slow\r\n");
+    expect(ws.sent[ws.sent.length - 1]).toBe("JOIN #a");
+
+    ws.emit(":tmi.twitch.tv USERSTATE #a\r\n");
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "PRIVMSG #a :\x01ACTION waves\x01",
+    );
+
+    ws.emit(":tmi.twitch.tv USERSTATE #ab\r\n");
+    let resolved = false;
+    void promise.then(
+      () => {
+        resolved = true;
+      },
+      () => {},
+    );
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    ws.emit("@msg-id=msg_slowmode :tmi.twitch.tv NOTICE #a :slow mode\r\n");
+    await expect(promise).rejects.toThrow("Message not sent: slow mode");
+  });
+
+  it("strips CTCP delimiters from the action body", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "token",
+      message: "wa\x01ves\x00",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "PRIVMSG #channel :\x01ACTION waves\x01",
+    );
+
+    ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
+    await expect(promise).resolves.toBeUndefined();
+  });
+
   it("rejects when Twitch rejects the IRC login", async () => {
     const promise = sendTwitchIrcAction({
       channelName: "channel",

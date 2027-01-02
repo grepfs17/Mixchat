@@ -696,25 +696,34 @@ export function useEventSub({
           conn.status = "connected";
           conn.lastKeepaliveTimeoutSeconds = keepaliveTimeout;
           conn.nextReconnectAt = null;
+          conn.reconnectAttempts = 0;
 
           if (isTwitchReconnect) {
             // Twitch migrates existing subscriptions to the new session.
             // Keep our local tracking in sync instead of resubscribing.
+            // Only keys that were actually registered with the old session
+            // migrated. Pending keys stay pending so subscribeAll registers
+            // them against the new session.
             for (const [key] of subscribedKeys) {
               subscribedKeys.set(key, sid);
             }
-            for (const detail of subDiagnosticsRef.current.values()) {
-              if (!detail.permanentFailure) {
-                detail.status = "connected";
-              }
+            const migratedKeys = new Set(subscribedKeys.keys());
+            for (const [key, detail] of subDiagnosticsRef.current) {
+              if (!migratedKeys.has(key) || detail.permanentFailure) continue;
+              detail.status = "connected";
             }
             setSubscriptionStatuses((prev) => {
               const next = new Map(prev);
               for (const [key, status] of next) {
                 const detail = subDiagnosticsRef.current.get(key);
-                if (!detail?.permanentFailure && status !== "scope_error") {
-                  next.set(key, "connected");
+                if (
+                  !migratedKeys.has(key) ||
+                  detail?.permanentFailure ||
+                  status === "scope_error"
+                ) {
+                  continue;
                 }
+                next.set(key, "connected");
               }
               return next;
             });
@@ -749,8 +758,9 @@ export function useEventSub({
             data?.payload?.session?.reconnect_url;
           conn.status = "reconnecting";
           conn.url = reconnectUrl ?? WS_URL;
-          // Detach the old socket before closing so its onclose does not
-          // schedule a duplicate reconnect or reset the new session.
+          // Detach the old socket before closing. Its onclose handler ignores
+          // events once `ws !== currentWs`, which prevents a duplicate
+          // reconnect or reset of the new session.
           ws = null;
           currentWs.close(1000, "reconnect requested by server");
           if (active) connect(reconnectUrl ?? WS_URL, true);

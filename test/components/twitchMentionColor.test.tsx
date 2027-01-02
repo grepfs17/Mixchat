@@ -95,6 +95,32 @@ describe("TwitchMessageContent mention colours", () => {
 });
 
 describe("TwitchMessageContent action messages", () => {
+  it("scopes the author color custom property to action messages", () => {
+    const { container, unmount } = renderMsg({
+      ...baseMessage,
+      id: "normal-msg",
+      authorColor: "#123456",
+    });
+    expect(
+      (
+        container.querySelector(".message") as HTMLElement
+      ).style.getPropertyValue("--author-color"),
+    ).toBe("");
+    unmount();
+
+    const action = renderMsg({
+      ...baseMessage,
+      id: "action-msg",
+      authorColor: "#123456",
+      isAction: true,
+    });
+    expect(
+      (
+        action.container.querySelector(".message") as HTMLElement
+      ).style.getPropertyValue("--author-color"),
+    ).toBe("#123456");
+  });
+
   it("renders /me actions with the action class and without a separator", () => {
     const { container } = renderMsg({
       ...baseMessage,

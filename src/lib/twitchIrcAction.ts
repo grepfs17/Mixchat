@@ -18,8 +18,6 @@ interface PendingAction {
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout> | null;
   sent: boolean;
-  joinConfirmed: boolean;
-  joinUserStateSeen: boolean;
 }
 
 interface SharedConnection {
@@ -36,33 +34,40 @@ interface SharedConnection {
 let sharedConnection: SharedConnection | null = null;
 
 function sanitizeIrcValue(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\x00\x01]/g, "")
+    .trim();
+}
+
+function findChannelTokenIndex(
+  line: string,
+  token: string,
+  channel: string,
+): number {
+  const needle = ` ${token} #${channel}`;
+  let index = line.indexOf(needle);
+  while (index !== -1) {
+    const next = line[index + needle.length];
+    if (next === undefined || next === " ") return index;
+    index = line.indexOf(needle, index + 1);
+  }
+  return -1;
 }
 
 function getNoticeFailure(line: string, channel: string): string | null {
-  if (!line.includes(` NOTICE #${channel}`)) return null;
+  const index = findChannelTokenIndex(line, "NOTICE", channel);
+  if (index === -1) return null;
   const msgId = line.match(/(?:^@|;)msg-id=([^;\s]+)/)?.[1];
   const marker = ` NOTICE #${channel} :`;
-  const markerIndex = line.indexOf(marker);
+  const markerIndex = line.indexOf(marker, index);
   const text =
     markerIndex >= 0 ? line.slice(markerIndex + marker.length).trim() : "";
   return `Message not sent: ${text || msgId || "Twitch rejected the message"}`;
 }
 
 function isUserStateForChannel(line: string, channel: string): boolean {
-  return line.includes(` USERSTATE #${channel}`);
-}
-
-function isJoinConfirmedForChannel(
-  line: string,
-  nick: string,
-  channel: string,
-): boolean {
-  return (
-    line.includes(` JOIN #${channel}`) ||
-    (line.includes(" 366 ") && line.includes(` #${channel} `)) ||
-    line.endsWith(` 366 ${nick} #${channel} :End of /NAMES list`)
-  );
+  return findChannelTokenIndex(line, "USERSTATE", channel) !== -1;
 }
 
 function clearIdleTimer(conn: SharedConnection): void {
@@ -180,18 +185,15 @@ function handleMessage(conn: SharedConnection, rawData: unknown): void {
     if (!action) continue;
 
     if (!action.sent) {
-      if (isJoinConfirmedForChannel(line, conn.nick, action.channel)) {
-        action.joinConfirmed = true;
-      }
-      if (isUserStateForChannel(line, action.channel)) {
-        action.joinUserStateSeen = true;
-      }
       const notice = getNoticeFailure(line, action.channel);
       if (notice) {
         finishAction(conn, action, new Error(notice));
         return;
       }
-      if (action.joinConfirmed && action.joinUserStateSeen) {
+      // Twitch sends USERSTATE to the joining client as soon as the channel
+      // join succeeds, so it confirms readiness without needing the
+      // membership capability.
+      if (isUserStateForChannel(line, action.channel)) {
         conn.joinedChannels.add(action.channel);
         sendActiveAction(conn, action);
       }
@@ -308,8 +310,6 @@ export function sendTwitchIrcAction({
       reject,
       timer: null,
       sent: false,
-      joinConfirmed: false,
-      joinUserStateSeen: false,
     });
     processQueue(sharedConnection!);
   });

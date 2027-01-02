@@ -75,6 +75,20 @@ function computeEventStyle(
     : undefined;
 }
 
+function computeMessageStyle(
+  msg: TwitchMessage,
+  showFirstMessage: boolean,
+): React.CSSProperties | undefined {
+  const eventStyle = computeEventStyle(msg, showFirstMessage);
+  if (!msg.isAction) return eventStyle;
+  return {
+    "--author-color": msg.isCurrentUser
+      ? "#ffffff"
+      : getReadableUsernameColor(msg.authorColor),
+    ...eventStyle,
+  } as React.CSSProperties;
+}
+
 function computeMessageClasses(
   msg: TwitchMessage,
   parityClass: string,
@@ -585,13 +599,7 @@ function TwitchMessageContentBase({
     firstMessageMark,
     Boolean(isBroadcaster || isLeadModerator),
   );
-  const eventStyle = computeEventStyle(msg, showFirstMessage);
-  const messageStyle = {
-    "--author-color": msg.isCurrentUser
-      ? "#ffffff"
-      : getReadableUsernameColor(msg.authorColor),
-    ...eventStyle,
-  } as React.CSSProperties;
+  const messageStyle = computeMessageStyle(msg, showFirstMessage);
 
   const handleCtx = (e: React.MouseEvent) => {
     e.preventDefault();

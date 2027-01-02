@@ -951,6 +951,87 @@ describe("useEventSub", () => {
     });
   });
 
+  it("resets reconnectAttempts after a successful welcome", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    act(() => ws1.close(4001, "network lost"));
+    expect(result.current.getConnectionDiagnostics().reconnectAttempts).toBe(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    expect(result.current.getConnectionDiagnostics().reconnectAttempts).toBe(0);
+  });
+
+  it("keeps pending subscriptions out of connected after a Twitch-managed reconnect", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws1 = wsInstances[0];
+    act(() => ws1.simulateOpen());
+    act(() => ws1.simulateMessage(sessionWelcome("sess-1")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const registeredKey = 'channel.raid:{"to_broadcaster_user_id":"123"}';
+    expect(result.current.subscriptionStatuses.get(registeredKey)).toBe(
+      "connected",
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "456" },
+        vi.fn(),
+      );
+    });
+    const pendingKey = 'channel.raid:{"to_broadcaster_user_id":"456"}';
+    expect(result.current.subscriptionStatuses.get(pendingKey)).toBe("pending");
+
+    act(() =>
+      ws1.simulateMessage(
+        sessionReconnect("wss://eventsub.wss.twitch.tv/ws?reconnect=test"),
+      ),
+    );
+    const ws2 = wsInstances[1];
+    act(() => ws2.simulateOpen());
+    act(() => ws2.simulateMessage(sessionWelcome("sess-2")));
+
+    expect(result.current.subscriptionStatuses.get(registeredKey)).toBe(
+      "connected",
+    );
+    expect(result.current.subscriptionStatuses.get(pendingKey)).toBe("pending");
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(
+      diagnostics.subscriptions.find(
+        (sub) =>
+          sub.type === "channel.raid" &&
+          sub.condition.to_broadcaster_user_id === "456",
+      )?.status,
+    ).toBe("pending");
+  });
+
   it("keeps permanently rejected subscriptions in error after a Twitch-managed reconnect", async () => {
     let resolveRetry!: (value: unknown) => void;
     mockFetch
