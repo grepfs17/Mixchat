@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import ChatterHistoryOverlay, {
   formatFollowAge,
@@ -154,6 +154,55 @@ describe("ChatterHistoryOverlay follow info", () => {
       await screen.findByText("Follow age unavailable"),
     ).toBeInTheDocument();
     expect(getChannelFollowInfo).not.toHaveBeenCalled();
+  });
+
+  it("clears the previous chatter id when re-targeted to another author", async () => {
+    const onBanUser = vi.fn();
+    vi.mocked(getUserHistory)
+      .mockResolvedValueOnce([historyMessage({ author: "viewer" })])
+      .mockReturnValueOnce(new Promise(() => {}));
+
+    const { rerender } = render(
+      <ModerationContext.Provider
+        value={{
+          isModerator: true,
+          modModeActive: false,
+          compactActions: false,
+          onBanUser,
+        }}
+      >
+        <ChatterHistoryOverlay
+          author="viewer"
+          channel="channel"
+          platform="twitch"
+          onClose={vi.fn()}
+        />
+      </ModerationContext.Provider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /Ban/ })).not.toBeDisabled(),
+    );
+
+    rerender(
+      <ModerationContext.Provider
+        value={{
+          isModerator: true,
+          modModeActive: false,
+          compactActions: false,
+          onBanUser,
+        }}
+      >
+        <ChatterHistoryOverlay
+          author="other"
+          channel="channel"
+          platform="twitch"
+          onClose={vi.fn()}
+        />
+      </ModerationContext.Provider>,
+    );
+
+    expect(screen.getByRole("button", { name: /Ban/ })).toBeDisabled();
   });
 
   it("shows channel owner by resolved id even when display name differs from login", async () => {

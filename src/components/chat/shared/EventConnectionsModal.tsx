@@ -323,13 +323,18 @@ function formatPresence(present: boolean): string {
 
 function getBrowserDisplayInfo() {
   if (typeof navigator === "undefined") {
-    return { online: "No", userAgent: "Unavailable", title: undefined };
+    return { online: "No", userAgent: "Unavailable" };
   }
   return {
     online: navigator.onLine ? "Yes" : "No",
     userAgent: navigator.userAgent,
-    title: navigator.userAgent,
   };
+}
+
+function diagnosticsFingerprint(
+  diagnostics: EventSubConnectionDiagnostics,
+): string {
+  return JSON.stringify({ ...diagnostics, capturedAt: 0 });
 }
 
 function getAlertText(diagnostics: EventSubConnectionDiagnostics) {
@@ -430,10 +435,8 @@ function ConnectionOverviewSection({
           {formatPresence(diagnostics.clientIdPresent)}
         </InfoRow>
         <InfoRow label="Captured">{formatTime(diagnostics.capturedAt)}</InfoRow>
-        <InfoRow label="Browser online" title={browser.title}>
-          {browser.online}
-        </InfoRow>
-        <InfoRow label="User agent" title={browser.title}>
+        <InfoRow label="Browser online">{browser.online}</InfoRow>
+        <InfoRow label="User agent" title={browser.userAgent}>
           <span className="event-connections-truncate">
             {browser.userAgent}
           </span>
@@ -638,11 +641,17 @@ export default function EventConnectionsModal({
   );
 
   useEffect(() => {
+    let lastFingerprint = "";
     const update = () => {
-      setNow(Date.now());
-      setDiagnostics(
-        resolveDiagnostics(getConnectionDiagnostics, subscriptionStatuses),
+      const next = resolveDiagnostics(
+        getConnectionDiagnostics,
+        subscriptionStatuses,
       );
+      const fingerprint = diagnosticsFingerprint(next);
+      if (fingerprint === lastFingerprint) return;
+      lastFingerprint = fingerprint;
+      setNow(Date.now());
+      setDiagnostics(next);
     };
     update();
     const timer = setInterval(update, 1000);

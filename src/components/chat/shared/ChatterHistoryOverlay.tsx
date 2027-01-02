@@ -190,6 +190,8 @@ function resolveChatterUserId({
   return isYouTube ? youtubeChannelId : resolvedUserId;
 }
 
+const EMPTY_HISTORY: TwitchMessage[] = [];
+
 function timeoutChatter({
   sec,
   userId,
@@ -209,9 +211,6 @@ function timeoutChatter({
     author: string,
   ) => void;
 }): void {
-  console.log(
-    `[ChatterHistory] Internal Timeout click: userId=${userId}, author=${author}, sec=${sec}`,
-  );
   if (!userId) {
     console.error("[ChatterHistory] Cannot timeout: userId is missing");
     return;
@@ -244,9 +243,6 @@ function banChatter({
   onBanUser?: (userId: string, author: string) => void;
   onBanYouTubeUser?: (userId: string, author: string) => void;
 }): void {
-  console.log(
-    `[ChatterHistory] Internal Ban click: userId=${userId}, author=${author}`,
-  );
   if (!userId) {
     console.error("[ChatterHistory] Cannot ban: userId is missing");
     return;
@@ -275,7 +271,6 @@ function warnChatter({
   isYouTube: boolean;
   onWarnUser?: (author: string) => void;
 }): void {
-  console.log(`[ChatterHistory] Internal Warn click: author=${author}`);
   if (isYouTube) return;
   if (!onWarnUser) {
     console.error("[ChatterHistory] onWarnUser handler is missing");
@@ -289,31 +284,37 @@ function useChatterHistory(
   channel: string,
   platform: Platform,
 ) {
-  const [history, setHistory] = useState<TwitchMessage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const key = `${platform}:${channel}:${author}`;
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    history: TwitchMessage[];
+    loading: boolean;
+  }>({ key, history: EMPTY_HISTORY, loading: true });
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
+    setSnapshot({ key, history: EMPTY_HISTORY, loading: true });
 
     getUserHistory(author, channel, CHAT_HISTORY_MAX_AGE_HOURS, platform)
       .then((data) => {
-        if (mounted) {
-          setHistory(data);
-          setLoading(false);
-        }
+        if (mounted) setSnapshot({ key, history: data, loading: false });
       })
       .catch((err) => {
         console.error("Failed to load history:", err);
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setSnapshot({ key, history: EMPTY_HISTORY, loading: false });
+        }
       });
 
     return () => {
       mounted = false;
     };
-  }, [author, channel, platform]);
+  }, [key, author, channel, platform]);
 
-  return { history, loading };
+  if (snapshot.key !== key) {
+    return { history: EMPTY_HISTORY, loading: true };
+  }
+  return { history: snapshot.history, loading: snapshot.loading };
 }
 
 function useResolvedChatterUserId({
@@ -327,64 +328,74 @@ function useResolvedChatterUserId({
   author: string;
   platform: Platform;
 }): string | undefined {
-  const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(
-    undefined,
-  );
+  const key = `${platform}:${author}`;
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    userId?: string;
+  }>({ key, userId: undefined });
 
   useEffect(() => {
     if (loading) return;
-
-    const idFromHistory = history.find(
-      (m) => m.userId && m.userId !== "system",
-    )?.userId;
-    if (idFromHistory) {
-      setResolvedUserId(idFromHistory);
-      return;
-    }
-
-    if (platform !== "twitch") return;
     let cancelled = false;
-    resolveBroadcasterId(author).then((id) => {
-      if (cancelled) return;
-      if (id && (id !== author || /^\d+$/.test(id))) {
-        setResolvedUserId(id);
+
+    const resolve = async () => {
+      const idFromHistory = history.find(
+        (m) => m.userId && m.userId !== "system",
+      )?.userId;
+      if (idFromHistory) {
+        if (!cancelled) setSnapshot({ key, userId: idFromHistory });
+        return;
       }
-    });
+      if (platform !== "twitch") {
+        if (!cancelled) setSnapshot({ key, userId: undefined });
+        return;
+      }
+      const id = await resolveBroadcasterId(author);
+      if (cancelled) return;
+      setSnapshot({
+        key,
+        userId: id && (id !== author || /^\d+$/.test(id)) ? id : undefined,
+      });
+    };
+
+    void resolve();
     return () => {
       cancelled = true;
     };
-  }, [loading, history, author, platform]);
+  }, [key, loading, history, author, platform]);
 
-  return resolvedUserId;
+  return snapshot.key === key ? snapshot.userId : undefined;
 }
 
 function useChannelOwnerId(
   platform: Platform,
   channel: string,
 ): string | undefined {
-  const [channelOwnerId, setChannelOwnerId] = useState<string | undefined>(
-    undefined,
-  );
+  const key = `${platform}:${channel}`;
+  const [snapshot, setSnapshot] = useState<{
+    key: string;
+    ownerId?: string;
+  }>({ key, ownerId: undefined });
 
   useEffect(() => {
     if (platform !== "twitch" || !channel) {
-      setChannelOwnerId(undefined);
+      setSnapshot({ key, ownerId: undefined });
       return;
     }
     let cancelled = false;
-    setChannelOwnerId(undefined);
     resolveBroadcasterId(channel).then((id) => {
       if (cancelled) return;
-      setChannelOwnerId(
-        id && (id !== channel || /^\d+$/.test(id)) ? id : undefined,
-      );
+      setSnapshot({
+        key,
+        ownerId: id && (id !== channel || /^\d+$/.test(id)) ? id : undefined,
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [platform, channel]);
+  }, [key, platform, channel]);
 
-  return channelOwnerId;
+  return snapshot.key === key ? snapshot.ownerId : undefined;
 }
 
 function useChatterFollowInfo({

@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendTwitchIrcAction } from "../../src/lib/twitchIrcAction";
+
+class MockWebSocket {
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSING = 2;
+  static CLOSED = 3;
+
+  url: string;
+  readyState = MockWebSocket.CONNECTING;
+  sent: string[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: ((event: { code?: number }) => void) | null = null;
+
+  constructor(url: string) {
+    this.url = url;
+    sockets.push(this);
+  }
+
+  send(data: string) {
+    this.sent.push(data);
+  }
+
+  close() {
+    this.readyState = MockWebSocket.CLOSED;
+    this.onclose?.({ code: 1000 });
+  }
+
+  open() {
+    this.readyState = MockWebSocket.OPEN;
+    this.onopen?.();
+  }
+
+  emit(data: string) {
+    this.onmessage?.({ data });
+  }
+}
+
+let sockets: MockWebSocket[] = [];
+
+describe("sendTwitchIrcAction", () => {
+  beforeEach(() => {
+    sockets = [];
+    vi.stubGlobal("WebSocket", MockWebSocket);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends an authenticated /me message over IRC with reply context", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "Viewer",
+      accessToken: "token",
+      message: "waves",
+      replyParentMessageId: "parent-1",
+    });
+
+    const ws = sockets[0];
+    expect(ws.url).toBe("wss://irc-ws.chat.twitch.tv:443");
+
+    ws.open();
+    expect(ws.sent).toEqual([
+      "CAP REQ :twitch.tv/tags twitch.tv/commands",
+      "PASS oauth:token",
+      "NICK viewer",
+    ]);
+
+    ws.emit(":tmi.twitch.tv 001 viewer :Welcome\r\n");
+    expect(ws.sent[3]).toBe("JOIN #channel");
+    ws.emit(":viewer!viewer@viewer.tmi.twitch.tv JOIN #channel\r\n");
+
+    await expect(promise).resolves.toBeUndefined();
+    expect(ws.sent[ws.sent.length - 1]).toBe(
+      "@reply-parent-msg-id=parent-1 PRIVMSG #channel :/me waves",
+    );
+  });
+
+  it("rejects when Twitch rejects the IRC login", async () => {
+    const promise = sendTwitchIrcAction({
+      channelName: "channel",
+      username: "viewer",
+      accessToken: "bad-token",
+      message: "waves",
+    });
+
+    const ws = sockets[0];
+    ws.open();
+    ws.emit(":tmi.twitch.tv NOTICE * :Login authentication failed\r\n");
+
+    await expect(promise).rejects.toThrow("Twitch IRC authentication failed");
+  });
+});

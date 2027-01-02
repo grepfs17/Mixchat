@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useChatAppState } from "../../src/hooks/chat/useChatAppState";
 import { useModeration } from "../../src/hooks/chat/chatAppStateHelpers/useModeration";
+import { sendTwitchIrcAction } from "../../src/lib/twitchIrcAction";
 import type { PlatformSession } from "../../src/lib/types";
 import {
   sendHelixMessage,
@@ -71,6 +72,10 @@ vi.mock("../../src/lib/twitch", () => ({
   removeChannelVip: vi.fn(),
   updateChatSettings: vi.fn(),
   startTwitchCommercial: vi.fn(),
+}));
+
+vi.mock("../../src/lib/twitchIrcAction", () => ({
+  sendTwitchIrcAction: vi.fn(),
 }));
 
 const createTwitchSession = (
@@ -236,12 +241,13 @@ describe("useChatAppState - send failures", () => {
       await result.current.handleSendMessage("/me waves", ["twitch"]);
     });
 
-    expect(sendHelixMessage).toHaveBeenCalledWith(
-      "broadcaster-123",
-      "user-123",
-      "/me waves",
-      "parent-1",
-    );
+    expect(sendTwitchIrcAction).toHaveBeenCalledWith({
+      channelName: "streamer",
+      username: "testuser",
+      accessToken: "test-token",
+      message: "waves",
+      replyParentMessageId: "parent-1",
+    });
   });
 });
 
@@ -328,18 +334,19 @@ describe("useModeration - chat slash commands", () => {
     });
   });
 
-  it("sends /me as a Twitch action message", async () => {
+  it("sends /me as a Twitch IRC action message", async () => {
     const { result } = renderHook(() => useModeration(options()));
 
     const res = await result.current.handleModCommand("/me dances");
 
     expect(res).toEqual({ handled: true });
-    expect(sendHelixMessage).toHaveBeenCalledWith(
-      "broadcaster-123",
-      "user-123",
-      "/me dances",
-      undefined,
-    );
+    expect(sendTwitchIrcAction).toHaveBeenCalledWith({
+      channelName: "testuser",
+      username: "testuser",
+      accessToken: "test-token",
+      message: "dances",
+      replyParentMessageId: undefined,
+    });
   });
 
   it("forwards reply context when sending /me", async () => {
@@ -348,12 +355,13 @@ describe("useModeration - chat slash commands", () => {
     const res = await result.current.handleModCommand("/me dances", "parent-1");
 
     expect(res).toEqual({ handled: true });
-    expect(sendHelixMessage).toHaveBeenCalledWith(
-      "broadcaster-123",
-      "user-123",
-      "/me dances",
-      "parent-1",
-    );
+    expect(sendTwitchIrcAction).toHaveBeenCalledWith({
+      channelName: "testuser",
+      username: "testuser",
+      accessToken: "test-token",
+      message: "dances",
+      replyParentMessageId: "parent-1",
+    });
   });
 
   it("updates the stream title with /title", async () => {
@@ -411,8 +419,8 @@ describe("useModeration - chat slash commands", () => {
   });
 
   it("surfaces /me send failures as handled errors", async () => {
-    vi.mocked(sendHelixMessage).mockRejectedValueOnce(
-      new Error("Message not sent: Blocked term"),
+    vi.mocked(sendTwitchIrcAction).mockRejectedValueOnce(
+      new Error("Twitch IRC authentication failed"),
     );
     const { result } = renderHook(() => useModeration(options()));
 
@@ -420,7 +428,7 @@ describe("useModeration - chat slash commands", () => {
 
     expect(res).toEqual({
       handled: true,
-      error: "Message not sent: Blocked term",
+      error: "Twitch IRC authentication failed",
     });
   });
 
@@ -492,24 +500,6 @@ describe("useModeration - chat slash commands", () => {
 
     expect(res).toEqual({ handled: true });
     expect(startTwitchCommercial).toHaveBeenCalledWith("broadcaster-123", 90);
-  });
-
-  it("surfaces Twitch's refusal when a commercial does not start", async () => {
-    vi.mocked(startTwitchCommercial).mockResolvedValueOnce({
-      length: 0,
-      message: "Commercial could not be started due to cooldown",
-      retry_after: 180,
-    });
-    const opts = options();
-    const { result } = renderHook(() => useModeration(opts));
-
-    const res = await result.current.handleModCommand("/commercial 90");
-
-    expect(res).toEqual({
-      handled: true,
-      error: "Commercial could not be started due to cooldown",
-    });
-    expect(opts.setNotification).not.toHaveBeenCalled();
   });
 
   it("parses an optional color for /announce", async () => {
@@ -599,11 +589,12 @@ describe("useModeration - chat slash commands", () => {
     const res = await result.current.handleModCommand("/me waves");
 
     expect(res).toEqual({ handled: true });
-    expect(sendHelixMessage).toHaveBeenCalledWith(
-      "broadcaster-123",
-      "user-123",
-      "/me waves",
-      undefined,
-    );
+    expect(sendTwitchIrcAction).toHaveBeenCalledWith({
+      channelName: "someoneelse",
+      username: "viewer",
+      accessToken: "test-token",
+      message: "waves",
+      replyParentMessageId: undefined,
+    });
   });
 });

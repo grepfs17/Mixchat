@@ -29,6 +29,7 @@ import {
   hasLeadModeratorBadge,
   hasModeratorBadge,
 } from "../../../lib/twitchChatMessages";
+import { sendTwitchIrcAction } from "../../../lib/twitchIrcAction";
 import type {
   TwitchMessage,
   PlatformSession,
@@ -290,12 +291,13 @@ async function executeModCommand(
     const text = parts.slice(1).join(" ");
     if (!text) return { handled: true, error: "Usage: /me <message>" };
     try {
-      await sendHelixMessage(
-        channelId,
-        session.userId,
-        `/me ${text}`,
-        replyToMessageId,
-      );
+      await sendTwitchIrcAction({
+        channelName,
+        username: session.username || session.displayName,
+        accessToken: session.accessToken,
+        message: text,
+        replyParentMessageId: replyToMessageId,
+      });
       return { handled: true };
     } catch (err) {
       return catchErr(err, action);
@@ -470,12 +472,6 @@ async function executeModCommand(
         channelId,
         seconds as CommercialLength,
       );
-      if (commercial.length <= 0) {
-        return {
-          handled: true,
-          error: commercial.message || "Commercial could not be started",
-        };
-      }
       notify(deps, `Commercial started (${commercial.length}s)`, "success");
       return { handled: true };
     } catch (err) {

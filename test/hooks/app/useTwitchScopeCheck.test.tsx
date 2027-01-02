@@ -176,6 +176,34 @@ describe("useTwitchScopeCheck", () => {
     }
   });
 
+  it("evicts the oldest cached token after reaching the cache limit", async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            requiredScopes: ["chat:read"],
+            grantedScopes: ["chat:read"],
+            missingScopes: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+
+    for (let i = 0; i < 21; i++) {
+      const { result, unmount } = renderHook(() =>
+        useTwitchScopeCheck({ accessToken: `token-${i}`, userId: "user-1" }),
+      );
+      await waitFor(() => expect(result.current.status).toBe("ok"));
+      unmount();
+    }
+
+    const { result } = renderHook(() =>
+      useTwitchScopeCheck({ accessToken: "token-0", userId: "user-1" }),
+    );
+    await waitFor(() => expect(result.current.status).toBe("ok"));
+    expect(fetchMock).toHaveBeenCalledTimes(22);
+  });
+
   it("retries a failed check when the window regains focus", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
 
