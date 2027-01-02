@@ -15,6 +15,7 @@ import {
   getTwitchAdSchedule,
   snoozeTwitchNextAd,
   sendHelixMessage,
+  getChannelFollowInfo,
   updateChatSettings,
   addChannelModerator,
   removeChannelModerator,
@@ -820,5 +821,77 @@ describe("twitch chat message sending", () => {
     await expect(sendHelixMessage("123", "456", "hello")).rejects.toThrow(
       "Message not sent: Blocked term",
     );
+  });
+});
+
+describe("twitch channel follow info", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns the follow timestamp for a follower", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            user_id: "456",
+            user_login: "viewer",
+            user_name: "Viewer",
+            followed_at: "2024-01-02T03:04:05Z",
+          },
+        ],
+        total: 1,
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getChannelFollowInfo("123", "456");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/api/twitch-proxy?path=/helix/channels/followers&broadcaster_id=123&user_id=456",
+    );
+    expect(result.status).toBe("following");
+    if (result.status === "following") {
+      expect(result.followedAt.toISOString()).toBe("2024-01-02T03:04:05.000Z");
+      expect(result.userLogin).toBe("viewer");
+      expect(result.userName).toBe("Viewer");
+    }
+  });
+
+  it("returns not_following when the user is absent from the followers list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [], total: 0 }),
+      }),
+    );
+
+    await expect(getChannelFollowInfo("123", "456")).resolves.toEqual({
+      status: "not_following",
+    });
+  });
+
+  it("returns unavailable when follow lookup is not authorized", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 403,
+        text: async () => "Forbidden",
+      }),
+    );
+
+    const result = await getChannelFollowInfo("123", "456");
+
+    expect(result.status).toBe("unavailable");
+    if (result.status === "unavailable") {
+      expect(result.reason).toContain("moderator:read:followers");
+    }
   });
 });

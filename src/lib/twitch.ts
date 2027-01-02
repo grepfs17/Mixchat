@@ -1373,6 +1373,82 @@ export const isFollowingChannel = async (
   }
 };
 
+export type ChannelFollowInfo =
+  | {
+      status: "following";
+      followedAt: Date;
+      userLogin: string;
+      userName: string;
+    }
+  | { status: "not_following" }
+  | { status: "unavailable"; reason: string };
+
+/**
+ * Look up when a user started following a channel.
+ * Uses the proxy so the httpOnly Twitch token is available. The Twitch
+ * channels/followers endpoint requires the moderator:read:followers scope
+ * and a broadcaster or moderator token for the channel.
+ */
+export const getChannelFollowInfo = async (
+  broadcasterIdOrLogin: string,
+  userId: string,
+): Promise<ChannelFollowInfo> => {
+  if (!broadcasterIdOrLogin || !userId) {
+    return {
+      status: "unavailable",
+      reason: "Missing channel or user ID",
+    };
+  }
+  const broadcasterId = await resolveBroadcasterId(broadcasterIdOrLogin);
+  if (!/^\d+$/.test(broadcasterId)) {
+    return {
+      status: "unavailable",
+      reason: "Could not resolve channel ID",
+    };
+  }
+  try {
+    const res = await fetch(
+      `/api/twitch-proxy?path=/helix/channels/followers&broadcaster_id=${encodeURIComponent(
+        broadcasterId,
+      )}&user_id=${encodeURIComponent(userId)}`,
+      { credentials: "same-origin" },
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      const reason =
+        res.status === 401 || res.status === 403
+          ? "Follow lookup needs broadcaster or moderator permission with the moderator:read:followers scope"
+          : `Twitch API error ${res.status}${text ? `: ${text}` : ""}`;
+      return { status: "unavailable", reason };
+    }
+    const data = await res.json();
+    const entry = data?.data?.[0] as
+      | {
+          user_login?: string;
+          user_name?: string;
+          followed_at?: string;
+        }
+      | undefined;
+    if (!entry?.followed_at) return { status: "not_following" };
+    const followedAt = new Date(entry.followed_at);
+    if (Number.isNaN(followedAt.getTime())) {
+      return { status: "unavailable", reason: "Invalid follow timestamp" };
+    }
+    return {
+      status: "following",
+      followedAt,
+      userLogin: entry.user_login ?? "",
+      userName: entry.user_name ?? "",
+    };
+  } catch (error) {
+    console.error("getChannelFollowInfo failed:", error);
+    return {
+      status: "unavailable",
+      reason: error instanceof Error ? error.message : "Follow lookup failed",
+    };
+  }
+};
+
 export const getStreamStatus = async (
   accessToken: string,
   clientId: string,

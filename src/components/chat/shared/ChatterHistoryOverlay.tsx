@@ -7,7 +7,10 @@ import {
   MdWarning,
 } from "react-icons/md";
 import { FaTiktok, FaYoutube, FaTwitch } from "react-icons/fa";
-import { resolveBroadcasterId } from "../../../lib/twitch";
+import {
+  getChannelFollowInfo,
+  resolveBroadcasterId,
+} from "../../../lib/twitch";
 import type { TwitchMessage, Platform } from "../../../lib/types";
 import { CHAT_HISTORY_MAX_AGE_HOURS } from "../../../lib/types";
 import { getUserHistory } from "../../../lib/chatHistoryStorage";
@@ -42,6 +45,40 @@ function formatDayLabel(date: Date): string {
   });
 }
 
+function pluralizeCount(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+export function formatFollowAge(
+  followedAt: Date,
+  now: Date = new Date(),
+): string {
+  const diffMs = now.getTime() - followedAt.getTime();
+  if (!Number.isFinite(diffMs) || diffMs < 60_000) {
+    return "less than a minute";
+  }
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  if (totalMinutes < 60) return pluralizeCount(totalMinutes, "minute");
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) return pluralizeCount(totalHours, "hour");
+  const totalDays = Math.floor(totalHours / 24);
+  if (totalDays < 30) return pluralizeCount(totalDays, "day");
+  if (totalDays < 365) {
+    return pluralizeCount(Math.floor(totalDays / 30), "month");
+  }
+  const years = Math.floor(totalDays / 365);
+  const months = Math.floor((totalDays % 365) / 30);
+  if (months === 0) return pluralizeCount(years, "year");
+  return `${pluralizeCount(years, "year")}, ${pluralizeCount(months, "month")}`;
+}
+
+type FollowInfoState =
+  | { status: "loading" }
+  | { status: "owner" }
+  | { status: "following"; followedAt: Date }
+  | { status: "not_following" }
+  | { status: "unavailable"; reason: string };
+
 interface ChatterHistoryOverlayProps {
   author: string;
   channel: string;
@@ -68,6 +105,9 @@ export default function ChatterHistoryOverlay({
   } = useModerationContext();
   const [history, setHistory] = useState<TwitchMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [followInfo, setFollowInfo] = useState<FollowInfoState>({
+    status: "loading",
+  });
   const scrollRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -146,6 +186,70 @@ export default function ChatterHistoryOverlay({
       });
     }
   }, [loading, history, author, platform]);
+
+  const normalizedAuthor = author.replace(/^@+/, "");
+  const isChannelOwner =
+    platform === "twitch" &&
+    normalizedAuthor.toLowerCase() === channel.toLowerCase();
+
+  useEffect(() => {
+    if (platform !== "twitch") return;
+    if (isChannelOwner) {
+      setFollowInfo({ status: "owner" });
+      return;
+    }
+    if (loading) {
+      setFollowInfo({ status: "loading" });
+      return;
+    }
+    if (!channel) {
+      setFollowInfo({
+        status: "unavailable",
+        reason: "No channel selected",
+      });
+      return;
+    }
+    if (!resolvedUserId) {
+      setFollowInfo({
+        status: "unavailable",
+        reason: "Could not resolve user ID",
+      });
+      return;
+    }
+    let cancelled = false;
+    setFollowInfo({ status: "loading" });
+    getChannelFollowInfo(channel, resolvedUserId)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.status === "following") {
+          setFollowInfo({ status: "following", followedAt: result.followedAt });
+        } else if (result.status === "not_following") {
+          setFollowInfo({ status: "not_following" });
+        } else {
+          setFollowInfo({ status: "unavailable", reason: result.reason });
+        }
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setFollowInfo({
+          status: "unavailable",
+          reason:
+            error instanceof Error ? error.message : "Follow lookup failed",
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [platform, channel, resolvedUserId, isChannelOwner, loading]);
+
+  const firstSeen = useMemo(() => {
+    if (history.length === 0) return null;
+    return history.reduce(
+      (earliest, msg) =>
+        msg.timestamp.getTime() < earliest.getTime() ? msg.timestamp : earliest,
+      history[0].timestamp,
+    );
+  }, [history]);
 
   // For YouTube, prefer the channelId (UC...) from history, since we already
   // have it on every recorded message.
@@ -308,6 +412,62 @@ export default function ChatterHistoryOverlay({
           </button>
         </div>
       </div>
+
+      {(platform === "twitch" || firstSeen) && (
+        <div className="history-user-info">
+          {platform === "twitch" && followInfo.status === "loading" && (
+            <span className="history-info-chip history-info-chip--muted">
+              Checking follow age...
+            </span>
+          )}
+          {platform === "twitch" && followInfo.status === "owner" && (
+            <span className="history-info-chip">Channel owner</span>
+          )}
+          {platform === "twitch" && followInfo.status === "following" && (
+            <>
+              <span
+                className="history-info-chip"
+                title={`Followed since ${followInfo.followedAt.toLocaleString()}`}
+              >
+                <span className="history-info-label">Following for</span>{" "}
+                {formatFollowAge(followInfo.followedAt)}
+              </span>
+              <span className="history-info-chip">
+                <span className="history-info-label">Since</span>{" "}
+                {followInfo.followedAt.toLocaleDateString([], {
+                  year: "numeric",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            </>
+          )}
+          {platform === "twitch" && followInfo.status === "not_following" && (
+            <span className="history-info-chip">
+              Not following this channel
+            </span>
+          )}
+          {platform === "twitch" && followInfo.status === "unavailable" && (
+            <span
+              className="history-info-chip history-info-chip--muted"
+              title={followInfo.reason}
+            >
+              Follow age unavailable
+            </span>
+          )}
+          {firstSeen && (
+            <span className="history-info-chip">
+              <span className="history-info-label">First seen</span>{" "}
+              {firstSeen.toLocaleString([], {
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          )}
+        </div>
+      )}
 
       {canModerate && (platform === "twitch" || platform === "youtube") && (
         <div className="moderation-toolbar">

@@ -1,0 +1,128 @@
+import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import ChatterHistoryOverlay, {
+  formatFollowAge,
+} from "../../src/components/chat/shared/ChatterHistoryOverlay";
+import { getChannelFollowInfo } from "../../src/lib/twitch";
+import { getUserHistory } from "../../src/lib/chatHistoryStorage";
+import type { TwitchMessage } from "../../src/lib/types";
+
+vi.mock("../../src/lib/twitch", () => ({
+  resolveBroadcasterId: vi.fn().mockResolvedValue("user-1"),
+  getChannelFollowInfo: vi.fn(),
+}));
+
+vi.mock("../../src/lib/chatHistoryStorage", () => ({
+  getUserHistory: vi.fn(),
+}));
+
+vi.mock("../../src/lib/emotes", () => ({
+  parseMessageWithEmotes: (text: string) => text,
+}));
+
+vi.mock("../../src/components/MessageBadges", () => ({
+  default: () => null,
+}));
+
+const historyMessage = (overrides?: Partial<TwitchMessage>): TwitchMessage => ({
+  id: "msg-1",
+  platform: "twitch",
+  author: "viewer",
+  content: "hello",
+  timestamp: new Date("2027-01-01T12:00:00Z"),
+  userId: "user-1",
+  authorColor: "#ffffff",
+  mentionsUser: false,
+  emotes: {},
+  isBot: false,
+  badges: {},
+  badgeDetails: {},
+  ...overrides,
+});
+
+describe("formatFollowAge", () => {
+  it("formats minutes, hours, days, months, and years", () => {
+    const now = new Date("2027-04-02T00:00:00Z");
+    expect(formatFollowAge(new Date("2027-04-01T23:59:30Z"), now)).toBe(
+      "less than a minute",
+    );
+    expect(formatFollowAge(new Date("2027-04-01T23:30:00Z"), now)).toBe(
+      "30 minutes",
+    );
+    expect(formatFollowAge(new Date("2027-04-01T22:00:00Z"), now)).toBe(
+      "2 hours",
+    );
+    expect(formatFollowAge(new Date("2027-03-30T00:00:00Z"), now)).toBe(
+      "3 days",
+    );
+    expect(formatFollowAge(new Date("2027-01-02T00:00:00Z"), now)).toBe(
+      "3 months",
+    );
+    expect(formatFollowAge(new Date("2025-01-02T00:00:00Z"), now)).toBe(
+      "2 years, 3 months",
+    );
+  });
+});
+
+describe("ChatterHistoryOverlay follow info", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getUserHistory).mockResolvedValue([historyMessage()]);
+  });
+
+  it("shows how long a Twitch viewer has followed the channel", async () => {
+    vi.mocked(getChannelFollowInfo).mockResolvedValue({
+      status: "following",
+      followedAt: new Date(Date.now() - 3 * 86400000 - 2 * 3600000),
+      userLogin: "viewer",
+      userName: "Viewer",
+    });
+
+    render(
+      <ChatterHistoryOverlay
+        author="viewer"
+        channel="channel"
+        platform="twitch"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText(/Following for/)).toBeInTheDocument();
+    expect(screen.getByText(/3 days/)).toBeInTheDocument();
+    expect(screen.getByText("Since")).toBeInTheDocument();
+    expect(getChannelFollowInfo).toHaveBeenCalledWith("channel", "user-1");
+  });
+
+  it("shows not following when the viewer does not follow the channel", async () => {
+    vi.mocked(getChannelFollowInfo).mockResolvedValue({
+      status: "not_following",
+    });
+
+    render(
+      <ChatterHistoryOverlay
+        author="viewer"
+        channel="channel"
+        platform="twitch"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Not following this channel"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows channel owner without looking up a follow", async () => {
+    render(
+      <ChatterHistoryOverlay
+        author="Channel"
+        channel="channel"
+        platform="twitch"
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText("Channel owner")).toBeInTheDocument();
+    expect(getChannelFollowInfo).not.toHaveBeenCalled();
+  });
+});
