@@ -76,7 +76,7 @@ describe("sendTwitchIrcAction", () => {
     ws.emit(":tmi.twitch.tv USERSTATE #channel\r\n");
 
     expect(ws.sent[ws.sent.length - 1]).toBe(
-      "@reply-parent-msg-id=parent-1 PRIVMSG #channel :/me waves",
+      "@reply-parent-msg-id=parent-1 PRIVMSG #channel :\x01ACTION waves\x01",
     );
 
     let resolved = false;

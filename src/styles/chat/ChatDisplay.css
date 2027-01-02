@@ -673,6 +673,11 @@ button.stream-info-category {
     flex: 1;
 }
 
+.message.action-message .message-text {
+    color: var(--author-color, inherit);
+    font-style: italic;
+}
+
 .message-moderator-name {
     flex-basis: 100%;
     font-size: 11px;

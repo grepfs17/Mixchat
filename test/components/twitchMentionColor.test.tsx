@@ -94,6 +94,23 @@ describe("TwitchMessageContent mention colours", () => {
   });
 });
 
+describe("TwitchMessageContent action messages", () => {
+  it("renders /me actions with the action class and without a separator", () => {
+    const { container } = renderMsg({
+      ...baseMessage,
+      id: "action-msg",
+      content: "waves",
+      isAction: true,
+    });
+
+    expect(container.querySelector(".message.action-message")).not.toBeNull();
+    expect(container.querySelector(".message-separator")).toBeNull();
+    expect(container.querySelector(".message-text")?.textContent).toContain(
+      "waves",
+    );
+  });
+});
+
 const replyMessage: TwitchMessage = {
   ...baseMessage,
   id: "reply-msg",

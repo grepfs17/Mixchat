@@ -111,6 +111,8 @@ export interface TwitchMessage {
   messageEffectId?: string;
   /** True when this message is the user's first message in the channel (from the first-msg IRC tag). */
   isFirstMessage?: boolean;
+  /** True for /me action messages (CTCP ACTION). */
+  isAction?: boolean;
   /**
    * Giphy GIFs attached to this message (from the IRC `gifs` tag). Each
    * entry carries the Giphy id, the full media URL (used as-is), and the

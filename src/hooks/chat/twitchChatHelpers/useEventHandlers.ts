@@ -136,6 +136,7 @@ export function useTwitchChatEventHandlers({
       onMessageRef.current(
         buildUserTwitchMessage(msg, message, usernameRef.current, {
           messageType: "chat",
+          isAction: true,
         }),
       );
     });

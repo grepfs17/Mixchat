@@ -128,7 +128,7 @@ export function sendTwitchIrcAction({
         const replyPrefix = replyParentMessageId
           ? `@reply-parent-msg-id=${sanitizeIrcValue(replyParentMessageId)} `
           : "";
-        ws.send(`${replyPrefix}PRIVMSG #${channel} :/me ${text}`);
+        ws.send(`${replyPrefix}PRIVMSG #${channel} :\x01ACTION ${text}\x01`);
       }
     };
 
