@@ -739,4 +739,67 @@ describe("useEventSub", () => {
 
     expect(onScopeError).toHaveBeenCalled();
   });
+
+  it("exposes detailed connection diagnostics and subscription errors", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: "bad condition" }),
+    });
+
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    act(() => {
+      result.current.subscribe(
+        "channel.raid",
+        "1",
+        { to_broadcaster_user_id: "123" },
+        vi.fn(),
+      );
+    });
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("connected");
+    expect(diagnostics.sessionId).toBe("sess-diag");
+    expect(diagnostics.accessTokenPresent).toBe(true);
+    expect(diagnostics.clientIdPresent).toBe(true);
+    expect(diagnostics.subscriptions).toHaveLength(1);
+    expect(diagnostics.subscriptions[0]).toMatchObject({
+      type: "channel.raid",
+      version: "1",
+      condition: { to_broadcaster_user_id: "123" },
+      status: "error",
+      attempts: 1,
+      lastError: "bad condition",
+      lastErrorStatus: 400,
+    });
+  });
+
+  it("records reconnect details in connection diagnostics", async () => {
+    const { result } = renderHook(() =>
+      useEventSub({ accessToken: "tok", clientId: "cid", enabled: true }),
+    );
+
+    const ws = wsInstances[0];
+    act(() => ws.simulateOpen());
+    act(() => ws.simulateMessage(sessionWelcome("sess-diag")));
+    act(() => ws.close(4001, "network lost"));
+
+    const diagnostics = result.current.getConnectionDiagnostics();
+    expect(diagnostics.status).toBe("reconnecting");
+    expect(diagnostics.lastCloseCode).toBe(4001);
+    expect(diagnostics.lastCloseReason).toBe("network lost");
+    expect(diagnostics.reconnectAttempts).toBe(1);
+    expect(diagnostics.nextReconnectAt).not.toBeNull();
+  });
 });

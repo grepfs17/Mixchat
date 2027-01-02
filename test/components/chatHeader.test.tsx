@@ -1,10 +1,18 @@
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import ChatHeader from "../../src/components/chat/display/ChatHeader";
 import { ModerationContext } from "../../src/contexts/ModerationContext";
 
-function openStatusDropdown() {
-  fireEvent.click(screen.getByTitle("Event connection status"));
+function openStatusModal() {
+  fireEvent.doubleClick(
+    screen.getByTitle("Double-click for event connection diagnostics"),
+  );
 }
 
 describe("ChatHeader: stream tools", () => {
@@ -27,7 +35,7 @@ describe("ChatHeader: stream tools", () => {
 });
 
 describe("ChatHeader: redemption PubSub status", () => {
-  it("shows the PubSub feed status as connected in the dropdown", () => {
+  it("shows the PubSub feed status as connected in the modal", () => {
     render(
       <ChatHeader
         subscriptionStatuses={new Map()}
@@ -35,7 +43,7 @@ describe("ChatHeader: redemption PubSub status", () => {
       />,
     );
 
-    openStatusDropdown();
+    openStatusModal();
 
     expect(screen.getByText("Channel Points (PubSub)")).toBeInTheDocument();
     expect(screen.getByText("connected")).toBeInTheDocument();
@@ -49,11 +57,11 @@ describe("ChatHeader: redemption PubSub status", () => {
       />,
     );
 
-    openStatusDropdown();
+    openStatusModal();
 
     const section = screen
       .getByText("Channel Points (PubSub)")
-      .closest(".eventsub-status-section") as HTMLElement;
+      .closest(".event-connections-section") as HTMLElement;
     expect(within(section).getByText("disabled")).toBeInTheDocument();
   });
 
@@ -65,7 +73,7 @@ describe("ChatHeader: redemption PubSub status", () => {
       />,
     );
 
-    openStatusDropdown();
+    openStatusModal();
 
     expect(screen.getByText("Channel Points (PubSub)")).toBeInTheDocument();
     expect(screen.getByText("error")).toBeInTheDocument();
@@ -74,13 +82,119 @@ describe("ChatHeader: redemption PubSub status", () => {
   it("does not render the PubSub row when the status is not provided", () => {
     render(<ChatHeader subscriptionStatuses={new Map()} />);
 
-    openStatusDropdown();
+    openStatusModal();
 
     expect(
       screen.queryByText("Channel Points (PubSub)"),
     ).not.toBeInTheDocument();
   });
 });
+describe("ChatHeader: event connections modal", () => {
+  const diagnostics = {
+    capturedAt: Date.UTC(2027, 0, 2, 12, 0, 0),
+    enabled: true,
+    status: "connected" as const,
+    url: "wss://eventsub.wss.twitch.tv/ws",
+    sessionId: "sess-123",
+    connectedAt: Date.UTC(2027, 0, 2, 11, 59, 0),
+    lastMessageAt: Date.UTC(2027, 0, 2, 11, 59, 55),
+    lastKeepaliveAt: Date.UTC(2027, 0, 2, 11, 59, 50),
+    lastKeepaliveTimeoutSeconds: 10,
+    lastNotificationAt: Date.UTC(2027, 0, 2, 11, 59, 40),
+    notificationCount: 4,
+    lastCloseCode: 4001,
+    lastCloseReason: "stale eventsub session",
+    lastError: "Subscription failed",
+    lastErrorAt: Date.UTC(2027, 0, 2, 11, 58, 0),
+    reconnectAttempts: 2,
+    nextReconnectAt: null,
+    accessTokenPresent: true,
+    clientIdPresent: true,
+    subscriptions: [
+      {
+        key: 'channel.raid:{"to_broadcaster_user_id":"123"}',
+        type: "channel.raid",
+        version: "1",
+        condition: { to_broadcaster_user_id: "123" },
+        status: "error" as const,
+        attempts: 3,
+        lastAttemptAt: Date.UTC(2027, 0, 2, 11, 58, 0),
+        lastConnectedAt: null,
+        lastError: "bad condition",
+        lastErrorStatus: 400,
+        nextRetryAt: null,
+      },
+    ],
+  };
+
+  it("opens only on double-click of the live/offline mark", () => {
+    render(<ChatHeader subscriptionStatuses={new Map()} isStreamLive />);
+
+    const badge = screen.getByTitle(
+      "Double-click for event connection diagnostics",
+    );
+    fireEvent.click(badge);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.doubleClick(badge);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows connection details and subscription errors", () => {
+    render(
+      <ChatHeader
+        subscriptionStatuses={new Map()}
+        getConnectionDiagnostics={() => diagnostics}
+        redemptionPubSubStatus="connected"
+        channelName="streamer"
+        isStreamLive
+      />,
+    );
+
+    openStatusModal();
+
+    expect(screen.getByText("Event Connections")).toBeInTheDocument();
+    expect(screen.getByText("sess-123")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("wss://eventsub.wss.twitch.tv/ws").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Subscription failed").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText(/HTTP 400: bad condition/)).toBeInTheDocument();
+    expect(screen.getByText("Channel Points (PubSub)")).toBeInTheDocument();
+  });
+
+  it("copies all diagnostics from the modal", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+
+    render(
+      <ChatHeader
+        subscriptionStatuses={new Map()}
+        getConnectionDiagnostics={() => diagnostics}
+        redemptionPubSubStatus="error"
+        channelName="streamer"
+        isStreamLive
+      />,
+    );
+
+    openStatusModal();
+    fireEvent.click(screen.getByTitle("Copy all connection diagnostics"));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const report = writeText.mock.calls[0][0] as string;
+    expect(report).toContain("Mixchat Event Connection Diagnostics");
+    expect(report).toContain("Channel: streamer");
+    expect(report).toContain("Session ID: sess-123");
+    expect(report).toContain("lastErrorStatus=400");
+    expect(report).toContain("lastError=bad condition");
+    expect(report).toContain("Last error: Subscription failed");
+    expect(report).toContain("[Channel Points PubSub]");
+    expect(report).toContain("Status: error");
+  });
+});
+
 describe("ChatHeader: stream notes", () => {
   it("opens stream notes from the stream info bar", () => {
     const onOpenStreamNotes = vi.fn();

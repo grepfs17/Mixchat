@@ -358,11 +358,12 @@ export function useChatAppState({
     setAutomodIds(twitchSession?.userId || "", selectedTwitchChannel);
   }, [twitchSession?.userId, selectedTwitchChannel]);
 
-  const { subscribe, subscriptionStatuses } = useEventSub({
-    accessToken: twitchSession?.accessToken || "",
-    clientId: import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
-    enabled: !!(twitchSession?.accessToken && selectedTwitchChannel),
-  });
+  const { subscribe, subscriptionStatuses, getConnectionDiagnostics } =
+    useEventSub({
+      accessToken: twitchSession?.accessToken || "",
+      clientId: import.meta.env.PUBLIC_TWITCH_CLIENT_ID,
+      enabled: !!(twitchSession?.accessToken && selectedTwitchChannel),
+    });
 
   const { redemptionPubSubStatus } = useLiveEvents({
     subscribe,
@@ -861,6 +862,7 @@ export function useChatAppState({
     isModerator,
     isLeadModerator,
     subscriptionStatuses,
+    getConnectionDiagnostics,
     redemptionPubSubStatus,
     modModeActive,
     isYouTubeModerator,

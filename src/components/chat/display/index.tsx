@@ -9,7 +9,10 @@ import React, {
 } from "react";
 import type { TwitchMessage, Platform, ChatFont } from "../../../lib/types";
 import type { YoutubeLiveCandidate } from "../../../lib/youtubeStreamSelection";
-import type { SubscriptionStatus } from "../../../hooks/chat/useEventSub";
+import type {
+  EventSubConnectionDiagnostics,
+  SubscriptionStatus,
+} from "../../../hooks/chat/useEventSub";
 import { FONT_FAMILY_MAP, MAX_DISPLAYED_MESSAGES } from "../../../lib/types";
 import { useChatTouchGestures } from "../../../hooks/chat/useChatTouchGestures";
 import { useChatAutoScroll } from "../../../hooks/chat/useChatAutoScroll";
@@ -93,6 +96,7 @@ interface ChatDisplayProps {
   onOpenModTools?: () => void;
   subscriptionStatuses?: Map<string, SubscriptionStatus>;
   redemptionPubSubStatus?: SubscriptionStatus | "disconnected";
+  getConnectionDiagnostics?: () => EventSubConnectionDiagnostics;
   isOnOwnChannel?: boolean;
   maxDisplayedMessages?: number;
   markFirstMessages?: boolean;
@@ -350,6 +354,7 @@ const ChatDisplay = ({
   onOpenModTools,
   subscriptionStatuses,
   redemptionPubSubStatus,
+  getConnectionDiagnostics,
   isOnOwnChannel = false,
   maxDisplayedMessages = MAX_DISPLAYED_MESSAGES,
   markFirstMessages = false,
@@ -818,6 +823,7 @@ const ChatDisplay = ({
         onOpenModTools={onOpenModTools}
         subscriptionStatuses={subscriptionStatuses}
         redemptionPubSubStatus={redemptionPubSubStatus}
+        getConnectionDiagnostics={getConnectionDiagnostics}
         isOnOwnChannel={isOnOwnChannel}
         onOpenChatStats={vodMode ? undefined : openChatStats}
         onOpenStreamNotes={!channelName ? undefined : openStreamNotes}
