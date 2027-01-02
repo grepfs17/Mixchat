@@ -11,7 +11,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "type-check": "tsc --noEmit",
-    "lint": "bun lint --no-script src test astro.config.mjs vitest.config.ts --max-warnings=753",
+    "lint": "bun lint --no-script src test astro.config.mjs vitest.config.ts --max-warnings=689",
     "fmt": "bun fmt --no-script 'src/**/*.{ts,tsx}' 'test/**/*.{ts,tsx}' astro.config.mjs vitest.config.ts",
     "fmt:check": "bun fmt --no-script --check 'src/**/*.{ts,tsx}' 'test/**/*.{ts,tsx}' astro.config.mjs vitest.config.ts",
     "doctor": "bunx react-doctor --no-lint"

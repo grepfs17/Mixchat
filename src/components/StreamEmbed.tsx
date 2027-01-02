@@ -439,7 +439,6 @@ export function TwitchJSEmbed({
     }
 
     return cleanup;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parentDomain, hasOauthToken]);
 
   // The embed starts at Auto and only populates its quality list after the
@@ -535,7 +534,6 @@ export function TwitchJSEmbed({
     if (!changed || !channelName || !playerRef.current) return;
     playerRef.current.setChannel(channelName);
     setPlayerEpoch((value) => value + 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelName]);
 
   return (

@@ -362,16 +362,7 @@ const ChatDisplay = ({
   onSelectYoutubeVideo,
   ref,
 }: ChatDisplayProps) => {
-  const {
-    isModerator,
-    modModeActive,
-    compactActions,
-    onDeleteMessage,
-    onBanUser,
-    onTimeoutUser,
-    onUntimeoutUser,
-    onWarnUser,
-  } = useModerationContext();
+  const { onTimeoutUser } = useModerationContext();
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const [emoteTooltip, setEmoteTooltip] = useState<EmoteTooltipState | null>(
     null,
@@ -655,12 +646,6 @@ const ChatDisplay = ({
     statsScope,
     streamStartMs,
   );
-
-  const ignoredCount = useMemo(() => {
-    const ignoredSet = new Set(ignoredUsers.map((u) => u.toLowerCase()));
-    return messages.filter((msg) => ignoredSet.has(msg.author.toLowerCase()))
-      .length;
-  }, [messages, ignoredUsers]);
 
   const ignoredUserCounts = useMemo(() => {
     const ignoredSet = new Set(ignoredUsers.map((u) => u.toLowerCase()));

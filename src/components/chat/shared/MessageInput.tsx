@@ -183,7 +183,6 @@ const MessageInput = ({
       setShowEmotePicker(false);
       if (onCancelReply) onCancelReply();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [onSendMessage, replyingTo, onCancelReply],
   );
 

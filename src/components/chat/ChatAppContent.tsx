@@ -361,8 +361,6 @@ function UnifiedChatContent({
     ttMessages,
     ttOptimisticMessages,
     handleTtMessages,
-    handleTtOptimisticMessage,
-    handleTtOptimisticFailed,
     handleSendMessage,
     replyingTo,
     handleYtOptimisticMessage,

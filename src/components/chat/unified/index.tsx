@@ -245,21 +245,7 @@ const UnifiedChat = ({
   streamStartedAt = null,
   ref,
 }: UnifiedChatProps) => {
-  const {
-    isModerator,
-    modModeActive,
-    compactActions,
-    isYouTubeModerator,
-    youtubeModModeActive,
-    onDeleteMessage,
-    onBanUser,
-    onTimeoutUser,
-    onUntimeoutUser,
-    onWarnUser,
-    onDeleteYouTubeMessage,
-    onBanYouTubeUser,
-    onTimeoutYouTubeUser,
-  } = useModerationContext();
+  const { onTimeoutUser, onTimeoutYouTubeUser } = useModerationContext();
   const containerRef = useRef<HTMLDivElement>(null);
   const [emoteTooltip, setEmoteTooltip] = useState<{
     url: string;

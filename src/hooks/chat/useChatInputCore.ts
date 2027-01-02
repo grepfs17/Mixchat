@@ -194,7 +194,6 @@ export function useChatInputCore(
     } catch (err) {
       console.error("Chat send failed:", err);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     message,
     onSend,

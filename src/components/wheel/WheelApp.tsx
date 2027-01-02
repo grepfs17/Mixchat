@@ -1016,7 +1016,6 @@ export default function WheelApp({ initialWheelId = null }: WheelAppProps) {
       window.clearInterval(timer);
     };
     // selectWheel is stable (empty deps); activeId reaches us through a ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelKey, paused, throttle, selectWheel]);
 
   const handleCreate = useCallback(async () => {
