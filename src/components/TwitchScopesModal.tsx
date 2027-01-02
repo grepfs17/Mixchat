@@ -22,6 +22,7 @@ export default function TwitchScopesModal({
 }: TwitchScopesModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const backdropPressedRef = useRef(false);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -60,8 +61,13 @@ export default function TwitchScopesModal({
     <div
       className="twitch-scopes-overlay"
       role="presentation"
+      onMouseDown={(event) => {
+        backdropPressedRef.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!backdropPressedRef.current) return;
+        if (event.target !== event.currentTarget) return;
+        onClose();
       }}
     >
       <div

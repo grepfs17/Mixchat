@@ -16,6 +16,7 @@ import {
   snoozeTwitchNextAd,
   startTwitchCommercial,
   sendHelixMessage,
+  searchCategories,
   getChannelFollowInfo,
   updateChatSettings,
   addChannelModerator,
@@ -741,6 +742,29 @@ describe("twitch commercial API", () => {
     await expect(startTwitchCommercial("123", 60)).rejects.toThrow(
       "Commercial could not be started",
     );
+  });
+});
+
+describe("twitch category search", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("throws when the category search request fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        text: async () => "Bad Gateway",
+      }),
+    );
+
+    await expect(searchCategories("token", "client", "Hades")).rejects.toThrow(
+      "Failed to search categories: 502 Bad Gateway",
+    );
+    errorSpy.mockRestore();
   });
 });
 

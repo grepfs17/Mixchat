@@ -648,9 +648,9 @@ export default function EventConnectionsModal({
         subscriptionStatuses,
       );
       const fingerprint = diagnosticsFingerprint(next);
+      setNow(Date.now());
       if (fingerprint === lastFingerprint) return;
       lastFingerprint = fingerprint;
-      setNow(Date.now());
       setDiagnostics(next);
     };
     update();

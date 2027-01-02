@@ -420,6 +420,21 @@ describe("useModeration - chat slash commands", () => {
     expect(opts.setStreamGameName).toHaveBeenCalledWith("Hades");
   });
 
+  it("surfaces category search failures instead of reporting not found", async () => {
+    vi.mocked(searchCategories).mockRejectedValueOnce(
+      new Error("Failed to search categories: 502 Bad Gateway"),
+    );
+    const { result } = renderHook(() => useModeration(options()));
+
+    const res = await result.current.handleModCommand("/game Hades");
+
+    expect(res).toEqual({
+      handled: true,
+      error: "Failed to search categories: 502 Bad Gateway",
+    });
+    expect(updateChannelInfo).not.toHaveBeenCalled();
+  });
+
   it("rejects /game when no category name matches exactly", async () => {
     vi.mocked(searchCategories).mockResolvedValue([
       { id: "game-1", name: "Hades" },

@@ -105,11 +105,11 @@ export function useTwitchScopeCheck(
       retryNotBefore = 0;
     };
 
-    function scheduleRetry(delayMs: number, blockUserEvents = false) {
+    function scheduleRetry(delayMs: number) {
       if (cancelled) return;
       clearRetry();
       const delay = Math.max(0, delayMs);
-      if (blockUserEvents) retryNotBefore = Date.now() + delay;
+      retryNotBefore = Date.now() + delay;
       retryTimer = setTimeout(() => {
         retryTimer = null;
         retryNotBefore = 0;
@@ -149,7 +149,6 @@ export function useTwitchScopeCheck(
                 retryAfter !== null
                   ? Math.max(retryAfter, SCOPE_RETRY_BASE_MS)
                   : retryDelay,
-                true,
               );
               retryDelay = Math.min(retryDelay * 2, SCOPE_RETRY_MAX_MS);
             } else {
@@ -188,7 +187,7 @@ export function useTwitchScopeCheck(
     }
 
     function canRetryFromUserEvent() {
-      return failed && Date.now() >= retryNotBefore;
+      return failed && inFlight === false && Date.now() >= retryNotBefore;
     }
     function handleVisibilityChange() {
       if (canRetryFromUserEvent() && document.visibilityState === "visible") {

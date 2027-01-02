@@ -205,30 +205,45 @@ describe("useTwitchScopeCheck", () => {
     expect(fetchMock).toHaveBeenCalledTimes(22);
   });
 
-  it("retries a failed check when the window regains focus", async () => {
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
+  it("does not let focus bypass the retry backoff", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 502 }));
 
-    const { result } = renderHook(() =>
-      useTwitchScopeCheck({ accessToken: "retry-token", userId: "user-1" }),
-    );
-    await waitFor(() => expect(result.current.status).toBe("error"));
+      const { result } = renderHook(() =>
+        useTwitchScopeCheck({ accessToken: "retry-token", userId: "user-1" }),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.status).toBe("error");
 
-    fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          requiredScopes: ["chat:read"],
-          grantedScopes: ["chat:read"],
-          missingScopes: [],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-    );
+      fetchMock.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            requiredScopes: ["chat:read"],
+            grantedScopes: ["chat:read"],
+            missingScopes: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
 
-    act(() => {
-      window.dispatchEvent(new Event("focus"));
-    });
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => expect(result.current.status).toBe("ok"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result.current.status).toBe("ok");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

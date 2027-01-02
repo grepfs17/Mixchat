@@ -42,10 +42,30 @@ describe("TwitchScopesModal", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    fireEvent.click(screen.getByRole("presentation"));
+    const overlay = screen.getByRole("presentation");
+    fireEvent.mouseDown(overlay);
+    fireEvent.click(overlay);
     fireEvent.keyDown(document, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores a backdrop click when the press started inside the modal", () => {
+    const onClose = vi.fn();
+
+    render(
+      <TwitchScopesModal
+        missingScopes={["channel:manage:vips"]}
+        onReconnect={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+
+    const overlay = screen.getByRole("presentation");
+    fireEvent.mouseDown(screen.getByRole("dialog"));
+    fireEvent.click(overlay);
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("moves focus into the dialog, traps Tab, and restores focus on unmount", () => {

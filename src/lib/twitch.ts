@@ -2462,7 +2462,12 @@ export const searchCategories = async (
         },
       },
     );
-    if (!response.ok) return [];
+    if (!response.ok) {
+      const text = await response.text().catch(() => "(unreadable)");
+      throw new Error(
+        `Failed to search categories: ${response.status} ${text}`,
+      );
+    }
     const data = await response.json();
     return (data.data || []).map((c: any) => ({
       id: c.id,
@@ -2470,6 +2475,6 @@ export const searchCategories = async (
     }));
   } catch (error) {
     console.error("Failed to search categories:", error);
-    return [];
+    throw error;
   }
 };
